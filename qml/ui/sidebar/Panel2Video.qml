@@ -49,6 +49,7 @@ SideBarBasePanel{
         !(airPlatform >= 10 && airPlatform <= 13) &&
         _airCameraSettingsModel.param_int_exists("VIDEO_CODEC") &&
         _airCameraSettingsModel.get_ui_metadata("VIDEO_CODEC").cameraSupported === true
+    readonly property bool hasScale: hasCameraSwitch("VIDEO_SCALE")
     readonly property bool hasIntraRefresh: hasCameraSwitch("MPP_IR_ENABLE")
     readonly property bool hasCenterRoi: hasCameraSwitch("MPP_ROI_ENABLE")
     readonly property bool hasRotation: cameraParamUpdates >= 0 &&
@@ -86,6 +87,7 @@ SideBarBasePanel{
 
     function focusBeforeIntraRefresh() {
         if (hasStreamingFormat) streaming_format.takeover_control()
+        else if (hasScale) scale.takeover_control()
         else edit_resolution_element.takeover_control()
     }
 
@@ -222,6 +224,19 @@ SideBarBasePanel{
                 else sidebar.regain_control_on_sidebar_stack()
             }
             onGoto_next: {
+                if (videoPanel.hasScale) scale.takeover_control()
+                else if (videoPanel.hasStreamingFormat) streaming_format.takeover_control()
+                else videoPanel.focusAfterStreamingFormat()
+            }
+        }
+        MavlinkChoiceElement2 {
+            id: scale
+            visible: videoPanel.hasScale
+            m_title: qsTr("Scale")
+            m_param_id: "VIDEO_SCALE"
+            m_settings_model: _airCameraSettingsModel
+            onGoto_previous: edit_resolution_element.takeover_control()
+            onGoto_next: {
                 if (videoPanel.hasStreamingFormat) streaming_format.takeover_control()
                 else videoPanel.focusAfterStreamingFormat()
             }
@@ -232,7 +247,10 @@ SideBarBasePanel{
             m_title: qsTr("Streaming format")
             m_param_id: "VIDEO_CODEC"
             m_settings_model: _airCameraSettingsModel
-            onGoto_previous: edit_resolution_element.takeover_control()
+            onGoto_previous: {
+                if (videoPanel.hasScale) scale.takeover_control()
+                else edit_resolution_element.takeover_control()
+            }
             onGoto_next: videoPanel.focusAfterStreamingFormat()
         }
         CameraSwitch {
