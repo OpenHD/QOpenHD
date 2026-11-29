@@ -160,12 +160,12 @@ SideBarBasePanel{
         }
         Repeater {
             id: imageControls
-            model: [[qsTr("Object detection"), "NPU_DETECT"]].concat(cameraPanel.gx_camera ? [] : [
+            model: cameraPanel.gx_camera ? [] : [
                 [qsTr("Brightness"), "BRIGHTNESS"],
                 [qsTr("Saturation"), "SATURATION"],
                 [qsTr("Contrast"), "CONTRAST"],
                 [qsTr("Sharpness"), "SHARPNESS"]
-            ])
+            ]
             delegate: MavlinkChoiceElement2 {
                 visible: cameraPanel.cameraHas(m_param_id)
                 m_title: modelData[0]

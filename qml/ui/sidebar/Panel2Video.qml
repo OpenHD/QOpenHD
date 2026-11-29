@@ -88,7 +88,18 @@ SideBarBasePanel{
     function focusBeforeIntraRefresh() {
         if (hasStreamingFormat) streaming_format.takeover_control()
         else if (hasScale) scale.takeover_control()
+        else focusBeforeScale()
+    }
+
+    function focusBeforeScale() {
+        if (object_detection.visible) object_detection.takeover_control()
         else edit_resolution_element.takeover_control()
+    }
+
+    function focusAfterDetection() {
+        if (hasScale) scale.takeover_control()
+        else if (hasStreamingFormat) streaming_format.takeover_control()
+        else focusAfterStreamingFormat()
     }
 
     function focusOrientation() {
@@ -224,10 +235,18 @@ SideBarBasePanel{
                 else sidebar.regain_control_on_sidebar_stack()
             }
             onGoto_next: {
-                if (videoPanel.hasScale) scale.takeover_control()
-                else if (videoPanel.hasStreamingFormat) streaming_format.takeover_control()
-                else videoPanel.focusAfterStreamingFormat()
+                if (object_detection.visible) object_detection.takeover_control()
+                else videoPanel.focusAfterDetection()
             }
+        }
+        CameraSwitch {
+            id: object_detection
+            objectName: "sidebarObjectDetection"
+            parameterId: "NPU_DETECT"
+            visible: videoPanel.hasCameraSwitch(parameterId)
+            m_title: qsTr("Object detection")
+            onPreviousRequested: edit_resolution_element.takeover_control()
+            onNextRequested: videoPanel.focusAfterDetection()
         }
         MavlinkChoiceElement2 {
             id: scale
@@ -235,7 +254,7 @@ SideBarBasePanel{
             m_title: qsTr("Scale")
             m_param_id: "VIDEO_SCALE"
             m_settings_model: _airCameraSettingsModel
-            onGoto_previous: edit_resolution_element.takeover_control()
+            onGoto_previous: videoPanel.focusBeforeScale()
             onGoto_next: {
                 if (videoPanel.hasStreamingFormat) streaming_format.takeover_control()
                 else videoPanel.focusAfterStreamingFormat()
@@ -249,7 +268,7 @@ SideBarBasePanel{
             m_settings_model: _airCameraSettingsModel
             onGoto_previous: {
                 if (videoPanel.hasScale) scale.takeover_control()
-                else edit_resolution_element.takeover_control()
+                else videoPanel.focusBeforeScale()
             }
             onGoto_next: videoPanel.focusAfterStreamingFormat()
         }

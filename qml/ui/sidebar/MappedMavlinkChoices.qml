@@ -351,7 +351,7 @@ Item {
         if (resolved) return resolved;
         if (param_id === "RK_CAM_MODE") return get_readout_modes();
         if (param_id === "ARDUCAM_HDR") return arducam_hdr_modes;
-        if (param_id === "ISP_WB_AUTO" || param_id === "NPU_DETECT") return elements_model_on_off;
+        if (param_id === "ISP_WB_AUTO") return elements_model_on_off;
          if (param_id === "ISP_AE_MODE") return arducam_ae_modes;
           if (param_id === "ISP_AE_PROFILE") return arducam_ae_profiles;
         if (param_id.indexOf("GX_") === 0) return gx_model(param_id);
