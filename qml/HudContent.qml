@@ -45,13 +45,16 @@ Item {
         }
     }
 
-    ObjectDetectionOverlay {
+    Loader {
         anchors.fill: parent
         z: 2
-        detections: _ohdSystemAir.primary_detections
-        stretchVideo: settings.primary_video_scale_to_fit &&
-                      (QOPENHD_ENABLE_NXP_VIDEO || QOPENHD_ENABLE_VIDEO_VIA_AVCODEC ||
-                       QOPENHD_ENABLE_VIDEO_VIA_ANDROID)
+        active: typeof _fleetControlLte !== "undefined" && _fleetControlLte.npuLicensed
+        sourceComponent: ObjectDetectionOverlay {
+            detections: _ohdSystemAir.primary_detections
+            stretchVideo: settings.primary_video_scale_to_fit &&
+                          (QOPENHD_ENABLE_NXP_VIDEO || QOPENHD_ENABLE_VIDEO_VIA_AVCODEC ||
+                           QOPENHD_ENABLE_VIDEO_VIA_ANDROID)
+        }
     }
 
     HUDOverlayGrid {

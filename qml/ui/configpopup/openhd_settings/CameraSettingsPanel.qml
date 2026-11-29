@@ -26,6 +26,7 @@ FocusScope {
                                  _airCameraSettingsModel2.ui_is_busy
     readonly property bool ready: _ohdSystemAir.is_alive && settingsModel.has_params_fetched
     readonly property int paramRevision: settingsModel ? settingsModel.update_count : 0
+    readonly property bool npuLicensed: typeof _fleetControlLte !== "undefined" && _fleetControlLte.npuLicensed
 
     Material.theme: settings_form.darkMode ? Material.Dark : Material.Light
     Material.accent: settings_form.accentColor
@@ -58,7 +59,7 @@ FocusScope {
         var count = 0
         var ids = settingsModel ? settingsModel.param_ids() : []
         for (var i = 0; i < ids.length; ++i) {
-            if (!CameraLayout.visibleInMode(ids[i], settings_form.showAdvancedSettings, settingsModel, _ohdSystemAir.ohd_platform_type)) continue
+            if (!CameraLayout.visibleInMode(ids[i], settings_form.showAdvancedSettings, settingsModel, _ohdSystemAir.ohd_platform_type, npuLicensed)) continue
             if (categoryFor(ids[i]) === category) ++count
         }
         return count
@@ -221,6 +222,7 @@ FocusScope {
     }
     onSettingsModelChanged: Qt.callLater(ensureActiveCategory)
     onParamRevisionChanged: ensureActiveCategory()
+    onNpuLicensedChanged: Qt.callLater(ensureActiveCategory)
     onVisibleChanged: {
         if (visible && _ohdSystemAir.is_alive && !settingsModel.has_params_fetched && !settingsModel.ui_is_busy)
             settingsModel.ensure_parameters_available()
@@ -453,7 +455,7 @@ FocusScope {
                                     visible: root.categoryFor(model.unique_id) === root.activeCategory &&
                                              root.activeCategory !== "CONNECTION" &&
                                              (settings_form.showAdvancedSettings || !model.whitelisted) &&
-                                             CameraLayout.visibleInMode(model.unique_id, settings_form.showAdvancedSettings, root.settingsModel, _ohdSystemAir.ohd_platform_type)
+                                             CameraLayout.visibleInMode(model.unique_id, settings_form.showAdvancedSettings, root.settingsModel, _ohdSystemAir.ohd_platform_type, root.npuLicensed)
                                     settingsModel: root.settingsModel
                                     categoryKey: root.activeCategory
                                     modelIndex: index

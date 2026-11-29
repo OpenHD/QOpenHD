@@ -1,5 +1,7 @@
 #include "fleetcontrollte.h"
 
+#include <algorithm>
+
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -114,6 +116,9 @@ FleetControlLte::FleetControlLte(QObject* parent)
   m_session_retry.setSingleShot(true);
   m_session_retry.setInterval(30000);
   connect(&m_session_retry, &QTimer::timeout, this, &FleetControlLte::restoreSession);
+  m_npu_license_refresh.setInterval(60000);
+  connect(&m_npu_license_refresh, &QTimer::timeout, this,
+          &FleetControlLte::refreshNpuLicense);
   QTimer::singleShot(0, this, &FleetControlLte::restoreSession);
 }
 
@@ -138,7 +143,33 @@ void FleetControlLte::setAccount(const QJsonObject& account) {
   m_account_name = account.value(QStringLiteral("displayName")).toString(
       account.value(QStringLiteral("username")).toString());
   m_authenticated = true;
+  setNpuLicensed(account.value(QStringLiteral("npuLicensed")).toBool());
+  m_npu_license_refresh.start();
   emit statusChanged();
+}
+
+void FleetControlLte::setNpuLicensed(bool licensed) {
+  if (m_npu_licensed == licensed) return;
+  m_npu_licensed = licensed;
+  emit npuLicensedChanged();
+}
+
+void FleetControlLte::refreshNpuLicense() {
+  if (!m_authenticated || m_busy) return;
+  const auto cookies = m_network.cookieJar()->cookiesForUrl(
+      QUrl(m_endpoint + QStringLiteral("/api/session")));
+  if (std::none_of(cookies.cbegin(), cookies.cend(), [](const auto& cookie) {
+        return cookie.name() == sessionCookie;
+      })) {
+    setNpuLicensed(false);
+  }
+  request("GET", QStringLiteral("/api/session"), {},
+          [this](const QJsonObject& object, int status, const QString& error) {
+    if (!m_authenticated || status != 200 || !error.isEmpty()) return;
+    setNpuLicensed(object.value(QStringLiteral("authenticated")).toBool() &&
+                   object.value(QStringLiteral("account")).toObject()
+                       .value(QStringLiteral("npuLicensed")).toBool());
+  });
 }
 
 void FleetControlLte::restoreSession() {
@@ -231,7 +262,13 @@ void FleetControlLte::request(const QByteArray& method, const QString& path,
   if (method == "GET") reply = m_network.get(networkRequest);
   else if (method == "POST") reply = m_network.post(networkRequest, payload);
   else reply = m_network.sendCustomRequest(networkRequest, method, payload);
-  connect(reply, &QNetworkReply::finished, this, [this, reply, handler = std::move(handler)]() {
+  const auto generation = m_session_generation;
+  connect(reply, &QNetworkReply::finished, this,
+          [this, reply, generation, handler = std::move(handler)]() {
+    if (generation != m_session_generation) {
+      reply->deleteLater();
+      return;
+    }
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     m_online=status>0;
     if (status == 401) {
@@ -265,6 +302,8 @@ void FleetControlLte::login(const QString& username, const QString& password) {
 }
 
 void FleetControlLte::signIn(const QString& username, const QString& password, bool automatic) {
+  ++m_session_generation;
+  setNpuLicensed(false);
   m_session_retry.stop();
   setBusy(true);
   setStatusText(QStringLiteral("Signing in…"));
@@ -291,7 +330,9 @@ void FleetControlLte::signIn(const QString& username, const QString& password, b
 }
 
 void FleetControlLte::clearSession() {
+  m_npu_license_refresh.stop();
   m_authenticated = false;
+  setNpuLicensed(false);
   m_account_name.clear();
   m_licenses.clear();
   m_crafts.clear();
@@ -312,16 +353,17 @@ void FleetControlLte::logout() {
   settings.setValue(provisioningDisabled, true);
   settings.sync();
   QFile::remove(loginPath());
+  ++m_session_generation;
   setBusy(true);
   request("POST", QStringLiteral("/api/logout"), {},
           [this](const QJsonObject&, int, const QString&) {
     forgetSession();
-    clearSession();
     setBusy(false);
     setStatusText(QStringLiteral("Signed out"));
   });
   // Local sign-out takes effect immediately even if the server is unreachable.
   forgetSession();
+  clearSession();
 }
 
 void FleetControlLte::refreshAccount() {

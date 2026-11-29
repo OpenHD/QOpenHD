@@ -33,8 +33,9 @@ function categoryFor(id, model, platformType) {
     }
 
 
-function visibleInMode(id, advanced, model, platformType) {
+function visibleInMode(id, advanced, model, platformType, npuLicensed) {
     if (id === "HIGH_ENCRYPTION") return false
+    if (!npuLicensed && ["NPU_DETECT", "NPU_DETECTOR", "NPU_MODEL", "NPU_FILTER"].indexOf(id) >= 0) return false
     var metadata = model && typeof model.get_ui_metadata === "function" ? model.get_ui_metadata(id) : ({})
     if (metadata.cameraSupported === false) return false
     // Camera registry type 64 is VEYE GX/GXC IMX662 with the GX ISP.
@@ -45,6 +46,6 @@ function visibleInMode(id, advanced, model, platformType) {
     if (metadata.hidden) return false
     return categoryFor(id, model, platformType) !== "ADVANCED"
 }
-function availableParameterIds(model, advanced, platformType) {
-    return model.param_ids().filter(function(id) { return visibleInMode(id, advanced, model, platformType) })
+function availableParameterIds(model, advanced, platformType, npuLicensed) {
+    return model.param_ids().filter(function(id) { return visibleInMode(id, advanced, model, platformType, npuLicensed) })
 }

@@ -38,6 +38,16 @@ SideBarBasePanel{
     id: videoPanel
     override_title: "Video"
     headerIcon: "\uf03d"
+    readonly property bool npuLicensed: typeof _fleetControlLte !== "undefined" && _fleetControlLte.npuLicensed
+
+    onNpuLicensedChanged: {
+        if (npuLicensed) return
+        if (choiceSelector.visible && (choiceSelector.m_parent === detector ||
+                choiceSelector.m_parent === detection_model || choiceSelector.m_parent === detection_filter)) {
+            choiceSelector.discard_and_close()
+            edit_resolution_element.takeover_control()
+        }
+    }
     property int cameraParamUpdates: _airCameraSettingsModel.update_count
     property bool hasReadoutModes: cameraParamUpdates >= 0 &&
                                   _airCameraSettingsModel.param_int_exists("RK_CAM_MODE")
@@ -246,7 +256,7 @@ SideBarBasePanel{
             id: object_detection
             objectName: "sidebarObjectDetection"
             parameterId: "NPU_DETECT"
-            visible: videoPanel.hasCameraSwitch(parameterId)
+            visible: videoPanel.npuLicensed && videoPanel.hasCameraSwitch(parameterId)
             m_title: qsTr("Object detection")
             onPreviousRequested: edit_resolution_element.takeover_control()
             onNextRequested: {

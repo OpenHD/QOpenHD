@@ -21,6 +21,7 @@ class FleetControlLte : public QObject {
   Q_PROPERTY(bool online READ online NOTIFY statusChanged)
   Q_PROPERTY(QVariantList settingsBackups READ settingsBackups NOTIFY statusChanged)
   Q_PROPERTY(bool authenticated READ authenticated NOTIFY statusChanged)
+  Q_PROPERTY(bool npuLicensed READ npuLicensed NOTIFY npuLicensedChanged)
   Q_PROPERTY(bool busy READ busy NOTIFY statusChanged)
   Q_PROPERTY(QString endpoint READ endpoint NOTIFY statusChanged)
   Q_PROPERTY(QString accountName READ accountName NOTIFY statusChanged)
@@ -61,6 +62,7 @@ class FleetControlLte : public QObject {
   int configuredMaxKbit() const { return m_configured_max_kbit; }
   QString statusText() const { return m_status_text; }
   bool authenticated() const { return m_authenticated; }
+  bool npuLicensed() const { return m_npu_licensed; }
   bool busy() const { return m_busy; }
   QString endpoint() const { return m_endpoint; }
   QString accountName() const { return m_account_name; }
@@ -76,6 +78,7 @@ class FleetControlLte : public QObject {
 
  signals:
   void statusChanged();
+  void npuLicensedChanged();
   void settingsBackupReady(QVariantMap document);
 
  private:
@@ -94,6 +97,8 @@ class FleetControlLte : public QObject {
   void saveSession();
   void forgetSession();
   void setAccount(const QJsonObject& account);
+  void setNpuLicensed(bool licensed);
+  void refreshNpuLicense();
   static QString responseError(const QJsonObject& object,
                                const QString& fallback);
   bool installCertificate(const QByteArray& certificate, QString& path,
@@ -108,6 +113,8 @@ class FleetControlLte : public QObject {
   int m_configured_max_kbit = 0;
   QString m_status_text = QStringLiteral("Not Connected!");
   bool m_authenticated = false;
+  bool m_npu_licensed = false;
+  unsigned m_session_generation = 0;
   bool m_busy = false;
   const QString m_endpoint = QStringLiteral("https://openhd.tech");
   QString m_account_name;
@@ -122,5 +129,6 @@ class FleetControlLte : public QObject {
   QString m_certificate_expires_at;
   QTimer m_timer;
   QTimer m_session_retry;
+  QTimer m_npu_license_refresh;
   QNetworkAccessManager m_network;
 };
