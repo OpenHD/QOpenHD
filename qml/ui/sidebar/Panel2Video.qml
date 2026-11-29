@@ -92,7 +92,9 @@ SideBarBasePanel{
     }
 
     function focusBeforeScale() {
-        if (detection_model.visible) detection_model.takeover_control()
+        if (detection_filter.visible) detection_filter.takeover_control()
+        else if (detection_model.visible) detection_model.takeover_control()
+        else if (detector.visible) detector.takeover_control()
         else if (object_detection.visible) object_detection.takeover_control()
         else edit_resolution_element.takeover_control()
     }
@@ -248,18 +250,54 @@ SideBarBasePanel{
             m_title: qsTr("Object detection")
             onPreviousRequested: edit_resolution_element.takeover_control()
             onNextRequested: {
+                if (detector.visible) detector.takeover_control()
+                else if (detection_model.visible) detection_model.takeover_control()
+                else if (detection_filter.visible) detection_filter.takeover_control()
+                else videoPanel.focusAfterDetection()
+            }
+        }
+        MavlinkChoiceElement2 {
+            id: detector
+            visible: object_detection.visible && videoPanel.hasCameraSwitch(m_param_id)
+            m_title: qsTr("Detector")
+            m_param_id: "NPU_DETECTOR"
+            m_settings_model: _airCameraSettingsModel
+            onGoto_previous: object_detection.takeover_control()
+            onGoto_next: {
                 if (detection_model.visible) detection_model.takeover_control()
+                else if (detection_filter.visible) detection_filter.takeover_control()
                 else videoPanel.focusAfterDetection()
             }
         }
         MavlinkChoiceElement2 {
             id: detection_model
             objectName: "sidebarDetectionModel"
-            visible: object_detection.visible && videoPanel.hasCameraSwitch(m_param_id)
-            m_title: qsTr("Detection model")
+            visible: object_detection.visible && videoPanel.hasCameraSwitch(m_param_id) &&
+                     (!detector.visible || (videoPanel.cameraParamUpdates >= 0 &&
+                         _airCameraSettingsModel.get_cached_int("NPU_DETECTOR") === 0))
+            m_title: qsTr("YOLO input size")
             m_param_id: "NPU_MODEL"
             m_settings_model: _airCameraSettingsModel
-            onGoto_previous: object_detection.takeover_control()
+            onGoto_previous: {
+                if (detector.visible) detector.takeover_control()
+                else object_detection.takeover_control()
+            }
+            onGoto_next: {
+                if (detection_filter.visible) detection_filter.takeover_control()
+                else videoPanel.focusAfterDetection()
+            }
+        }
+        MavlinkChoiceElement2 {
+            id: detection_filter
+            visible: object_detection.visible && videoPanel.hasCameraSwitch(m_param_id)
+            m_title: qsTr("Detect")
+            m_param_id: "NPU_FILTER"
+            m_settings_model: _airCameraSettingsModel
+            onGoto_previous: {
+                if (detection_model.visible) detection_model.takeover_control()
+                else if (detector.visible) detector.takeover_control()
+                else object_detection.takeover_control()
+            }
             onGoto_next: videoPanel.focusAfterDetection()
         }
         MavlinkChoiceElement2 {

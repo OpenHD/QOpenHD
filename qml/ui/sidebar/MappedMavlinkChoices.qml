@@ -341,8 +341,22 @@ Item {
         ListElement { value: 0; verbose: qsTr("320 Fast") }
         ListElement { value: 1; verbose: qsTr("640 Detail") }
     }
+    ListModel {
+        id: detectors
+        ListElement { value: 0; verbose: "YOLOv5n" }
+        ListElement { value: 1; verbose: "NanoDet+" }
+    }
+    ListModel {
+        id: detectionFilters
+        ListElement { value: 0; verbose: qsTr("All") }
+        ListElement { value: 1; verbose: qsTr("People") }
+        ListElement { value: 2; verbose: qsTr("Cars") }
+        ListElement { value: 3; verbose: qsTr("Items") }
+    }
     function get_model(param_id){
         if (param_id === "NPU_MODEL") return detectionModels;
+        if (param_id === "NPU_DETECTOR") return detectors;
+        if (param_id === "NPU_FILTER") return detectionFilters;
         if (param_id === "RESOLUTION_FPS" || param_id === "SENSOR_MODE") return get_camera_resolution_model();
         if (param_id === "FREQUENCY") return get_frequency_model();
         if (param_id === "ISP_GAMMA") {
