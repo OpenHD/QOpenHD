@@ -467,7 +467,10 @@ FocusScope {
                 }
                 CompactLinkComboBox {
                     id: fpsBox
-                    visible: settings_form.showAdvancedSettings
+                    visible: settings_form.showAdvancedSettings ||
+                             (root.settingsModel && root.modelUpdate >= 0 &&
+                              root.settingsModel.param_int_exists("CAMERA_TYPE") &&
+                              root.settingsModel.get_cached_int("CAMERA_TYPE") === 115)
                     Layout.preferredWidth: 96
                     Layout.preferredHeight: MenuTypography.controlHeight
                     model: root.fpsForResolution(formatEditor.selectedResolution)
