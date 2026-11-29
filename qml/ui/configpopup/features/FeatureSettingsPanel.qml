@@ -88,16 +88,38 @@ AdvancedPage {
         }
     }
 
-    ColumnLayout {
+    Flickable {
+        id: pageFlick
         anchors.fill: parent
+        contentWidth: width
+        contentHeight: Math.max(height, pageColumn.implicitHeight)
+        flickableDirection: Flickable.VerticalFlick
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+    }
+
+    Column {
+        id: pageColumn
+        parent: pageFlick.contentItem
+        width: pageFlick.width
         spacing: 12
 
         AdvancedTabBar {
             id: tabs
-            Layout.fillWidth: true
+            width: parent.width
+            onCurrentIndexChanged: {
+                pageFlick.cancelFlick()
+                pageFlick.contentY = 0
+            }
             spacing: 6
             background: Item { }
-            AdvancedTabButton { id: audioTab; text: qsTr("AUDIO"); iconText: "\uf028" }
+            AdvancedTabButton {
+                id: audioTab
+                text: qsTr("AUDIO")
+                iconText: "\uf028"
+                onActiveFocusChanged: if (activeFocus) pageFlick.contentY = 0
+            }
             AdvancedTabButton { text: qsTr("ADS-B"); iconText: "\uf072" }
             AdvancedTabButton { text: qsTr("RC / LOGS"); iconText: "\uf11b" }
             AdvancedTabButton {
@@ -111,377 +133,381 @@ AdvancedPage {
             AdvancedTabButton { text: qsTr("FLEETCONTROL"); iconText: "\uf0c0" }
         }
 
-        StackLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            currentIndex: tabs.currentIndex
+        Item {
+            id: pages
+            width: parent.width
+            height: implicitHeight
+            implicitHeight: currentItem ? currentItem.implicitHeight : 0
+            readonly property Item currentItem: children[tabs.currentIndex] || null
 
-            ScrollView {
-                clip: true
-                contentWidth: availableWidth
-                ColumnLayout {
-                    width: parent.width
-                    spacing: 12
+            ColumnLayout {
+                id: audioSettings
+                width: parent.width
+                visible: pages.currentItem === audioSettings
+                spacing: 12
 
-                    AdvancedCard {
-                        Layout.fillWidth: true; implicitHeight: audioAirColumn.implicitHeight + 32
-                        ColumnLayout {
-                            id: audioAirColumn; anchors.fill: parent; spacing: 10
-                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("AUDIO INPUT & OUTPUT"); color: settings_form.primaryText; font.bold: true }
+                AdvancedCard {
+                    Layout.fillWidth: true; implicitHeight: audioAirColumn.implicitHeight + 32
+                    ColumnLayout {
+                        id: audioAirColumn; anchors.fill: parent; spacing: 10
+                        Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("AUDIO INPUT & OUTPUT"); color: settings_form.primaryText; font.bold: true }
 
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Stream audio from air unit"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                    objectName: "audioStreamingSwitch"
-                                    checked: root.audioModeValue !== 1
-                                    enabled: root.audioAvailable
-                                    onToggled: root.setAirInt("AUDIO_ENABLE", checked ? root.preferredAudioSource : 1)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Stream audio from air unit"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                                objectName: "audioStreamingSwitch"
+                                checked: root.audioModeValue !== 1
+                                enabled: root.audioAvailable
+                                onToggled: root.setAirInt("AUDIO_ENABLE", checked ? root.preferredAudioSource : 1)
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Audio source"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            CompactLinkComboBox {
+                                id: audioMode
+                                objectName: "audioSourceSelector"
+                                property var values: root.exampleAudioAvailable ? [0, 101, 100] : [0, 100]
+                                model: root.exampleAudioAvailable
+                                       ? [qsTr("Microphone"), qsTr("Example audio (loop)"), qsTr("Test tone")]
+                                       : [qsTr("Microphone"), qsTr("Test tone")]
+                                currentIndex: {
+                                    var i = values.indexOf(root.audioModeValue !== 1 ? root.audioModeValue : root.preferredAudioSource)
+                                    return i < 0 ? 0 : i
+                                }
+                                enabled: root.audioAvailable
+                                onActivated: {
+                                    root.preferredAudioSource = values[index]
+                                    if (root.audioModeValue !== 1) root.setAirInt("AUDIO_ENABLE", values[index])
                                 }
                             }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Audio source"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                CompactLinkComboBox {
-                                    id: audioMode
-                                    objectName: "audioSourceSelector"
-                                    property var values: root.exampleAudioAvailable ? [0, 101, 100] : [0, 100]
-                                    model: root.exampleAudioAvailable
-                                           ? [qsTr("Microphone"), qsTr("Example audio (loop)"), qsTr("Test tone")]
-                                           : [qsTr("Microphone"), qsTr("Test tone")]
-                                    currentIndex: {
-                                        var i = values.indexOf(root.audioModeValue !== 1 ? root.audioModeValue : root.preferredAudioSource)
-                                        return i < 0 ? 0 : i
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Microphone"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            CompactLinkComboBox {
+                                id: captureDevice
+                                objectName: "audioMicrophoneSelector"
+                                enabled: root.audioAvailable && audioMode.currentIndex === 0
+                                Layout.preferredWidth: Math.min(420, root.width * 0.48)
+                                property var ids: []
+                                model: []
+                                function reload() {
+                                    var nextNames = [qsTr("System default")]
+                                    var nextIds = [""]
+                                    for (var i = 0; i < 8; ++i) {
+                                        var id = "AUD_DEV_" + i
+                                        if (!_ohdSystemAirSettingsModel.param_string_exists(id)) continue
+                                        var raw = String(_ohdSystemAirSettingsModel.get_cached_string(id))
+                                        if (!raw.length) continue
+                                        var split = raw.indexOf("|")
+                                        nextIds.push(split < 0 ? raw : raw.substring(0, split))
+                                        nextNames.push(split < 0 ? raw : raw.substring(split + 1))
                                     }
-                                    enabled: root.audioAvailable
-                                    onActivated: {
-                                        root.preferredAudioSource = values[index]
-                                        if (root.audioModeValue !== 1) root.setAirInt("AUDIO_ENABLE", values[index])
-                                    }
+                                    ids = nextIds; model = nextNames
+                                    var selected = _ohdSystemAirSettingsModel.param_string_exists("AUDIO_DEVICE") ? String(_ohdSystemAirSettingsModel.get_cached_string("AUDIO_DEVICE")) : ""
+                                    currentIndex = Math.max(0, nextIds.indexOf(selected))
                                 }
+                                Component.onCompleted: reload()
+                                onActivated: root.setAirString("AUDIO_DEVICE", ids[index])
+                                Connections { target: _ohdSystemAirSettingsModel; onUpdate_countChanged: captureDevice.reload() }
                             }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Microphone"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                CompactLinkComboBox {
-                                    id: captureDevice
-                                    objectName: "audioMicrophoneSelector"
-                                    enabled: root.audioAvailable && audioMode.currentIndex === 0
-                                    Layout.preferredWidth: Math.min(420, root.width * 0.48)
-                                    property var ids: []
-                                    model: []
-                                    function reload() {
-                                        var nextNames = [qsTr("System default")]
-                                        var nextIds = [""]
-                                        for (var i = 0; i < 8; ++i) {
-                                            var id = "AUD_DEV_" + i
-                                            if (!_ohdSystemAirSettingsModel.param_string_exists(id)) continue
-                                            var raw = String(_ohdSystemAirSettingsModel.get_cached_string(id))
-                                            if (!raw.length) continue
-                                            var split = raw.indexOf("|")
-                                            nextIds.push(split < 0 ? raw : raw.substring(0, split))
-                                            nextNames.push(split < 0 ? raw : raw.substring(split + 1))
-                                        }
-                                        ids = nextIds; model = nextNames
-                                        var selected = _ohdSystemAirSettingsModel.param_string_exists("AUDIO_DEVICE") ? String(_ohdSystemAirSettingsModel.get_cached_string("AUDIO_DEVICE")) : ""
-                                        currentIndex = Math.max(0, nextIds.indexOf(selected))
-                                    }
-                                    Component.onCompleted: reload()
-                                    onActivated: root.setAirString("AUDIO_DEVICE", ids[index])
-                                    Connections { target: _ohdSystemAirSettingsModel; onUpdate_countChanged: captureDevice.reload() }
-                                }
-                                AdvancedActionButton { text: "\uf2f1"; font.family: "Font Awesome 5 Free"; onClicked: _ohdSystemAirSettingsModel.try_refetch_all_parameters_async(false) }
+                            AdvancedActionButton { text: "\uf2f1"; font.family: "Font Awesome 5 Free"; onClicked: _ohdSystemAirSettingsModel.try_refetch_all_parameters_async(false) }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Microphone gain"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            Slider {
+                                id: gainSlider; Layout.preferredWidth: Math.min(360, root.width * 0.4); from: 0; to: 1000; stepSize: 1
+                                value: { root.airRevision; return _ohdSystemAirSettingsModel.param_int_exists("AUDIO_GAIN") ? _ohdSystemAirSettingsModel.get_cached_int("AUDIO_GAIN") : 100 }
+                                enabled: root.audioAvailable && audioMode.currentIndex === 0 &&
+                                         _ohdSystemAirSettingsModel.param_int_exists("AUDIO_GAIN")
+                                onMoved: gainValue.text = Math.round(value) + "%"
+                                onPressedChanged: if (!pressed) root.setAirInt("AUDIO_GAIN", Math.round(value))
                             }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Microphone gain"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                Slider {
-                                    id: gainSlider; Layout.preferredWidth: Math.min(360, root.width * 0.4); from: 0; to: 1000; stepSize: 1
-                                    value: { root.airRevision; return _ohdSystemAirSettingsModel.param_int_exists("AUDIO_GAIN") ? _ohdSystemAirSettingsModel.get_cached_int("AUDIO_GAIN") : 100 }
-                                    enabled: root.audioAvailable && audioMode.currentIndex === 0 &&
-                                             _ohdSystemAirSettingsModel.param_int_exists("AUDIO_GAIN")
-                                    onMoved: gainValue.text = Math.round(value) + "%"
-                                    onPressedChanged: if (!pressed) root.setAirInt("AUDIO_GAIN", Math.round(value))
-                                }
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; id: gainValue; text: Math.round(gainSlider.value) + "%"; color: settings_form.primaryText; Layout.preferredWidth: 64 }
-                            }
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; id: gainValue; text: Math.round(gainSlider.value) + "%"; color: settings_form.primaryText; Layout.preferredWidth: 64 }
+                        }
 
-                            Loader {
-                                Layout.fillWidth: true
-                                active: QOPENHD_AUDIO_PLAYBACK_AVAILABLE
-                                sourceComponent: audioPlaybackControls
-                            }
-                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                visible: !QOPENHD_AUDIO_PLAYBACK_AVAILABLE
-                                Layout.fillWidth: true; wrapMode: Text.WordWrap; color: settings_form.secondaryText
-                                text: qsTr("Output selection, volume and VU meters are unavailable in this build.")
-                            }
+                        Loader {
+                            Layout.fillWidth: true
+                            active: QOPENHD_AUDIO_PLAYBACK_AVAILABLE
+                            sourceComponent: audioPlaybackControls
+                        }
+                        Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                            visible: !QOPENHD_AUDIO_PLAYBACK_AVAILABLE
+                            Layout.fillWidth: true; wrapMode: Text.WordWrap; color: settings_form.secondaryText
+                            text: qsTr("Output selection, volume and VU meters are unavailable in this build.")
                         }
                     }
                 }
             }
 
-            ScrollView {
-                clip: true; contentWidth: availableWidth
-                ColumnLayout {
-                    width: parent.width; spacing: 12
-                    AdvancedCard {
-                        Layout.fillWidth: true; implicitHeight: adsbColumn.implicitHeight + 32
-                        ColumnLayout {
-                            id: adsbColumn; anchors.fill: parent; spacing: 12
-                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("ADS-B TRAFFIC"); color: settings_form.primaryText; font.bold: true }
-                            RowLayout {
+            ColumnLayout {
+                id: adsbSettings
+                width: parent.width
+                visible: pages.currentItem === adsbSettings
+                spacing: 12
+                AdvancedCard {
+                    Layout.fillWidth: true; implicitHeight: adsbColumn.implicitHeight + 32
+                    ColumnLayout {
+                        id: adsbColumn; anchors.fill: parent; spacing: 12
+                        Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("ADS-B TRAFFIC"); color: settings_form.primaryText; font.bold: true }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Rectangle { width: 12; height: 12; radius: 6; color: AdsbVehicleManager.status === 2 ? "#35d36b" : (AdsbVehicleManager.status === 1 ? "#ff5a5a" : "#7d8790") }
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                                Layout.fillWidth: true; color: settings_form.primaryText
+                                text: AdsbVehicleManager.status === 2
+                                      ? (settings.adsb_source === 0 ? qsTr("Internet ADS-B connected") : qsTr("SDR ADS-B connected"))
+                                      : (AdsbVehicleManager.status === 1
+                                         ? (settings.adsb_source === 0 ? qsTr("Internet ADS-B unavailable") : qsTr("SDR ADS-B unavailable"))
+                                         : (AdsbVehicleManager.status === 3 ? qsTr("Internet ADS-B waiting for position") : qsTr("ADS-B disabled")))
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: _qopenhd.debugMenuPreview || (settings.adsb_source === 1)
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Enable ADS-B receiver on Air unit"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                                enabled: root.adsbAirParameterAvailable && !_ohdSystemAirSettingsModel.ui_is_busy
+                                checked: { root.airRevision; return root.adsbAirParameterAvailable && _ohdSystemAirSettingsModel.get_cached_int("ADSB_ENABLE") !== 0 }
+                                onClicked: root.setAirInt("ADSB_ENABLE", checked ? 1 : 0)
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: _qopenhd.debugMenuPreview || (settings.adsb_source === 1)
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Enable ADS-B receiver on Ground unit"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                                enabled: root.adsbGroundParameterAvailable && !_ohdSystemGroundSettings.ui_is_busy
+                                checked: { root.groundRevision; return root.adsbGroundParameterAvailable && _ohdSystemGroundSettings.get_cached_int("ADSB_ENABLE") !== 0 }
+                                onClicked: root.setGroundInt("ADSB_ENABLE", checked ? 1 : 0)
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Enable ADS-B traffic in QOpenHD"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; checked: settings.adsb_enable; onToggled: settings.adsb_enable = checked }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Traffic source"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            CompactLinkComboBox {
+                                model: [qsTr("Internet"), qsTr("SDR / OpenHD")]
+                                currentIndex: settings.adsb_source
+                                onActivated: settings.adsb_source = index
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Display radius"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            Slider { id: radiusSlider; Layout.preferredWidth: Math.min(360, root.width * 0.4); from: 5000; to: 200000; stepSize: 5000; value: settings.adsb_radius; onMoved: settings.adsb_radius = value }
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: Math.round(radiusSlider.value / 1000) + " km"; color: settings_form.primaryText; Layout.preferredWidth: 62 }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Show unknown / zero altitude"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; checked: settings.adsb_show_unknown_or_zero_alt; onToggled: settings.adsb_show_unknown_or_zero_alt = checked }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Show three closest aircraft widget"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; checked: settings.adsb_show_nearest_widget; onToggled: settings.adsb_show_nearest_widget = checked }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Show aircraft direction on OSD"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; checked: settings.adsb_show_osd_markers; onToggled: settings.adsb_show_osd_markers = checked }
+                        }
+                        Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                            visible: _qopenhd.debugMenuPreview || (settings.adsb_source === 1 && !root.adsbAirParameterAvailable && !root.adsbGroundParameterAvailable)
+                            Layout.fillWidth: true; wrapMode: Text.WordWrap; color: settings_form.secondaryText
+                            text: qsTr("Connect an OpenHD unit with ADS-B support to enable its SDR receiver.")
+                        }
+                    }
+                }
+            }
+
+            ColumnLayout {
+                id: rcSettings
+                width: parent.width
+                visible: pages.currentItem === rcSettings
+                spacing: 12
+                AdvancedCard {
+                    Layout.fillWidth: true; implicitHeight: rcLuaDebugColumn.implicitHeight + 32
+                    ColumnLayout {
+                        id: rcLuaDebugColumn; anchors.fill: parent; spacing: 8
+                        Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("LUA PROTOCOL DEBUG"); color: settings_form.primaryText; font.bold: true }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Rectangle { width: 12; height: 12; radius: 6; color: _rcchannelsmodelfc.is_alive ? "#35d36b" : "#ff5a5a" }
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                                Layout.fillWidth: true; color: settings_form.primaryText
+                                text: _rcchannelsmodelfc.is_alive ? qsTr("RC channel data received") : qsTr("No RC channel data from the flight controller")
+                            }
+                        }
+
+                        Repeater {
+                            model: _rcchannelsmodelfc
+                            delegate: RowLayout {
+                                property int protocolOffset: index - root.rcLuaBaseChannel + 1
+                                visible: _qopenhd.debugMenuPreview || (root.rcLuaBaseChannel > 0 && protocolOffset >= 0 && protocolOffset < 4)
                                 Layout.fillWidth: true
-                                Rectangle { width: 12; height: 12; radius: 6; color: AdsbVehicleManager.status === 2 ? "#35d36b" : (AdsbVehicleManager.status === 1 ? "#ff5a5a" : "#7d8790") }
                                 Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                    Layout.fillWidth: true; color: settings_form.primaryText
-                                    text: AdsbVehicleManager.status === 2
-                                          ? (settings.adsb_source === 0 ? qsTr("Internet ADS-B connected") : qsTr("SDR ADS-B connected"))
-                                          : (AdsbVehicleManager.status === 1
-                                             ? (settings.adsb_source === 0 ? qsTr("Internet ADS-B unavailable") : qsTr("SDR ADS-B unavailable"))
-                                             : (AdsbVehicleManager.status === 3 ? qsTr("Internet ADS-B waiting for position") : qsTr("ADS-B disabled")))
+                                    Layout.preferredWidth: 110; color: settings_form.primaryText; font.bold: true
+                                    text: protocolOffset === 0 ? "D2" : (protocolOffset === 1 ? "D1" : (protocolOffset === 2 ? "D0" : "CLK"))
                                 }
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                visible: _qopenhd.debugMenuPreview || (settings.adsb_source === 1)
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Enable ADS-B receiver on Air unit"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                    enabled: root.adsbAirParameterAvailable && !_ohdSystemAirSettingsModel.ui_is_busy
-                                    checked: { root.airRevision; return root.adsbAirParameterAvailable && _ohdSystemAirSettingsModel.get_cached_int("ADSB_ENABLE") !== 0 }
-                                    onClicked: root.setAirInt("ADSB_ENABLE", checked ? 1 : 0)
-                                }
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                visible: _qopenhd.debugMenuPreview || (settings.adsb_source === 1)
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Enable ADS-B receiver on Ground unit"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                    enabled: root.adsbGroundParameterAvailable && !_ohdSystemGroundSettings.ui_is_busy
-                                    checked: { root.groundRevision; return root.adsbGroundParameterAvailable && _ohdSystemGroundSettings.get_cached_int("ADSB_ENABLE") !== 0 }
-                                    onClicked: root.setGroundInt("ADSB_ENABLE", checked ? 1 : 0)
-                                }
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Enable ADS-B traffic in QOpenHD"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; checked: settings.adsb_enable; onToggled: settings.adsb_enable = checked }
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Traffic source"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                CompactLinkComboBox {
-                                    model: [qsTr("Internet"), qsTr("SDR / OpenHD")]
-                                    currentIndex: settings.adsb_source
-                                    onActivated: settings.adsb_source = index
-                                }
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Display radius"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                Slider { id: radiusSlider; Layout.preferredWidth: Math.min(360, root.width * 0.4); from: 5000; to: 200000; stepSize: 5000; value: settings.adsb_radius; onMoved: settings.adsb_radius = value }
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: Math.round(radiusSlider.value / 1000) + " km"; color: settings_form.primaryText; Layout.preferredWidth: 62 }
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Show unknown / zero altitude"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; checked: settings.adsb_show_unknown_or_zero_alt; onToggled: settings.adsb_show_unknown_or_zero_alt = checked }
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Show three closest aircraft widget"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; checked: settings.adsb_show_nearest_widget; onToggled: settings.adsb_show_nearest_widget = checked }
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Show aircraft direction on OSD"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; checked: settings.adsb_show_osd_markers; onToggled: settings.adsb_show_osd_markers = checked }
-                            }
-                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                visible: _qopenhd.debugMenuPreview || (settings.adsb_source === 1 && !root.adsbAirParameterAvailable && !root.adsbGroundParameterAvailable)
-                                Layout.fillWidth: true; wrapMode: Text.WordWrap; color: settings_form.secondaryText
-                                text: qsTr("Connect an OpenHD unit with ADS-B support to enable its SDR receiver.")
-                            }
-                        }
-                    }
-                }
-            }
-
-            ScrollView {
-                clip: true; contentWidth: availableWidth
-                ColumnLayout {
-                    width: parent.width; spacing: 12
-                    AdvancedCard {
-                        Layout.fillWidth: true; implicitHeight: rcLuaDebugColumn.implicitHeight + 32
-                        ColumnLayout {
-                            id: rcLuaDebugColumn; anchors.fill: parent; spacing: 8
-                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("LUA PROTOCOL DEBUG"); color: settings_form.primaryText; font.bold: true }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Rectangle { width: 12; height: 12; radius: 6; color: _rcchannelsmodelfc.is_alive ? "#35d36b" : "#ff5a5a" }
+                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; Layout.preferredWidth: 70; color: settings_form.secondaryText; text: qsTr("CH %1").arg(index + 1) }
+                                ProgressBar { Layout.fillWidth: true; from: 1000; to: 2000; value: model.curr_value }
                                 Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                    Layout.fillWidth: true; color: settings_form.primaryText
-                                    text: _rcchannelsmodelfc.is_alive ? qsTr("RC channel data received") : qsTr("No RC channel data from the flight controller")
+                                    Layout.preferredWidth: 120; horizontalAlignment: Text.AlignRight
+                                    color: model.curr_value >= 900 && model.curr_value <= 1300 ? "#35d36b"
+                                           : (model.curr_value >= 1700 && model.curr_value <= 2100 ? "#35d36b" : "#ff5a5a")
+                                    text: model.curr_value + " µs  " +
+                                          (model.curr_value >= 900 && model.curr_value <= 1300 ? "0"
+                                           : (model.curr_value >= 1700 && model.curr_value <= 2100 ? "1" : qsTr("INVALID")))
                                 }
-                            }
-
-                            Repeater {
-                                model: _rcchannelsmodelfc
-                                delegate: RowLayout {
-                                    property int protocolOffset: index - root.rcLuaBaseChannel + 1
-                                    visible: _qopenhd.debugMenuPreview || (root.rcLuaBaseChannel > 0 && protocolOffset >= 0 && protocolOffset < 4)
-                                    Layout.fillWidth: true
-                                    Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                        Layout.preferredWidth: 110; color: settings_form.primaryText; font.bold: true
-                                        text: protocolOffset === 0 ? "D2" : (protocolOffset === 1 ? "D1" : (protocolOffset === 2 ? "D0" : "CLK"))
-                                    }
-                                    Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; Layout.preferredWidth: 70; color: settings_form.secondaryText; text: qsTr("CH %1").arg(index + 1) }
-                                    ProgressBar { Layout.fillWidth: true; from: 1000; to: 2000; value: model.curr_value }
-                                    Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                        Layout.preferredWidth: 120; horizontalAlignment: Text.AlignRight
-                                        color: model.curr_value >= 900 && model.curr_value <= 1300 ? "#35d36b"
-                                               : (model.curr_value >= 1700 && model.curr_value <= 2100 ? "#35d36b" : "#ff5a5a")
-                                        text: model.curr_value + " µs  " +
-                                              (model.curr_value >= 900 && model.curr_value <= 1300 ? "0"
-                                               : (model.curr_value >= 1700 && model.curr_value <= 2100 ? "1" : qsTr("INVALID")))
-                                    }
-                                }
-                            }
-                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                visible: root.rcLuaBaseChannel === 0
-                                Layout.fillWidth: true; color: settings_form.secondaryText
-                                text: qsTr("Select the first RC channel to display protocol inputs.")
                             }
                         }
+                        Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                            visible: root.rcLuaBaseChannel === 0
+                            Layout.fillWidth: true; color: settings_form.secondaryText
+                            text: qsTr("Select the first RC channel to display protocol inputs.")
+                        }
                     }
-                    Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                        visible: !root.rcLuaAvailable
-                        Layout.fillWidth: true; wrapMode: Text.WordWrap; color: settings_form.secondaryText
-                        text: qsTr("Connect an Air unit containing the RC Lua settings protocol to configure it.")
-                    }
+                }
+                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                    visible: !root.rcLuaAvailable
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: settings_form.secondaryText
+                    text: qsTr("Connect an Air unit containing the RC Lua settings protocol to configure it.")
+                }
 
-                    AdvancedCard {
-                        Layout.fillWidth: true; implicitHeight: diagnosticsColumn.implicitHeight + 32
-                        ColumnLayout {
-                            id: diagnosticsColumn; anchors.fill: parent; spacing: 8
-                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("DIAGNOSTIC LOGS"); color: settings_form.primaryText; font.bold: true }
+                AdvancedCard {
+                    Layout.fillWidth: true; implicitHeight: diagnosticsColumn.implicitHeight + 32
+                    ColumnLayout {
+                        id: diagnosticsColumn; anchors.fill: parent; spacing: 8
+                        Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("DIAGNOSTIC LOGS"); color: settings_form.primaryText; font.bold: true }
 
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("OpenHD logs on Air"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                    enabled: root.airRevision >= 0 && _ohdSystemAirSettingsModel.param_int_exists("LOG_OPENHD")
-                                    checked: { root.airRevision; return enabled && _ohdSystemAirSettingsModel.get_cached_int("LOG_OPENHD") !== 0 }
-                                    onToggled: root.setAirInt("LOG_OPENHD", checked ? 1 : 0)
-                                }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("OpenHD logs on Air"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                                enabled: root.airRevision >= 0 && _ohdSystemAirSettingsModel.param_int_exists("LOG_OPENHD")
+                                checked: { root.airRevision; return enabled && _ohdSystemAirSettingsModel.get_cached_int("LOG_OPENHD") !== 0 }
+                                onToggled: root.setAirInt("LOG_OPENHD", checked ? 1 : 0)
                             }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("OpenHD logs on Ground"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                    enabled: root.groundRevision >= 0 && _ohdSystemGroundSettings.param_int_exists("LOG_OPENHD")
-                                    checked: { root.groundRevision; return enabled && _ohdSystemGroundSettings.get_cached_int("LOG_OPENHD") !== 0 }
-                                    onToggled: root.setGroundInt("LOG_OPENHD", checked ? 1 : 0)
-                                }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("OpenHD logs on Ground"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                                enabled: root.groundRevision >= 0 && _ohdSystemGroundSettings.param_int_exists("LOG_OPENHD")
+                                checked: { root.groundRevision; return enabled && _ohdSystemGroundSettings.get_cached_int("LOG_OPENHD") !== 0 }
+                                onToggled: root.setGroundInt("LOG_OPENHD", checked ? 1 : 0)
                             }
+                        }
 
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Raw telemetry recording on Air"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                    enabled: root.airRevision >= 0 && _ohdSystemAirSettingsModel.param_int_exists("LOG_MAVLINK")
-                                    checked: { root.airRevision; return enabled && _ohdSystemAirSettingsModel.get_cached_int("LOG_MAVLINK") !== 0 }
-                                    onToggled: root.setAirInt("LOG_MAVLINK", checked ? 1 : 0)
-                                }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Raw telemetry recording on Air"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                                enabled: root.airRevision >= 0 && _ohdSystemAirSettingsModel.param_int_exists("LOG_MAVLINK")
+                                checked: { root.airRevision; return enabled && _ohdSystemAirSettingsModel.get_cached_int("LOG_MAVLINK") !== 0 }
+                                onToggled: root.setAirInt("LOG_MAVLINK", checked ? 1 : 0)
                             }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Raw telemetry recording on Ground"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                    enabled: root.groundRevision >= 0 && _ohdSystemGroundSettings.param_int_exists("LOG_MAVLINK")
-                                    checked: { root.groundRevision; return enabled && _ohdSystemGroundSettings.get_cached_int("LOG_MAVLINK") !== 0 }
-                                    onToggled: root.setGroundInt("LOG_MAVLINK", checked ? 1 : 0)
-                                }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Raw telemetry recording on Ground"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                                enabled: root.groundRevision >= 0 && _ohdSystemGroundSettings.param_int_exists("LOG_MAVLINK")
+                                checked: { root.groundRevision; return enabled && _ohdSystemGroundSettings.get_cached_int("LOG_MAVLINK") !== 0 }
+                                onToggled: root.setGroundInt("LOG_MAVLINK", checked ? 1 : 0)
                             }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Keep Devourer log enabled separately"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                    enabled: root.airRevision >= 0 && _ohdSystemAirSettingsModel.param_int_exists("WB_DEV_LOGS")
-                                    checked: { root.airRevision; return enabled && _ohdSystemAirSettingsModel.get_cached_int("WB_DEV_LOGS") !== 0 }
-                                    onToggled: root.setAirInt("WB_DEV_LOGS", checked ? 1 : 0)
-                                }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Keep Devourer log enabled separately"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                                enabled: root.airRevision >= 0 && _ohdSystemAirSettingsModel.param_int_exists("WB_DEV_LOGS")
+                                checked: { root.airRevision; return enabled && _ohdSystemAirSettingsModel.get_cached_int("WB_DEV_LOGS") !== 0 }
+                                onToggled: root.setAirInt("WB_DEV_LOGS", checked ? 1 : 0)
                             }
                         }
                     }
                 }
             }
 
-            ScrollView {
-                clip: true; contentWidth: availableWidth
-                ColumnLayout {
-                    width: parent.width; spacing: 12
-                    AdvancedCard {
-                        Layout.fillWidth: true; implicitHeight: dataColumn.implicitHeight + 32
-                        ColumnLayout {
-                            id: dataColumn; anchors.fill: parent; spacing: 11
-                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("UNIVERSAL UDP DATA LINK"); color: settings_form.primaryText; font.bold: true }
+            ColumnLayout {
+                id: dataSettings
+                width: parent.width
+                visible: pages.currentItem === dataSettings
+                spacing: 12
+                AdvancedCard {
+                    Layout.fillWidth: true; implicitHeight: dataColumn.implicitHeight + 32
+                    ColumnLayout {
+                        id: dataColumn; anchors.fill: parent; spacing: 11
+                        Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("UNIVERSAL UDP DATA LINK"); color: settings_form.primaryText; font.bold: true }
 
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Enabled on air and ground"); color: settings_form.primaryText; Layout.fillWidth: true }
-                                Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                    enabled: _ohdSystemAirSettingsModel.param_int_exists("WB_UDP_ENABLE") && _ohdSystemGroundSettings.param_int_exists("WB_UDP_ENABLE")
-                                    checked: { root.airRevision; root.groundRevision; return enabled && _ohdSystemAirSettingsModel.get_cached_int("WB_UDP_ENABLE") !== 0 && _ohdSystemGroundSettings.get_cached_int("WB_UDP_ENABLE") !== 0 }
-                                    onToggled: root.setBoth("WB_UDP_ENABLE", checked ? 1 : 0)
-                                }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Enabled on air and ground"); color: settings_form.primaryText; Layout.fillWidth: true }
+                            Switch { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                                enabled: _ohdSystemAirSettingsModel.param_int_exists("WB_UDP_ENABLE") && _ohdSystemGroundSettings.param_int_exists("WB_UDP_ENABLE")
+                                checked: { root.airRevision; root.groundRevision; return enabled && _ohdSystemAirSettingsModel.get_cached_int("WB_UDP_ENABLE") !== 0 && _ohdSystemGroundSettings.get_cached_int("WB_UDP_ENABLE") !== 0 }
+                                onToggled: root.setBoth("WB_UDP_ENABLE", checked ? 1 : 0)
                             }
-                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Channel bandwidth"); color: settings_form.primaryText }
-                            CompactLinkComboBox { Layout.fillWidth: true; model: [5, 10, 20, 40]; currentIndex: Math.max(0, model.indexOf(_ohdSystemAir.curr_channel_width_mhz)); onActivated: _wbLinkSettingsHelper.change_param_air_channel_width_async(model[index], true) }
-                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("FEC overhead (%)"); color: settings_form.primaryText }
+                        }
+                        Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Channel bandwidth"); color: settings_form.primaryText }
+                        CompactLinkComboBox { Layout.fillWidth: true; model: [5, 10, 20, 40]; currentIndex: Math.max(0, model.indexOf(_ohdSystemAir.curr_channel_width_mhz)); onActivated: _wbLinkSettingsHelper.change_param_air_channel_width_async(model[index], true) }
+                        Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("FEC overhead (%)"); color: settings_form.primaryText }
+                        SpinBox { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                            Layout.fillWidth: true; from: 0; to: 100; editable: true
+                            value: { root.airRevision; return _ohdSystemAirSettingsModel.param_int_exists("WB_UDP_FEC") ? _ohdSystemAirSettingsModel.get_cached_int("WB_UDP_FEC") : 20 }
+                            onValueModified: root.setBoth("WB_UDP_FEC", value)
+                        }
+                        Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("RF link budget (%)"); color: settings_form.primaryText }
+                        SpinBox { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                            Layout.fillWidth: true; from: 1; to: 80; editable: true
+                            value: { root.airRevision; return _ohdSystemAirSettingsModel.param_int_exists("WB_UDP_BUDGET") ? _ohdSystemAirSettingsModel.get_cached_int("WB_UDP_BUDGET") : 10 }
+                            onValueModified: root.setBoth("WB_UDP_BUDGET", value)
+                        }
+                        Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Maximum payload (kbit/s, 0 = automatic)"); color: settings_form.primaryText }
+                        SpinBox { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                            Layout.fillWidth: true; from: 0; to: 100000; stepSize: 100; editable: true
+                            value: { root.airRevision; return _ohdSystemAirSettingsModel.param_int_exists("WB_UDP_MAX_KBPS") ? _ohdSystemAirSettingsModel.get_cached_int("WB_UDP_MAX_KBPS") : 0 }
+                            onValueModified: root.setBoth("WB_UDP_MAX_KBPS", value)
+                        }
+                        Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("UDP input / output ports"); color: settings_form.primaryText }
+                        RowLayout {
+                            Layout.fillWidth: true
                             SpinBox { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                Layout.fillWidth: true; from: 0; to: 100; editable: true
-                                value: { root.airRevision; return _ohdSystemAirSettingsModel.param_int_exists("WB_UDP_FEC") ? _ohdSystemAirSettingsModel.get_cached_int("WB_UDP_FEC") : 20 }
-                                onValueModified: root.setBoth("WB_UDP_FEC", value)
+                                Layout.fillWidth: true; from: 1024; to: 65535; editable: true
+                                value: { root.airRevision; return _ohdSystemAirSettingsModel.param_int_exists("WB_UDP_IN_PORT") ? _ohdSystemAirSettingsModel.get_cached_int("WB_UDP_IN_PORT") : 5602 }
+                                onValueModified: root.setBoth("WB_UDP_IN_PORT", value)
                             }
-                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("RF link budget (%)"); color: settings_form.primaryText }
                             SpinBox { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                Layout.fillWidth: true; from: 1; to: 80; editable: true
-                                value: { root.airRevision; return _ohdSystemAirSettingsModel.param_int_exists("WB_UDP_BUDGET") ? _ohdSystemAirSettingsModel.get_cached_int("WB_UDP_BUDGET") : 10 }
-                                onValueModified: root.setBoth("WB_UDP_BUDGET", value)
+                                Layout.fillWidth: true; from: 1024; to: 65535; editable: true
+                                value: { root.airRevision; return _ohdSystemAirSettingsModel.param_int_exists("WB_UDP_OUT_PORT") ? _ohdSystemAirSettingsModel.get_cached_int("WB_UDP_OUT_PORT") : 5603 }
+                                onValueModified: root.setBoth("WB_UDP_OUT_PORT", value)
                             }
-                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("Maximum payload (kbit/s, 0 = automatic)"); color: settings_form.primaryText }
-                            SpinBox { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                Layout.fillWidth: true; from: 0; to: 100000; stepSize: 100; editable: true
-                                value: { root.airRevision; return _ohdSystemAirSettingsModel.param_int_exists("WB_UDP_MAX_KBPS") ? _ohdSystemAirSettingsModel.get_cached_int("WB_UDP_MAX_KBPS") : 0 }
-                                onValueModified: root.setBoth("WB_UDP_MAX_KBPS", value)
-                            }
-                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; text: qsTr("UDP input / output ports"); color: settings_form.primaryText }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                SpinBox { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                    Layout.fillWidth: true; from: 1024; to: 65535; editable: true
-                                    value: { root.airRevision; return _ohdSystemAirSettingsModel.param_int_exists("WB_UDP_IN_PORT") ? _ohdSystemAirSettingsModel.get_cached_int("WB_UDP_IN_PORT") : 5602 }
-                                    onValueModified: root.setBoth("WB_UDP_IN_PORT", value)
-                                }
-                                SpinBox { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                    Layout.fillWidth: true; from: 1024; to: 65535; editable: true
-                                    value: { root.airRevision; return _ohdSystemAirSettingsModel.param_int_exists("WB_UDP_OUT_PORT") ? _ohdSystemAirSettingsModel.get_cached_int("WB_UDP_OUT_PORT") : 5603 }
-                                    onValueModified: root.setBoth("WB_UDP_OUT_PORT", value)
-                                }
-                            }
-                            Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                                visible: !_ohdSystemAirSettingsModel.param_int_exists("WB_UDP_ENABLE") || !_ohdSystemGroundSettings.param_int_exists("WB_UDP_ENABLE")
-                                Layout.fillWidth: true; wrapMode: Text.WordWrap; color: settings_form.secondaryText
-                                text: qsTr("Connect compatible OpenHD air and ground units to configure the data link.")
-                            }
+                        }
+                        Label { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                            visible: !_ohdSystemAirSettingsModel.param_int_exists("WB_UDP_ENABLE") || !_ohdSystemGroundSettings.param_int_exists("WB_UDP_ENABLE")
+                            Layout.fillWidth: true; wrapMode: Text.WordWrap; color: settings_form.secondaryText
+                            text: qsTr("Connect compatible OpenHD air and ground units to configure the data link.")
                         }
                     }
                 }
             }
 
             FleetControlSettingsPanel {
+                id: fleetSettings
+                width: parent.width
+                height: implicitHeight
+                visible: pages.currentItem === fleetSettings
                 onBackRequested: root.backRequested()
             }
         }

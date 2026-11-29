@@ -4,10 +4,9 @@ import QtQuick.Controls 2.12
 import QtQuick.Layouts 1.12
 import ".."
 
-ScrollView {
+FocusScope {
     id: root
-    clip: true
-    contentWidth: availableWidth
+    implicitHeight: settingsColumn.implicitHeight
     signal backRequested()
     readonly property var fleetBackend: (typeof _fleetControlLte !== "undefined") ? _fleetControlLte : null
     property string selectedLicenseId: ""
@@ -50,7 +49,8 @@ ScrollView {
     Keys.onEscapePressed: root.backRequested()
 
     ColumnLayout {
-        width: root.availableWidth
+        id: settingsColumn
+        width: root.width
         spacing: 12
         RowLayout {
             Layout.fillWidth: true; Layout.margins: 12

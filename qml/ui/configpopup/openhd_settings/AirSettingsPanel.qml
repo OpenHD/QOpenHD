@@ -73,6 +73,7 @@ FocusScope {
     }
     onCategoriesChanged: ensureActiveCategory()
     function gainFocus() {
+        resetScroll()
         ensureActiveCategory()
         for (var i = 0; i < categories.length; ++i) {
             if (categories[i].id === activeCategory && categoryCards.itemAt(i)) {
@@ -82,6 +83,10 @@ FocusScope {
         }
         forceActiveFocus()
     }
+    function resetScroll() {
+        scroller.cancelFlick()
+        scroller.contentY = 0
+    }
     onVisibleChanged: if(visible) refresh()
     Component.onCompleted: refresh()
     onAdvancedChanged: ensureActiveCategory()
@@ -90,16 +95,27 @@ FocusScope {
     Timer { interval: 1200; repeat: true; running: root.visible && !root.preview && root.systemModel.is_alive && !root.settingsModel.has_params_fetched; onTriggered: root.refresh() }
     Keys.onEscapePressed: backRequested()
 
-    ColumnLayout {
+    Flickable {
+        id: scroller
         anchors.fill: parent
+        contentWidth: width
+        contentHeight: Math.max(height, pageColumn.implicitHeight)
+        flickableDirection: Flickable.VerticalFlick
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+    }
+
+    Column {
+        id: pageColumn
+        parent: scroller.contentItem
+        width: scroller.width
         spacing: 12
         Flickable {
             id: categoryScroller
             objectName: "airCategoryStrip"
-            Layout.fillWidth: true
-            Layout.minimumHeight: 44
-            Layout.preferredHeight: Typography.controlHeight
-            Layout.maximumHeight: 44
+            width: parent.width
+            height: 44
             contentWidth: categoryRow.width
             contentHeight: height
             flickableDirection: Flickable.HorizontalFlick
@@ -125,8 +141,11 @@ FocusScope {
                         padding: 10
                         topInset: 0; bottomInset: 0; leftInset: 0; rightInset: 0
                         Accessible.name: modelData.title
-                        onClicked: { root.activeCategory = modelData.id; scroller.contentY = 0; categoryScroller.reveal(categoryButton) }
-                        onActiveFocusChanged: if(activeFocus) categoryScroller.reveal(categoryButton)
+                        onClicked: { root.activeCategory = modelData.id; root.resetScroll(); categoryScroller.reveal(categoryButton) }
+                        onActiveFocusChanged: if (activeFocus) {
+                            categoryScroller.reveal(categoryButton)
+                            root.resetScroll()
+                        }
                         Keys.onEscapePressed: root.backRequested()
                         background: Rectangle {
                             radius: 8; color: categoryButton.selected ? settings_form.accentColor : settings_form.panelBackground
@@ -146,124 +165,115 @@ FocusScope {
 
         AdvancedCard {
             objectName: "airSettingsBody"
-            Layout.fillWidth: true; Layout.fillHeight: true
+            width: parent.width
+            height: Math.max(sectionGrid.implicitHeight + 2 * contentMargin, scroller.height - categoryScroller.height - pageColumn.spacing)
             contentMargin: 12
-            ColumnLayout {
-                anchors.fill: parent
-                spacing: 10
-                Flickable {
-                    id: scroller
-                    Layout.fillWidth: true; Layout.fillHeight: true
-                    contentWidth: width; contentHeight: sectionGrid.implicitHeight
-                    clip: true; boundsBehavior: Flickable.StopAtBounds
-                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
-                    GridLayout {
-                        id: sectionGrid
-                        width: scroller.width
-                        columns: root.activeCategory === "peripherals" || root.activeCategory === "system" ? 1 : (scroller.width >= 640 ? 2 : 1)
-                        readonly property bool stackControllerCards: root.activeCategory === "fc" && columns === 2 && root.sectionsForCategory("fc").length === 3
-                        columnSpacing: 10; rowSpacing: 10
-                        Repeater {
-                            model: root.sectionsForCategory(root.activeCategory)
-                            delegate: AdvancedCard {
-                                id: sectionCard
-                                readonly property var section: modelData
-                                readonly property bool collapsible: section.id === "artosyn"
-                                property bool expanded: false
-                                property bool codingExpanded: false
-                                readonly property bool showContents: !collapsible || expanded
-                                readonly property var codingIds: section.id === "radio" ? root.idsForSection(section.id).filter(function(id){return root.rfCodingIds.indexOf(id)>=0}) : []
-                                objectName: "airSection_" + section.id
-                                Layout.columnSpan: sectionCard.collapsible ? sectionGrid.columns : 1
-                                Layout.column: sectionCard.collapsible ? 0 : sectionGrid.stackControllerCards ? (index === 0 ? 0 : 1) : index % sectionGrid.columns
-                                Layout.row: sectionCard.collapsible ? Math.ceil((root.sectionsForCategory(root.activeCategory).length - 1) / sectionGrid.columns) : sectionGrid.stackControllerCards ? Math.max(0, index - 1) : Math.floor(index / sectionGrid.columns)
-                                Layout.rowSpan: sectionGrid.stackControllerCards && index === 0 ? 2 : 1
-                                Layout.fillWidth: true
-                                Layout.alignment: Qt.AlignTop
-                                Layout.minimumWidth: 0
-                                Layout.preferredHeight: sectionContent.implicitHeight + 24
-                                contentMargin: 12
-                                color: settings_form.panelBackgroundRaised
-                                Column {
-                                    id: sectionContent
-                                    anchors.left: parent.left; anchors.right: parent.right
-                                    spacing: 6
-                                    RowLayout {
-                                        id: sectionHeader
-                                        width: parent.width; height: Math.max(Typography.controlHeight, implicitHeight); spacing: 10
-                                        Text { text: sectionCard.section.icon; color: settings_form.accentColor; font.family: "Font Awesome 5 Free"; font.pixelSize: Typography.sectionIcon }
-                                        ColumnLayout {
-                                            Layout.fillWidth: true; spacing: 3
-                                            Text { Layout.fillWidth: true; text: sectionCard.section.title; color: settings_form.primaryText; font.family: Typography.family; font.pixelSize: Typography.body; font.bold: true; wrapMode: Text.Wrap }
 
-                                        }
-                                        AdvancedActionButton {
-                                            objectName: "airSectionToggle_" + sectionCard.section.id
-                                            visible: sectionCard.collapsible
-                                            implicitWidth: Typography.controlHeight
-                                            iconText: sectionCard.expanded ? "\uf078" : "\uf054"
-                                            Accessible.name: sectionCard.section.title
-                                            onClicked: sectionCard.expanded = !sectionCard.expanded
-                                        }
+            GridLayout {
+                id: sectionGrid
+                width: parent.width
+                columns: root.activeCategory === "peripherals" || root.activeCategory === "system" ? 1 : (width >= 640 ? 2 : 1)
+                readonly property bool stackControllerCards: root.activeCategory === "fc" && columns === 2 && root.sectionsForCategory("fc").length === 3
+                columnSpacing: 10; rowSpacing: 10
+                Repeater {
+                    model: root.sectionsForCategory(root.activeCategory)
+                    delegate: AdvancedCard {
+                        id: sectionCard
+                        readonly property var section: modelData
+                        readonly property bool collapsible: section.id === "artosyn"
+                        property bool expanded: false
+                        property bool codingExpanded: false
+                        readonly property bool showContents: !collapsible || expanded
+                        readonly property var codingIds: section.id === "radio" ? root.idsForSection(section.id).filter(function(id){return root.rfCodingIds.indexOf(id)>=0}) : []
+                        objectName: "airSection_" + section.id
+                        Layout.columnSpan: sectionCard.collapsible ? sectionGrid.columns : 1
+                        Layout.column: sectionCard.collapsible ? 0 : sectionGrid.stackControllerCards ? (index === 0 ? 0 : 1) : index % sectionGrid.columns
+                        Layout.row: sectionCard.collapsible ? Math.ceil((root.sectionsForCategory(root.activeCategory).length - 1) / sectionGrid.columns) : sectionGrid.stackControllerCards ? Math.max(0, index - 1) : Math.floor(index / sectionGrid.columns)
+                        Layout.rowSpan: sectionGrid.stackControllerCards && index === 0 ? 2 : 1
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignTop
+                        Layout.minimumWidth: 0
+                        Layout.preferredHeight: sectionContent.implicitHeight + 24
+                        contentMargin: 12
+                        color: settings_form.panelBackgroundRaised
+                        Column {
+                            id: sectionContent
+                            anchors.left: parent.left; anchors.right: parent.right
+                            spacing: 6
+                            RowLayout {
+                                id: sectionHeader
+                                width: parent.width; height: Math.max(Typography.controlHeight, implicitHeight); spacing: 10
+                                Text { text: sectionCard.section.icon; color: settings_form.accentColor; font.family: "Font Awesome 5 Free"; font.pixelSize: Typography.sectionIcon }
+                                ColumnLayout {
+                                    Layout.fillWidth: true; spacing: 3
+                                    Text { Layout.fillWidth: true; text: sectionCard.section.title; color: settings_form.primaryText; font.family: Typography.family; font.pixelSize: Typography.body; font.bold: true; wrapMode: Text.Wrap }
+
+                                }
+                                AdvancedActionButton {
+                                    objectName: "airSectionToggle_" + sectionCard.section.id
+                                    visible: sectionCard.collapsible
+                                    implicitWidth: Typography.controlHeight
+                                    iconText: sectionCard.expanded ? "\uf078" : "\uf054"
+                                    Accessible.name: sectionCard.section.title
+                                    onClicked: sectionCard.expanded = !sectionCard.expanded
+                                }
+                            }
+                            Rectangle { visible: sectionCard.showContents; width: parent.width; height: visible ? 1 : 0; color: settings_form.lineColor }
+                            RowLayout {
+                                objectName: "wifiModeSwitch"
+                                visible: sectionCard.showContents && sectionCard.section.id === "wifi" && root.settingsModel.param_int_exists("WIFI_MODE")
+                                width: parent.width; height: visible ? Typography.rowHeight : 0
+                                Text { Layout.fillWidth: true; Layout.minimumWidth: 0; text: qsTr("Wi-Fi mode"); color: settings_form.primaryText; font.family: Typography.family; font.pixelSize: Typography.body; font.bold: true; elide: Text.ElideRight }
+                                Repeater {
+                                    model: [{label:qsTr("Off"),value:0},{label:qsTr("Hotspot"),value:1},{label:qsTr("Client"),value:2}]
+                                    AdvancedActionButton {
+                                        objectName: "wifiMode" + modelData.value
+                                        text: modelData.label; primary: root.wifiMode === modelData.value
+                                        implicitWidth: Math.max(62,text.length*8+20)
+                                        enabled: !root.preview && root.systemModel.is_alive && !root.settingsModel.ui_is_busy
+                                        onClicked: root.settingsModel.try_set_param_int_async("WIFI_MODE",modelData.value,true)
                                     }
-                                    Rectangle { visible: sectionCard.showContents; width: parent.width; height: visible ? 1 : 0; color: settings_form.lineColor }
-                                    RowLayout {
-                                        objectName: "wifiModeSwitch"
-                                        visible: sectionCard.showContents && sectionCard.section.id === "wifi" && root.settingsModel.param_int_exists("WIFI_MODE")
-                                        width: parent.width; height: visible ? Typography.rowHeight : 0
-                                        Text { Layout.fillWidth: true; Layout.minimumWidth: 0; text: qsTr("Wi-Fi mode"); color: settings_form.primaryText; font.family: Typography.family; font.pixelSize: Typography.body; font.bold: true; elide: Text.ElideRight }
-                                        Repeater {
-                                            model: [{label:qsTr("Off"),value:0},{label:qsTr("Hotspot"),value:1},{label:qsTr("Client"),value:2}]
-                                            AdvancedActionButton {
-                                                objectName: "wifiMode" + modelData.value
-                                                text: modelData.label; primary: root.wifiMode === modelData.value
-                                                implicitWidth: Math.max(62,text.length*8+20)
-                                                enabled: !root.preview && root.systemModel.is_alive && !root.settingsModel.ui_is_busy
-                                                onClicked: root.settingsModel.try_set_param_int_async("WIFI_MODE",modelData.value,true)
-                                            }
-                                        }
-                                    }
-                                    Repeater {
-                                        model: sectionCard.showContents ? root.idsForSection(sectionCard.section.id).filter(function(id){return (sectionCard.section.id !== "wifi" || id !== "WIFI_MODE") && sectionCard.codingIds.indexOf(id)<0}) : []
-                                        delegate: AirSettingRow {
-                                            width: parent.width; paramId: modelData; settingsModel: root.settingsModel
-                                            connectionAlive: root.systemModel.is_alive
-                                            stacked: sectionCard.section.id === "rcRadio"
-                                            onBackRequested: root.gainFocus()
-                                        }
-                                    }
-                                    Column {
-                                        width: parent.width
-                                        visible: sectionCard.codingIds.length > 0
-                                        height: visible ? implicitHeight : 0
-                                        AdvancedActionButton {
-                                            objectName: "airRfCodingToggle_" + sectionCard.section.id
-                                            width: parent.width
-                                            text: qsTr("Advanced RF coding")
-                                            iconText: sectionCard.codingExpanded ? "\uf078" : "\uf054"
-                                            onClicked: sectionCard.codingExpanded = !sectionCard.codingExpanded
-                                        }
-                                        Repeater {
-                                            model: sectionCard.codingExpanded ? sectionCard.codingIds : []
-                                            AirSettingRow {
-                                                width: parent.width; paramId: modelData; settingsModel: root.settingsModel
-                                                connectionAlive: root.systemModel.is_alive
-                                                onBackRequested: root.gainFocus()
-                                            }
-                                        }
+                                }
+                            }
+                            Repeater {
+                                model: sectionCard.showContents ? root.idsForSection(sectionCard.section.id).filter(function(id){return (sectionCard.section.id !== "wifi" || id !== "WIFI_MODE") && sectionCard.codingIds.indexOf(id)<0}) : []
+                                delegate: AirSettingRow {
+                                    width: parent.width; paramId: modelData; settingsModel: root.settingsModel
+                                    connectionAlive: root.systemModel.is_alive
+                                    stacked: sectionCard.section.id === "rcRadio"
+                                    onBackRequested: root.gainFocus()
+                                }
+                            }
+                            Column {
+                                width: parent.width
+                                visible: sectionCard.codingIds.length > 0
+                                height: visible ? implicitHeight : 0
+                                AdvancedActionButton {
+                                    objectName: "airRfCodingToggle_" + sectionCard.section.id
+                                    width: parent.width
+                                    text: qsTr("Advanced RF coding")
+                                    iconText: sectionCard.codingExpanded ? "\uf078" : "\uf054"
+                                    onClicked: sectionCard.codingExpanded = !sectionCard.codingExpanded
+                                }
+                                Repeater {
+                                    model: sectionCard.codingExpanded ? sectionCard.codingIds : []
+                                    AirSettingRow {
+                                        width: parent.width; paramId: modelData; settingsModel: root.settingsModel
+                                        connectionAlive: root.systemModel.is_alive
+                                        onBackRequested: root.gainFocus()
                                     }
                                 }
                             }
                         }
-                        Text {
-                            Layout.fillWidth: true
-                            Layout.columnSpan: sectionGrid.columns
-                            visible: root.sectionsForCategory(root.activeCategory).length === 0
-                            text: root.preview ? qsTr("No matching settings in this preview.") : !root.systemModel.is_alive ? (root.groundMode ? qsTr("Ground disconnected") : qsTr("Air disconnected")) : root.settingsModel.has_params_fetched ? qsTr("No settings reported for this category.") : qsTr("Loading settings...")
-                            color: settings_form.secondaryText; font.family: Typography.family; font.pixelSize: Typography.body; wrapMode: Text.Wrap
-                            padding: 16
-                        }
                     }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    Layout.columnSpan: sectionGrid.columns
+                    visible: root.sectionsForCategory(root.activeCategory).length === 0
+                    text: root.preview ? qsTr("No matching settings in this preview.") : !root.systemModel.is_alive ? (root.groundMode ? qsTr("Ground disconnected") : qsTr("Air disconnected")) : root.settingsModel.has_params_fetched ? qsTr("No settings reported for this category.") : qsTr("Loading settings...")
+                    color: settings_form.secondaryText; font.family: Typography.family; font.pixelSize: Typography.body; wrapMode: Text.Wrap
+                    padding: 16
                 }
             }
         }

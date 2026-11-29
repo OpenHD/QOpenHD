@@ -115,6 +115,7 @@ FocusScope {
         if (item) {
             item.forceActiveFocus()
             categoryScroller.ensureVisible(item)
+            ensurePageItemVisible(categoryScroller)
         }
     }
 
@@ -127,7 +128,8 @@ FocusScope {
         if (!categoryAvailable(index)) return
         activeCategory = categoryModel.get(index).categoryKey
         categoryScroller.ensureVisible(categoryRepeater.itemAt(index))
-        settingsFlick.contentY = 0
+        cameraPageFlick.cancelFlick()
+        cameraPageFlick.contentY = 0
         if (focusContent) Qt.callLater(focusFirstSetting)
     }
 
@@ -164,7 +166,7 @@ FocusScope {
         var item = settingRepeater.itemAt(index)
         if (!item || !item.visible) return
         item.gainFocus()
-        ensureSettingVisible(item)
+        ensurePageItemVisible(item)
     }
 
     function moveSetting(sourceIndex, step) {
@@ -180,16 +182,15 @@ FocusScope {
         }
     }
 
-    function ensureSettingVisible(item) {
-        if (!item) return
-        var point = item.mapToItem(settingsColumn, 0, 0)
-        var top = point.y - 12
-        var bottom = point.y + item.height + 12
-        if (top < settingsFlick.contentY)
-            settingsFlick.contentY = Math.max(0, top)
-        else if (bottom > settingsFlick.contentY + settingsFlick.height)
-            settingsFlick.contentY = Math.min(bottom - settingsFlick.height,
-                                              Math.max(0, settingsFlick.contentHeight - settingsFlick.height))
+    function ensurePageItemVisible(item) {
+        var top = item.mapToItem(cameraPageFlick.contentItem, 0, 0).y
+        var scrollTop = cameraPageFlick.contentY
+        var scrollBottom = scrollTop + cameraPageFlick.height
+        if (top - 10 < scrollTop)
+            cameraPageFlick.contentY = Math.max(0, top - 10)
+        else if (top + item.height + 10 > scrollBottom)
+            cameraPageFlick.contentY = Math.min(top + item.height + 10 - cameraPageFlick.height,
+                                                Math.max(0, cameraPageFlick.contentHeight - cameraPageFlick.height))
     }
 
     // ── Camera status helpers ──
@@ -236,15 +237,17 @@ FocusScope {
 
     // ── Camera card focus ──
     function focusCameraCard(camIndex) {
-        if (camIndex === 0) cam1Card.forceActiveFocus()
-        else if (camIndex === 1) cam2Card.forceActiveFocus()
-        else cam1Card.forceActiveFocus()
+        var card = camIndex === 1 ? cam2Card : cam1Card
+        card.forceActiveFocus()
+        ensurePageItemVisible(card)
     }
 
     function gainFocus() {
         if (ready) focusCameraCard(activeCamera)
-        else if (reloadButton.visible && reloadButton.enabled) reloadButton.forceActiveFocus()
-        else forceActiveFocus()
+        else if (reloadButton.visible && reloadButton.enabled) {
+            reloadButton.forceActiveFocus()
+            ensurePageItemVisible(reloadButton)
+        } else forceActiveFocus()
     }
 
     Connections {
@@ -267,7 +270,8 @@ FocusScope {
         if (!_qopenhd.debugMenuPreview && _ohdSystemAir.is_alive && !settingsModel.has_params_fetched && !settingsModel.ui_is_busy)
             settingsModel.ensure_parameters_available()
         ensureActiveCategory()
-        settingsFlick.contentY = 0
+        cameraPageFlick.cancelFlick()
+        cameraPageFlick.contentY = 0
     }
     function fetchCameraSettings() {
         if (!visible || !_ohdSystemAir.is_alive || _qopenhd.debugMenuPreview) return
@@ -291,16 +295,32 @@ FocusScope {
     Component.onCompleted: { fetchCameraSettings(); ensureActiveCategory() }
     Keys.onEscapePressed: root.backRequested()
 
-    ColumnLayout {
+    Flickable {
+        id: cameraPageFlick
         anchors.fill: parent
-        anchors.margins: 10
+        contentWidth: width
+        contentHeight: Math.max(height, pageLayout.implicitHeight + 2 * pageLayout.y)
+        flickableDirection: Flickable.VerticalFlick
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+    }
+
+    Column {
+        id: pageLayout
+        parent: cameraPageFlick.contentItem
+        x: 10
+        y: 10
+        width: Math.max(0, cameraPageFlick.width - 2 * x)
         spacing: 9
 
         // ═══════════════════════════════════════════════
         // TOP: Camera 1 (left) and Camera 2 (right) status cards
         // ═══════════════════════════════════════════════
         RowLayout {
-            Layout.fillWidth: true
+            id: cameraCards
+            width: parent.width
+            height: implicitHeight
             spacing: 8
 
             // ── Camera 1 card ──
@@ -320,7 +340,7 @@ FocusScope {
                 Keys.onPressed: function(event) {
                     if (event.key === Qt.Key_Right) {
                         activeCamera = 1
-                        cam2Card.forceActiveFocus()
+                        root.focusCameraCard(1)
                         event.accepted = true
                     } else if (event.key === Qt.Key_Left) {
                         root.backRequested()
@@ -352,7 +372,7 @@ FocusScope {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         activeCamera = 0
-                        cam1Card.forceActiveFocus()
+                        root.focusCameraCard(0)
                     }
                 }
 
@@ -448,7 +468,7 @@ FocusScope {
                 Keys.onPressed: function(event) {
                     if (event.key === Qt.Key_Left) {
                         activeCamera = 0
-                        cam1Card.forceActiveFocus()
+                        root.focusCameraCard(0)
                         event.accepted = true
                     } else if (event.key === Qt.Key_Right) {
                         // no more cards to the right, stay
@@ -479,7 +499,7 @@ FocusScope {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         activeCamera = 1
-                        cam2Card.forceActiveFocus()
+                        root.focusCameraCard(1)
                     }
                 }
 
@@ -564,8 +584,8 @@ FocusScope {
         // ═══════════════════════════════════════════════
         Flickable {
             id: categoryScroller
-            Layout.fillWidth: true
-            Layout.preferredHeight: root.ready ? 38 : 0
+            width: parent.width
+            height: 38
             visible: root.ready
             contentWidth: categoryRow.width
             contentHeight: height
@@ -618,147 +638,125 @@ FocusScope {
         // ═══════════════════════════════════════════════
         Rectangle {
             id: settingsSurface
-            Layout.fillWidth: true
-            Layout.fillHeight: true
+            implicitHeight: root.activeCategory === "CONNECTION" ? connectionPanel.implicitHeight
+                                                                 : settingsColumn.implicitHeight + 24
+            width: parent.width
+            height: Math.max(implicitHeight, cameraPageFlick.height - 2 * pageLayout.y
+                             - cameraCards.height - categoryScroller.height - 2 * pageLayout.spacing)
             visible: root.ready
             radius: 11
             color: settings_form.panelBackgroundRaised
             border.color: settings_form.lineColor
             clip: true
 
-            ColumnLayout {
-                anchors.fill: parent
-                spacing: 0
+            Column {
+                id: settingsColumn
+                width: Math.min(1180, Math.max(0, settingsSurface.width - 28))
+                anchors.top: parent.top
+                anchors.topMargin: 8
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: root.activeCategory !== "" && root.activeCategory !== "CONNECTION"
+                spacing: 3
 
-                Item {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    Flickable {
-                        id: settingsFlick
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        visible: root.activeCategory !== "" && root.activeCategory !== "CONNECTION"
-                        contentWidth: width
-                        contentHeight: Math.max(height, settingsColumn.height + 8)
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        Behavior on contentY { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-
-                        Column {
-                            id: settingsColumn
-                            width: Math.min(1180, Math.max(280, settingsFlick.width - 12))
-                            x: Math.round((settingsFlick.width - width) / 2)
-                            spacing: 3
-
-
-                            Repeater {
-                                id: settingRepeater
-                                model: root.settingsModel
-                                delegate: CameraSettingRow {
-                                    width: settingsColumn.width
-                                    visible: root.categoryFor(model.unique_id) === root.activeCategory &&
-                                             root.activeCategory !== "CONNECTION" &&
-                                             (settings_form.showAdvancedSettings || !model.whitelisted) &&
-                                             CameraLayout.visibleInMode(model.unique_id, settings_form.showAdvancedSettings, root.settingsModel, _ohdSystemAir.ohd_platform_type)
-                                    settingsModel: root.settingsModel
-                                    categoryKey: root.activeCategory
-                                    modelIndex: index
-                                    paramId: model.unique_id
-                                    valueType: model.valueType
-                                    paramValue: model.value
-                                    displayValue: model.extraValue
-                                    description: model.shortDescription === "TODO" ? "" : model.shortDescription
-                                    readOnly: model.read_only
-                                    whitelisted: model.whitelisted
-                                    busy: root.busy || !_ohdSystemAir.is_alive
-                                    raspberryPi: root.raspberryPi
-                                    streamModel: root.streamModel
-                                    platformType: _ohdSystemAir.ohd_platform_type
-                                    onMoveRequested: function(sourceIndex, step) { root.moveSetting(sourceIndex, step) }
-                                    onExitRequested: root.focusActiveCategory()
-                                    onCategoryRequested: root.focusActiveCategory()
-                                    onFocusRequested: function(sourceIndex) {
-                                        var item = settingRepeater.itemAt(sourceIndex)
-                                        if (item) root.ensureSettingVisible(item)
-                                    }
-                                }
-                            }
+                Repeater {
+                    id: settingRepeater
+                    model: root.settingsModel
+                    delegate: CameraSettingRow {
+                        width: settingsColumn.width
+                        visible: root.categoryFor(model.unique_id) === root.activeCategory &&
+                                 root.activeCategory !== "CONNECTION" &&
+                                 (settings_form.showAdvancedSettings || !model.whitelisted) &&
+                                 CameraLayout.visibleInMode(model.unique_id, settings_form.showAdvancedSettings, root.settingsModel, _ohdSystemAir.ohd_platform_type)
+                        settingsModel: root.settingsModel
+                        categoryKey: root.activeCategory
+                        modelIndex: index
+                        paramId: model.unique_id
+                        valueType: model.valueType
+                        paramValue: model.value
+                        displayValue: model.extraValue
+                        description: model.shortDescription === "TODO" ? "" : model.shortDescription
+                        readOnly: model.read_only
+                        whitelisted: model.whitelisted
+                        busy: root.busy || !_ohdSystemAir.is_alive
+                        raspberryPi: root.raspberryPi
+                        streamModel: root.streamModel
+                        platformType: _ohdSystemAir.ohd_platform_type
+                        onMoveRequested: function(sourceIndex, step) { root.moveSetting(sourceIndex, step) }
+                        onExitRequested: root.focusActiveCategory()
+                        onCategoryRequested: root.focusActiveCategory()
+                        onFocusRequested: function(sourceIndex) {
+                            var item = settingRepeater.itemAt(sourceIndex)
+                            if (item) root.ensurePageItemVisible(item)
                         }
                     }
-
-                    CameraConnectionPanel {
-                        id: connectionPanel
-                        anchors.fill: parent
-                        visible: root.activeCategory === "CONNECTION"
-                        settingsModel: root.settingsModel
-                        busy: root.busy
-                        onCategoryRequested: root.focusActiveCategory()
-                        onBackRequested: root.focusActiveCategory()
-                    }
                 }
+            }
+
+            CameraConnectionPanel {
+                id: connectionPanel
+                anchors.fill: parent
+                visible: root.activeCategory === "CONNECTION"
+                pageFlick: cameraPageFlick
+                settingsModel: root.settingsModel
+                busy: root.busy
+                onCategoryRequested: root.focusActiveCategory()
+                onBackRequested: root.focusActiveCategory()
             }
         }
 
         // ═══════════════════════════════════════════════
         // OFFLINE PLACEHOLDER (when air unit is not alive)
         // ═══════════════════════════════════════════════
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
+        ColumnLayout {
+            width: Math.min(460, Math.max(0, parent.width - 32))
+            x: Math.round((parent.width - width) / 2)
             visible: !root.ready
+            spacing: 12
 
-            ColumnLayout {
-                width: Math.min(460, parent.width - 32)
-                anchors.centerIn: parent
-                spacing: 12
-
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: _ohdSystemAir.is_alive ? "\uf030" : "\uf127"
-                    font.family: "Font Awesome 5 Free"
-                    font.pixelSize: MenuTypography.pageIcon
-                    color: settings_form.secondaryText
-                    opacity: 0.7
-                }
-                Text {
-                    Layout.fillWidth: true
-                    text: !_ohdSystemAir.is_alive ? qsTr("Air unit offline")
-                          : (settingsModel.ui_is_busy ? qsTr("Loading camera settings")
-                                                     : qsTr("Camera settings are not loaded"))
-                    color: settings_form.primaryText
-                    font.pixelSize: MenuTypography.sectionTitle; font.family: MenuTypography.family
-                    font.bold: true
-                    horizontalAlignment: Text.AlignHCenter
-                }
-                Text {
-                    Layout.fillWidth: true
-                    text: !_ohdSystemAir.is_alive
-                          ? qsTr("Connect the air unit to view and change camera settings.")
-                          : qsTr("Load the parameters reported by the active camera.")
-                    color: settings_form.secondaryText
-                    font.pixelSize: MenuTypography.body; font.family: MenuTypography.family
-                    wrapMode: Text.WordWrap
-                    horizontalAlignment: Text.AlignHCenter
-                }
-                ProgressBar {
-                    Layout.fillWidth: true
-                    visible: settingsModel.ui_is_busy
-                    from: 0; to: 100
-                    value: Math.max(0, settingsModel.curr_get_all_progress_perc)
-                }
-                AdvancedActionButton { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                    id: reloadButton
-                    Layout.alignment: Qt.AlignHCenter
-                    visible: _ohdSystemAir.is_alive && !settingsModel.ui_is_busy
-                    text: qsTr("Load camera settings")
-                    iconText: "\uf2f1"
-                    primary: true
-                    enabled: visible && !root.busy
-                    onClicked: settingsModel.try_refetch_all_parameters_async(true)
-                    Keys.onEscapePressed: root.backRequested()
-                }
+            Text {
+                Layout.alignment: Qt.AlignHCenter
+                text: _ohdSystemAir.is_alive ? "\uf030" : "\uf127"
+                font.family: "Font Awesome 5 Free"
+                font.pixelSize: MenuTypography.pageIcon
+                color: settings_form.secondaryText
+                opacity: 0.7
+            }
+            Text {
+                Layout.fillWidth: true
+                text: !_ohdSystemAir.is_alive ? qsTr("Air unit offline")
+                      : (settingsModel.ui_is_busy ? qsTr("Loading camera settings")
+                                                 : qsTr("Camera settings are not loaded"))
+                color: settings_form.primaryText
+                font.pixelSize: MenuTypography.sectionTitle; font.family: MenuTypography.family
+                font.bold: true
+                horizontalAlignment: Text.AlignHCenter
+            }
+            Text {
+                Layout.fillWidth: true
+                text: !_ohdSystemAir.is_alive
+                      ? qsTr("Connect the air unit to view and change camera settings.")
+                      : qsTr("Load the parameters reported by the active camera.")
+                color: settings_form.secondaryText
+                font.pixelSize: MenuTypography.body; font.family: MenuTypography.family
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+            }
+            ProgressBar {
+                Layout.fillWidth: true
+                visible: settingsModel.ui_is_busy
+                from: 0; to: 100
+                value: Math.max(0, settingsModel.curr_get_all_progress_perc)
+            }
+            AdvancedActionButton { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                id: reloadButton
+                Layout.alignment: Qt.AlignHCenter
+                visible: _ohdSystemAir.is_alive && !settingsModel.ui_is_busy
+                text: qsTr("Load camera settings")
+                iconText: "\uf2f1"
+                primary: true
+                enabled: visible && !root.busy
+                onClicked: settingsModel.try_refetch_all_parameters_async(true)
+                Keys.onEscapePressed: root.backRequested()
             }
         }
     }

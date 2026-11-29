@@ -338,7 +338,7 @@ Rectangle {
     }
     function ensureItemVisible(item) {
         if (!item || !linksFlickable) return
-        var point = item.mapToItem(cardsFlow, 0, 0)
+        var point = item.mapToItem(linksFlickable.contentItem, 0, 0)
         var margin = 14
         var top = point.y - margin
         var bottom = point.y + item.height + margin
@@ -375,71 +375,71 @@ Rectangle {
     onReportedFrequencyRevisionChanged: rebuildFrequencies()
     Component.onCompleted: { rebuildFrequencies(); rebuildLinks(); close_all_dialoques() }
 
-    ColumnLayout {
+    Flickable {
+        id: linksFlickable
+        objectName: "linkPageScroll"
         anchors.fill: parent
         anchors.margins: 8
-        spacing: 9
+        contentWidth: width
+        contentHeight: Math.max(height, linkContents.implicitHeight)
+        flickableDirection: Flickable.VerticalFlick
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-        Rectangle {
-            objectName: "linkRoutingSection"
-            visible: root.developer && (_qopenhd.debugMenuPreview || settings.dev_show_link_routing)
-            Layout.fillWidth: true
-            Layout.preferredHeight: visible ? (modeLayout.implicitHeight + 18) : 0
-            radius: 10
-            color: settings_form.panelBackgroundRaised
-            border.color: settings_form.lineColor
-            ColumnLayout {
-                id: modeLayout
-                anchors.fill: parent
-                anchors.margins: 9
-                spacing: 5
-                Text {
-                    text: qsTr("Link routing")
-                    color: settings_form.primaryText
-                    font.pixelSize: MenuTypography.body; font.family: MenuTypography.family
-                    font.bold: true
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    AdvancedActionButton { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                        text: root.wifiActive() ? qsTr("WiFiBroadcast only + UART") : qsTr("One link + UART")
-                        highlighted: root.bothSingleEnabled
-                        enabled: root.linkModeAvailable &&
-                                 !_ohdSystemGroundSettings.ui_is_busy &&
-                                 !_ohdSystemAirSettingsModel.ui_is_busy
-                        onClicked: root.setBoth("MULTI_LINK_EN", 0)
-                    }
-                    AdvancedActionButton { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                        text: qsTr("Multiple links (Enterprise)")
-                        highlighted: root.bothMultiEnabled
-                        enabled: root.enterpriseEligible &&
-                                 !_ohdSystemGroundSettings.ui_is_busy &&
-                                 !_ohdSystemAirSettingsModel.ui_is_busy
-                        onClicked: root.setBoth("MULTI_LINK_EN", 1)
-                    }
-                    Item { Layout.fillWidth: true }
-                }
+        Column {
+            id: linkContents
+            width: linksFlickable.width
+            spacing: 10
 
+            Rectangle {
+                objectName: "linkRoutingSection"
+                visible: root.developer && (_qopenhd.debugMenuPreview || settings.dev_show_link_routing)
+                width: parent.width
+                height: modeLayout.implicitHeight + 18
+                radius: 10
+                color: settings_form.panelBackgroundRaised
+                border.color: settings_form.lineColor
+                ColumnLayout {
+                    id: modeLayout
+                    anchors.fill: parent
+                    anchors.margins: 9
+                    spacing: 5
+                    Text {
+                        text: qsTr("Link routing")
+                        color: settings_form.primaryText
+                        font.pixelSize: MenuTypography.body; font.family: MenuTypography.family
+                        font.bold: true
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        AdvancedActionButton { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                            text: root.wifiActive() ? qsTr("WiFiBroadcast only + UART") : qsTr("One link + UART")
+                            highlighted: root.bothSingleEnabled
+                            enabled: root.linkModeAvailable &&
+                                     !_ohdSystemGroundSettings.ui_is_busy &&
+                                     !_ohdSystemAirSettingsModel.ui_is_busy
+                            onClicked: root.setBoth("MULTI_LINK_EN", 0)
+                        }
+                        AdvancedActionButton { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
+                            text: qsTr("Multiple links (Enterprise)")
+                            highlighted: root.bothMultiEnabled
+                            enabled: root.enterpriseEligible &&
+                                     !_ohdSystemGroundSettings.ui_is_busy &&
+                                     !_ohdSystemAirSettingsModel.ui_is_busy
+                            onClicked: root.setBoth("MULTI_LINK_EN", 1)
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+
+                }
             }
-        }
 
-        Flickable {
-            id: linksFlickable
-            objectName: "linkPageScroll"
-            Layout.fillWidth: true; Layout.fillHeight: true
-            contentWidth: width; contentHeight: Math.max(height, linkContents.implicitHeight)
-            clip: true; boundsBehavior: Flickable.StopAtBounds
-            Behavior on contentY { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
-            Column {
-                id: linkContents
-                width: linksFlickable.width
-                spacing: 10
-                Flow {
-                    id: cardsFlow
-                    objectName: "linkTransportCards"
-                    width: parent.width; spacing: 10
-                    Repeater {
+            Flow {
+                id: cardsFlow
+                objectName: "linkTransportCards"
+                width: parent.width; spacing: 10
+                Repeater {
                     id: cards
                     model: activeLinks
                     delegate: FocusScope {
@@ -481,35 +481,34 @@ Rectangle {
                         }
                     }
                 }
-                    Rectangle {
-                        visible: activeLinks.count === 0; width: cardsFlow.width; height: 150; radius: 10
-                        color: settings_form.panelBackgroundRaised; border.color: settings_form.lineColor
-                        Column {
-                            anchors.centerIn: parent; spacing: 8
-                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "\uf1eb"; font.family: "Font Awesome 5 Free"; font.pixelSize: MenuTypography.sectionIcon; color: settings_form.secondaryText }
-                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("No active links yet"); color: settings_form.primaryText; font.pixelSize: MenuTypography.body; font.family: MenuTypography.family; font.bold: true }
-                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Connect an OpenHD unit using WiFiBroadcast or Ethernet."); color: settings_form.secondaryText; font.pixelSize: MenuTypography.helper; font.family: MenuTypography.family }
-                        }
+                Rectangle {
+                    visible: activeLinks.count === 0; width: cardsFlow.width; height: 150; radius: 10
+                    color: settings_form.panelBackgroundRaised; border.color: settings_form.lineColor
+                    Column {
+                        anchors.centerIn: parent; spacing: 8
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "\uf1eb"; font.family: "Font Awesome 5 Free"; font.pixelSize: MenuTypography.sectionIcon; color: settings_form.secondaryText }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("No active links yet"); color: settings_form.primaryText; font.pixelSize: MenuTypography.body; font.family: MenuTypography.family; font.bold: true }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Connect an OpenHD unit using WiFiBroadcast or Ethernet."); color: settings_form.secondaryText; font.pixelSize: MenuTypography.helper; font.family: MenuTypography.family }
                     }
                 }
-                LinkEncryptionControl { width: parent.width }
-                Rectangle {
-                    objectName: "totalLinkUsageSection"
-                    visible: root.wifiActive() || root.ethernetActive() || root.visibleReportedUsage.length > 0 || (root.developer && (_qopenhd.debugMenuPreview || settings.dev_show_link_usage))
-                    width: parent.width
-                    height: visible ? totalUsageMeter.implicitHeight + 24 : 0
-                    radius: 10
-                    color: settings_form.panelBackgroundRaised
-                    border.color: settings_form.lineColor
-                    LinkUsageMeter {
-                        id: totalUsageMeter
-                        anchors.fill: parent
-                        anchors.margins: 12
-                        usage: root.totalUsage
-                        title: qsTr("Total Link Usage")
-                        allocationControls: true
-                        onAllocationRequested: allocationPopup.open()
-                    }
+            }
+            LinkEncryptionControl { width: parent.width }
+            Rectangle {
+                objectName: "totalLinkUsageSection"
+                visible: root.wifiActive() || root.ethernetActive() || root.visibleReportedUsage.length > 0 || (root.developer && (_qopenhd.debugMenuPreview || settings.dev_show_link_usage))
+                width: parent.width
+                height: visible ? totalUsageMeter.implicitHeight + 24 : 0
+                radius: 10
+                color: settings_form.panelBackgroundRaised
+                border.color: settings_form.lineColor
+                LinkUsageMeter {
+                    id: totalUsageMeter
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    usage: root.totalUsage
+                    title: qsTr("Total Link Usage")
+                    allocationControls: true
+                    onAllocationRequested: allocationPopup.open()
                 }
             }
         }

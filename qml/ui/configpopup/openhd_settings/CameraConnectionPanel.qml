@@ -13,6 +13,8 @@ FocusScope {
     signal backRequested()
 
     property var settingsModel
+    property Flickable pageFlick: null
+    implicitHeight: formColumn.implicitHeight + 24
     property bool busy: false
     property int paramRevision: settingsModel ? settingsModel.update_count : 0
     property int airParamRevision: _ohdSystemAirSettingsModel.update_count
@@ -161,14 +163,15 @@ FocusScope {
 
     function ensureVisible(item) {
         if (!item) return
-        var point = item.mapToItem(formColumn, 0, 0)
+        var scroll = pageFlick || connectionFlick
+        var point = item.mapToItem(scroll.contentItem, 0, 0)
         var top = point.y - 14
         var bottom = point.y + item.height + 14
-        if (top < connectionFlick.contentY)
-            connectionFlick.contentY = Math.max(0, top)
-        else if (bottom > connectionFlick.contentY + connectionFlick.height)
-            connectionFlick.contentY = Math.min(bottom - connectionFlick.height,
-                                                Math.max(0, connectionFlick.contentHeight - connectionFlick.height))
+        if (top < scroll.contentY)
+            scroll.contentY = Math.max(0, top)
+        else if (bottom > scroll.contentY + scroll.height)
+            scroll.contentY = Math.min(bottom - scroll.height,
+                                       Math.max(0, scroll.contentHeight - scroll.height))
     }
 
     onVisibleChanged: if (visible) Qt.callLater(loadValues)
@@ -178,16 +181,18 @@ FocusScope {
     Flickable {
         id: connectionFlick
         anchors.fill: parent
+        visible: !root.pageFlick
         contentWidth: width
-        contentHeight: Math.max(height, formColumn.height + 24)
+        contentHeight: Math.max(height, root.implicitHeight)
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
         ColumnLayout {
             id: formColumn
-            width: Math.min(940, Math.max(300, connectionFlick.width - 28))
-            x: Math.round((connectionFlick.width - width) / 2)
+            parent: root.pageFlick ? root : connectionFlick.contentItem
+            width: Math.min(940, Math.max(0, root.width - 28))
+            x: Math.round((root.width - width) / 2)
             y: 12
             spacing: 12
 

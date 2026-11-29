@@ -215,7 +215,8 @@ FocusScope {
         anchors.fill: parent
         anchors.margins: 16
         contentWidth: width
-        contentHeight: contentColumn.implicitHeight
+        contentHeight: Math.max(height, contentColumn.implicitHeight)
+        flickableDirection: Flickable.VerticalFlick
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
