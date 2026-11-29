@@ -66,9 +66,6 @@ SideBarBasePanel{
     property bool manualWhiteBalance: cameraParamUpdates >= 0 &&
         _airCameraSettingsModel.param_int_exists("ISP_WB_AUTO") &&
         _airCameraSettingsModel.get_cached_int("ISP_WB_AUTO") === 0
-    property int arducamAeProfile: cameraParamUpdates >= 0 &&
-        _airCameraSettingsModel.param_int_exists("ISP_AE_PROFILE") ?
-        _airCameraSettingsModel.get_cached_int("ISP_AE_PROFILE") : 0
     function focusReset() {
         if (imageReset && imageReset.visible && imageReset.enabled) {
             imageReset.forceActiveFocus();
@@ -128,28 +125,6 @@ SideBarBasePanel{
         anchors.topMargin: 0
         spacing: 5
         width: secondaryUiWidth
-        Label {
-            visible: cameraPanel.arducam_camera
-            text: qsTr("Live camera controls")
-            color: sidebar.textColor("white")
-            font.bold: true
-            leftPadding: 6
-        }
-        Label {
-            visible: cameraPanel.arducam_camera
-            width: parent.width - 12
-            leftPadding: 6
-            wrapMode: Text.WordWrap
-            color: sidebar.textColor("white")
-            font.pixelSize: 12
-            text: cameraPanel.manualExposure ?
-                qsTr("Exposure mode changes may briefly pause video. Other adjustments apply live.") :
-                cameraPanel.arducamAeProfile === 1 ?
-                qsTr("Sport limits shutter to 2 ms to reduce motion blur. Gain rises when needed; low light can look noisier.") :
-                cameraPanel.arducamAeProfile === 2 ?
-                qsTr("Fly prioritizes the lower part of the displayed image and allows bright sky to clip. Experimental; outdoor testing is pending.") :
-                qsTr("Auto adjusts shutter and gain. Select Manual to set them. Turn off auto white balance to set color temperature.")
-        }
         Repeater {
             id: ispControls
             // Keep delegates alive when AE/AWB changes: ChoiceSelector returns
