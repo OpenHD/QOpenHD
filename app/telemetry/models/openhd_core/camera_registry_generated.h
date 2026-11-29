@@ -67,6 +67,8 @@ static constexpr int X_CAM_TYPE_ROCK_3_IMX519 = 95;
 static constexpr int X_CAM_TYPE_ROCK_3_OHD_Jaguar = 96;
 static constexpr int X_CAM_TYPE_ROCK_3_VEYE = 97;
 static constexpr int X_CAM_TYPE_ROCK_3_IMX462_PIVARIETY = 98;
+static constexpr int X_CAM_TYPE_ZERO3W_IMX415 = 114;
+static constexpr int X_CAM_TYPE_ROCK_3_IMX477 = 115;
 static constexpr int X_CAM_TYPE_OCHIN_CAM0_IMX219 = 102;
 static constexpr int X_CAM_TYPE_OCHIN_CAM1_IMX219 = 103;
 static constexpr int X_CAM_TYPE_OCHIN_CAM0_IMX708 = 104;
@@ -170,6 +172,8 @@ inline constexpr CameraTypeNameEntry kCameraTypeNameEntries[] = {
   {96, "ROCK_3_OHD_Jaguar"},
   {97, "ROCK_3_VEYE"},
   {98, "ROCK_3_IMX462_PIVARIETY"},
+  {114, "ZERO3W_IMX415"},
+  {115, "ROCK_3_IMX477"},
   {102, "OCHIN_CAM0_IMX219"},
   {103, "OCHIN_CAM1_IMX219"},
   {104, "OCHIN_CAM0_IMX708"},
@@ -564,6 +568,17 @@ inline constexpr ResolutionEntry kCameraResolutions_X_CAM_TYPE_ROCK_3_IMX462_PIV
   {1920, 1080, 60},
 };
 
+inline constexpr ResolutionEntry kCameraResolutions_X_CAM_TYPE_ZERO3W_IMX415[] = {
+  {1920, 1080, 30},
+};
+
+inline constexpr ResolutionEntry kCameraResolutions_X_CAM_TYPE_ROCK_3_IMX477[] = {
+  {1280, 720, 60},
+  {1280, 720, 120},
+  {1920, 1080, 50},
+  {1920, 1080, 30},
+};
+
 inline constexpr ResolutionEntry kCameraResolutions_X_CAM_TYPE_OCHIN_CAM0_IMX219[] = {
   {1280, 720, 30},
   {1920, 1080, 30},
@@ -821,6 +836,8 @@ inline constexpr CameraResolutionEntry kCameraResolutionEntries[] = {
   {X_CAM_TYPE_ROCK_3_IMX519, kCameraResolutions_X_CAM_TYPE_ROCK_3_IMX519, sizeof(kCameraResolutions_X_CAM_TYPE_ROCK_3_IMX519) / sizeof(kCameraResolutions_X_CAM_TYPE_ROCK_3_IMX519[0])},
   {X_CAM_TYPE_ROCK_3_OHD_Jaguar, kCameraResolutions_X_CAM_TYPE_ROCK_3_OHD_Jaguar, sizeof(kCameraResolutions_X_CAM_TYPE_ROCK_3_OHD_Jaguar) / sizeof(kCameraResolutions_X_CAM_TYPE_ROCK_3_OHD_Jaguar[0])},
   {X_CAM_TYPE_ROCK_3_IMX462_PIVARIETY, kCameraResolutions_X_CAM_TYPE_ROCK_3_IMX462_PIVARIETY, sizeof(kCameraResolutions_X_CAM_TYPE_ROCK_3_IMX462_PIVARIETY) / sizeof(kCameraResolutions_X_CAM_TYPE_ROCK_3_IMX462_PIVARIETY[0])},
+  {X_CAM_TYPE_ZERO3W_IMX415, kCameraResolutions_X_CAM_TYPE_ZERO3W_IMX415, sizeof(kCameraResolutions_X_CAM_TYPE_ZERO3W_IMX415) / sizeof(kCameraResolutions_X_CAM_TYPE_ZERO3W_IMX415[0])},
+  {X_CAM_TYPE_ROCK_3_IMX477, kCameraResolutions_X_CAM_TYPE_ROCK_3_IMX477, sizeof(kCameraResolutions_X_CAM_TYPE_ROCK_3_IMX477) / sizeof(kCameraResolutions_X_CAM_TYPE_ROCK_3_IMX477[0])},
   {X_CAM_TYPE_OCHIN_CAM0_IMX219, kCameraResolutions_X_CAM_TYPE_OCHIN_CAM0_IMX219, sizeof(kCameraResolutions_X_CAM_TYPE_OCHIN_CAM0_IMX219) / sizeof(kCameraResolutions_X_CAM_TYPE_OCHIN_CAM0_IMX219[0])},
   {X_CAM_TYPE_OCHIN_CAM1_IMX219, kCameraResolutions_X_CAM_TYPE_OCHIN_CAM1_IMX219, sizeof(kCameraResolutions_X_CAM_TYPE_OCHIN_CAM1_IMX219) / sizeof(kCameraResolutions_X_CAM_TYPE_OCHIN_CAM1_IMX219[0])},
   {X_CAM_TYPE_OCHIN_CAM0_IMX708, kCameraResolutions_X_CAM_TYPE_OCHIN_CAM0_IMX708, sizeof(kCameraResolutions_X_CAM_TYPE_OCHIN_CAM0_IMX708) / sizeof(kCameraResolutions_X_CAM_TYPE_OCHIN_CAM0_IMX708[0])},
@@ -1024,6 +1041,19 @@ inline constexpr CameraUiEntry kManufacturer_ZERO3W_PIVARIETY_Cameras[] = {
 
 inline constexpr ManufacturerEntry kManufacturer_ZERO3W_PIVARIETY = {"Arducam Pivariety", kManufacturer_ZERO3W_PIVARIETY_Cameras, sizeof(kManufacturer_ZERO3W_PIVARIETY_Cameras) / sizeof(kManufacturer_ZERO3W_PIVARIETY_Cameras[0])};
 
+inline constexpr CameraUiEntry kManufacturer_ZERO3W_SONY_Cameras[] = {
+  {X_CAM_TYPE_ZERO3W_IMX415, "IMX415"},
+  {X_CAM_TYPE_ROCK_3_IMX477, "IMX477"},
+};
+
+inline constexpr ManufacturerEntry kManufacturer_ZERO3W_SONY = {"Sony", kManufacturer_ZERO3W_SONY_Cameras, sizeof(kManufacturer_ZERO3W_SONY_Cameras) / sizeof(kManufacturer_ZERO3W_SONY_Cameras[0])};
+
+inline constexpr CameraUiEntry kManufacturer_ROCK3_SONY_Cameras[] = {
+  {X_CAM_TYPE_ROCK_3_IMX477, "IMX477"},
+};
+
+inline constexpr ManufacturerEntry kManufacturer_ROCK3_SONY = {"Sony", kManufacturer_ROCK3_SONY_Cameras, sizeof(kManufacturer_ROCK3_SONY_Cameras) / sizeof(kManufacturer_ROCK3_SONY_Cameras[0])};
+
 inline constexpr CameraUiEntry kManufacturer_ROCK5_A_GENERIC_Cameras[] = {
   {X_CAM_TYPE_ROCK_5_IMX415, "IMX415"},
   {X_CAM_TYPE_ROCK_5_IMX462, "IMX462"},
@@ -1196,6 +1226,7 @@ inline constexpr ManufacturerEntry kPlatform_X_PLATFORM_TYPE_ROCKCHIP_RK3566_RAD
   kManufacturer_ROCK3_RK628,
   kManufacturer_ROCK3_RPIF,
   kManufacturer_ROCK3_ARDUCAM,
+  kManufacturer_ZERO3W_SONY,
   kManufacturer_ZERO3W_PIVARIETY,
   kManufacturer_IP_CAMERA,
   kManufacturer_USB,
@@ -1213,6 +1244,7 @@ inline constexpr ManufacturerEntry kPlatform_X_PLATFORM_TYPE_ROCKCHIP_RK3566_RAD
   kManufacturer_ROCK3_HDMI,
   kManufacturer_ROCK3_RPIF,
   kManufacturer_ROCK3_ARDUCAM,
+  kManufacturer_ROCK3_SONY,
   kManufacturer_IP_CAMERA,
   kManufacturer_USB,
   kManufacturer_DEBUG,
@@ -1221,6 +1253,7 @@ inline constexpr ManufacturerEntry kPlatform_X_PLATFORM_TYPE_ROCKCHIP_RK3566_RAD
 
 inline constexpr ManufacturerEntry kPlatform_X_PLATFORM_TYPE_ROCKCHIP_RK3568_RADXA_ROCK3_Manufacturers[] = {
   kManufacturer_ROCK3_RPIF,
+  kManufacturer_ROCK3_SONY,
   kManufacturer_ROCK3_HDMI_2LANE,
   kManufacturer_USB,
   kManufacturer_DEBUG,
@@ -1415,6 +1448,8 @@ using openhd::camera_registry::X_CAM_TYPE_ROCK_3_IMX519;
 using openhd::camera_registry::X_CAM_TYPE_ROCK_3_OHD_Jaguar;
 using openhd::camera_registry::X_CAM_TYPE_ROCK_3_VEYE;
 using openhd::camera_registry::X_CAM_TYPE_ROCK_3_IMX462_PIVARIETY;
+using openhd::camera_registry::X_CAM_TYPE_ZERO3W_IMX415;
+using openhd::camera_registry::X_CAM_TYPE_ROCK_3_IMX477;
 using openhd::camera_registry::X_CAM_TYPE_OCHIN_CAM0_IMX219;
 using openhd::camera_registry::X_CAM_TYPE_OCHIN_CAM1_IMX219;
 using openhd::camera_registry::X_CAM_TYPE_OCHIN_CAM0_IMX708;
