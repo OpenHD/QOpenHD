@@ -51,8 +51,14 @@ SideBarBasePanel{
         }
     }
     property int cameraParamUpdates: _airCameraSettingsModel.update_count
-    property bool arducam_camera: _cameraStreamModelPrimary.camera_type === 152 ||
-        (cameraParamUpdates >= 0 && _airCameraSettingsModel.param_int_exists("ISP_EXPOSURE_US"))
+    function cameraHas(id) {
+        return cameraParamUpdates >= 0 && _airCameraSettingsModel.has_params_fetched
+                && _airCameraSettingsModel.param_int_exists(id);
+    }
+    property bool arducam_camera: cameraHas("ISP_AE_MODE") || cameraHas("ISP_AE_PROFILE")
+                                   || cameraHas("ISP_EXPOSURE_US") || cameraHas("ISP_GAIN")
+                                   || cameraHas("ISP_WB_AUTO") || cameraHas("ISP_WB_K")
+                                   || cameraHas("ISP_GAMMA")
     property bool gx_camera: _cameraStreamModelPrimary.camera_type === 64
     property bool manualExposure: cameraParamUpdates >= 0 &&
         (!_airCameraSettingsModel.param_int_exists("ISP_AE_MODE") ||
@@ -70,9 +76,9 @@ SideBarBasePanel{
             sidebar.regain_control_on_sidebar_stack();
         }
     }
-    function focusIsp(index, direction) {
-        for (var i = index; i >= 0 && i < ispControls.count; i += direction) {
-            var control = ispControls.itemAt(i);
+    function focusRow(repeater, index, direction) {
+        for (var i = index; i >= 0 && i < repeater.count; i += direction) {
+            var control = repeater.itemAt(i);
             if (control && control.visible) {
                 control.takeover_control();
                 return true;
@@ -110,10 +116,11 @@ SideBarBasePanel{
                     && _ohdSystemAirSettingsModel.get_cached_int("SIYI_ACTIVE") === 1)
     }
 
-    function takeover_control(){
-        if (arducam_camera && ispControls.count) ispControls.itemAt(0).takeover_control();
-        else if (gx_camera && gxControls.count) gxControls.itemAt(0).takeover_control();
-        else brightness.takeover_control();
+    function takeover_control() {
+        if (focusRow(ispControls, 0, 1) || focusRow(gxControls, 0, 1)
+                || focusRow(imageControls, 0, 1))
+            return;
+        focusReset();
     }
 
     Column {
@@ -150,81 +157,55 @@ SideBarBasePanel{
             model: cameraPanel.arducam_camera ? [
                 ["Exposure mode", "ISP_AE_MODE"],
                 ["Auto exposure profile", "ISP_AE_PROFILE"],
-                ["Exposure (us)", "ISP_EXPOSURE_US"],
-                ["Gain (%)", "ISP_GAIN"],
+                ["Exposure (us)", "ISP_EXPOSURE_US", [100, 4000], ""],
+                ["Gain (%)", "ISP_GAIN", [100, 800], "%"],
                 ["Auto white balance", "ISP_WB_AUTO"],
-                ["Color temperature (K)", "ISP_WB_K"],
-                ["Gamma (%)", "ISP_GAMMA"]
+                ["Color temperature (K)", "ISP_WB_K", [2000, 10000], " K"],
+                ["Gamma (%)", "ISP_GAMMA", [0, 200], "%"]
             ] : []
             delegate: MavlinkChoiceElement2 {
-                visible: (m_param_id !== "ISP_AE_PROFILE" ||
-                          (!cameraPanel.manualExposure && cameraPanel.cameraParamUpdates >= 0 &&
-                           _airCameraSettingsModel.param_int_exists("ISP_AE_PROFILE"))) &&
+                visible: cameraPanel.cameraHas(m_param_id) &&
+                         (m_param_id !== "ISP_AE_PROFILE" || !cameraPanel.manualExposure) &&
                          (m_param_id !== "ISP_EXPOSURE_US" && m_param_id !== "ISP_GAIN" || cameraPanel.manualExposure) &&
                          (m_param_id !== "ISP_WB_K" || cameraPanel.manualWhiteBalance)
                 m_title: modelData[0]
                 m_param_id: modelData[1]
+                integer_range: modelData.length > 2 ? modelData[2] : null
+                integer_suffix: modelData.length > 3 ? modelData[3] : ""
+                integer_default_text: m_param_id === "ISP_GAMMA" ? qsTr("Camera default") : ""
                 m_settings_model: _airCameraSettingsModel
                 onGoto_previous: {
-                    if (!cameraPanel.focusIsp(index - 1, -1)) cameraPanel.focusReset();
+                    if (!cameraPanel.focusRow(ispControls, index - 1, -1)) cameraPanel.focusReset();
                 }
                 onGoto_next: {
-                    if (!cameraPanel.focusIsp(index + 1, 1)) brightness.takeover_control();
+                    if (!cameraPanel.focusRow(ispControls, index + 1, 1)
+                            && !cameraPanel.focusRow(imageControls, 0, 1))
+                        sidebar.regain_control_on_sidebar_stack();
                 }
             }
         }
-        MavlinkChoiceElement2{
-            id: brightness
-            visible: !cameraPanel.gx_camera
-            m_title: "Brightness"
-            m_param_id: "BRIGHTNESS"
-            m_settings_model: _airCameraSettingsModel
-            onGoto_previous: {
-                if (cameraPanel.arducam_camera && ispControls.count) ispControls.itemAt(ispControls.count-1).takeover_control();
-                else cameraPanel.focusReset();
-            }
-            onGoto_next: {
-                saturation.takeover_control();
-            }
-        }
-        MavlinkChoiceElement2{
-            id: saturation
-            visible: !cameraPanel.gx_camera
-            m_title: "Saturation"
-            m_param_id: "SATURATION"
-            m_settings_model: _airCameraSettingsModel
-            onGoto_previous: {
-               brightness.takeover_control();
-            }
-            onGoto_next: {
-                contrast.takeover_control();
-            }
-        }
-        MavlinkChoiceElement2{
-            id: contrast
-            visible: !cameraPanel.gx_camera
-            m_title: "Contrast"
-            m_param_id: "CONTRAST"
-            m_settings_model: _airCameraSettingsModel
-            onGoto_previous: {
-               saturation.takeover_control();
-            }
-            onGoto_next: {
-                if (cameraPanel.arducam_camera) sidebar.regain_control_on_sidebar_stack();
-                else sharpness.takeover_control();
-            }
-        }
-        MavlinkChoiceElement2{
-            id: sharpness
-            visible: !cameraPanel.gx_camera && !cameraPanel.arducam_camera
-            m_title: "Sharpness"
-            m_param_id: "SHARPNESS"
-            m_settings_model: _airCameraSettingsModel
-            onGoto_previous: {
-               contrast.takeover_control();
-            }
-            onGoto_next: {
-                sidebar.regain_control_on_sidebar_stack()
+        Repeater {
+            id: imageControls
+            model: cameraPanel.gx_camera ? [] : [
+                [qsTr("Brightness"), "BRIGHTNESS"],
+                [qsTr("Saturation"), "SATURATION"],
+                [qsTr("Contrast"), "CONTRAST"],
+                [qsTr("Sharpness"), "SHARPNESS"]
+            ]
+            delegate: MavlinkChoiceElement2 {
+                visible: cameraPanel.cameraHas(m_param_id)
+                m_title: modelData[0]
+                m_param_id: modelData[1]
+                m_settings_model: _airCameraSettingsModel
+                onGoto_previous: {
+                    if (!cameraPanel.focusRow(imageControls, index - 1, -1)
+                            && !cameraPanel.focusRow(ispControls, ispControls.count - 1, -1))
+                        cameraPanel.focusReset();
+                }
+                onGoto_next: {
+                    if (!cameraPanel.focusRow(imageControls, index + 1, 1))
+                        sidebar.regain_control_on_sidebar_stack();
+                }
             }
         }
 
@@ -254,16 +235,15 @@ SideBarBasePanel{
                 ["Dynamic range compression", "GX_DRC"]
             ] : []
             delegate: MavlinkChoiceElement2 {
+                visible: cameraPanel.cameraHas(m_param_id)
                 m_title: modelData[0]
                 m_param_id: modelData[1]
                 m_settings_model: _airCameraSettingsModel
                 onGoto_previous: {
-                    if (index > 0) gxControls.itemAt(index - 1).takeover_control();
-                    else cameraPanel.focusReset();
+                    if (!cameraPanel.focusRow(gxControls, index - 1, -1)) cameraPanel.focusReset();
                 }
                 onGoto_next: {
-                    if (index + 1 < gxControls.count) gxControls.itemAt(index + 1).takeover_control();
-                    else sidebar.regain_control_on_sidebar_stack();
+                    if (!cameraPanel.focusRow(gxControls, index + 1, 1)) sidebar.regain_control_on_sidebar_stack();
                 }
             }
         }

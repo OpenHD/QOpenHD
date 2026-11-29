@@ -32,7 +32,7 @@ Rectangle{
     readonly property int optionHeight: 40
     readonly property real requiredHeight: availableChociesModel.count * (optionHeight + availableChociesListView.spacing)
         - availableChociesListView.spacing + 2 * inset
-    height: Math.min(requiredHeight, secondaryUiHeight - popupTop)
+    height: Math.min(popupHeight, secondaryUiHeight - popupTop)
     color: "transparent"
     visible: false
 
@@ -46,8 +46,48 @@ Rectangle{
     property string m_close_reason: ""
 
     property var m_parent
+    property bool editingInteger: false
+    property int integerMinimum: 0
+    property int integerMaximum: 0
+    property int initialInteger: 0
+    readonly property real popupHeight: editingInteger ? integerEditor.implicitHeight + inset * 2 : requiredHeight
+
+    function position_popup(parent) {
+        const rowTop = parent.mapToItem(choiceSelector.parent, 0, 0).y
+            - (choiceSelector.parent.height - secondaryUiHeight) / 2;
+        popupTop = Math.max(0, Math.min(secondaryUiHeight - popupHeight, rowTop));
+    }
+
+    function open_integer(current, parent, minimum, maximum) {
+        m_parent = parent;
+        integerMinimum = minimum;
+        integerMaximum = maximum;
+        initialInteger = current;
+        editingInteger = true;
+        integerInput.text = String(current);
+        position_popup(parent);
+        visible = true;
+        integerInput.forceActiveFocus();
+        integerInput.selectAll();
+    }
+
+    function finish_integer(save) {
+        if (save && !integerInput.acceptableInput)
+            return;
+        const value = Number(integerInput.text);
+        discard_and_close();
+        if (save && value !== initialInteger)
+            m_parent.user_selected_value(value);
+        m_parent.takeover_control();
+    }
+
+    function step_integer(step) {
+        const value = integerInput.acceptableInput ? Number(integerInput.text) : initialInteger;
+        integerInput.text = String(Math.max(integerMinimum, Math.min(integerMaximum, value + step)));
+    }
 
     function open_choices(x_model,current_value,parent){
+        editingInteger = false;
         // First, find the current selection inside the model
         availableChociesModel.clear();
         m_close_reason="";
@@ -75,9 +115,7 @@ Rectangle{
         m_initial_index=current_value_index;
         m_current_user_selected_index=m_initial_index;
         m_parent = parent;
-        const rowTop = parent.mapToItem(choiceSelector.parent, 0, 0).y
-            - (choiceSelector.parent.height - secondaryUiHeight) / 2;
-        popupTop = Math.max(0, Math.min(secondaryUiHeight - requiredHeight, rowTop));
+        position_popup(parent);
         visible = true;
         forceActiveFocus();
         availableChociesListView.positionViewAtIndex(m_current_user_selected_index, ListView.Contain);
@@ -98,6 +136,10 @@ Rectangle{
 
     // Calls the parent's update method if there is any change and closes
     function close_choices(){
+        if (editingInteger) {
+            finish_integer(false);
+            return;
+        }
         var should_callback = (m_current_user_selected_index!=m_initial_index);
         if(m_force_callback && m_close_reason!=="cancel" && m_close_reason!=="discard"){
             should_callback = true;
@@ -125,10 +167,12 @@ Rectangle{
         focus=false;
         m_force_callback=false;
         m_close_reason="discard";
+        editingInteger = false;
     }
 
 
     Keys.onPressed: (event)=> {
+                        if (editingInteger) return;
                         console.log("ChoiceSelector key was pressed:"+event);
                         if(event.key == Qt.Key_Left){
                             // Either close immediately or go back to the initial choice (don't save)
@@ -246,9 +290,61 @@ Rectangle{
         anchors.margins: choiceSelector.inset
         clip: true
         spacing: 3
+        visible: !choiceSelector.editingInteger
 
         ScrollBar.vertical: ScrollBar {
             policy: ScrollBar.AsNeeded
+        }
+    }
+
+    Column {
+        id: integerEditor
+        visible: choiceSelector.editingInteger
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: choiceSelector.inset
+        spacing: 4
+
+        Row {
+            spacing: 4
+            width: parent.width
+            Button {
+                id: subtract
+                text: "−"
+                width: 32
+                onClicked: choiceSelector.step_integer(-1)
+            }
+            TextField {
+                id: integerInput
+                objectName: "cameraIntegerInput"
+                width: parent.width - subtract.width - add.width - 2 * parent.spacing
+                horizontalAlignment: TextInput.AlignHCenter
+                selectByMouse: true
+                inputMethodHints: Qt.ImhDigitsOnly
+                validator: IntValidator { bottom: choiceSelector.integerMinimum; top: choiceSelector.integerMaximum }
+                onAccepted: choiceSelector.finish_integer(true)
+                Keys.onEscapePressed: choiceSelector.finish_integer(false)
+                Keys.onUpPressed: choiceSelector.step_integer(1)
+                Keys.onDownPressed: choiceSelector.step_integer(-1)
+                Accessible.name: choiceSelector.m_parent ? choiceSelector.m_parent.m_title : ""
+            }
+            Button {
+                id: add
+                text: "+"
+                width: 32
+                onClicked: choiceSelector.step_integer(1)
+            }
+        }
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 4
+            Button { text: qsTr("Cancel"); onClicked: choiceSelector.finish_integer(false) }
+            Button {
+                text: qsTr("Save")
+                enabled: integerInput.acceptableInput
+                onClicked: choiceSelector.finish_integer(true)
+            }
         }
     }
 }

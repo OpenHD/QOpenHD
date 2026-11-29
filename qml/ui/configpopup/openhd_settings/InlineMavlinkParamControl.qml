@@ -20,6 +20,8 @@ FocusScope {
     property var blockedEnumValues: []
 
     readonly property bool isInteger: valueType === 0
+    readonly property bool cameraInteger: paramId === "ISP_EXPOSURE_US" || paramId === "ISP_GAIN"
+                                          || paramId === "ISP_WB_K" || paramId === "ISP_GAMMA"
     readonly property bool hasEnum: isInteger
                                     ? settingsModel.int_param_has_enum_keys_values(paramId)
                                     : settingsModel.string_param_has_enum(paramId)
@@ -89,7 +91,7 @@ FocusScope {
         id: editorLoader
         anchors.fill: parent
         sourceComponent: root.readOnly ? readOnlyEditor
-                                      : (root.isInteger && root.paramId === "ETH_LINK_EN" ? ethernetToggleEditor : root.hasEnum && !root.preferStepper ? enumEditor
+                                      : (root.isInteger && root.paramId === "ETH_LINK_EN" ? ethernetToggleEditor : root.hasEnum && !root.preferStepper && !root.cameraInteger ? enumEditor
                                                       : (root.isInteger ? integerEditor : stringEditor))
     }
 

@@ -25,6 +25,9 @@ BaseJoyEditElement2{
     property var m_settings_model: _ohdSystemGroundSettings
     // Int param is much more common, but string param is also possible
     property bool override_takes_string_param: false
+    property var integer_range: null
+    property string integer_suffix: ""
+    property string integer_default_text: ""
     // contains the actual, current param
     property int m_actual_value_int: -1;
     property string m_actual_value_string: ""
@@ -81,6 +84,13 @@ BaseJoyEditElement2{
         }
         if(m_settings_model.ui_is_busy){
             _qopenhd.show_toast(qsTr("Busy, please try again later"));
+            return;
+        }
+        if (integer_range) {
+            const hasBounds = m_settings_model.int_param_has_min_max(m_param_id);
+            const minimum = hasBounds ? m_settings_model.int_param_get_min_value(m_param_id) : integer_range[0];
+            const maximum = hasBounds ? m_settings_model.int_param_get_max_value(m_param_id) : integer_range[1];
+            choiceSelector.open_integer(m_actual_value_int, this, minimum, maximum);
             return;
         }
         const m_elements_model=mappedMavlinkChoices.get_model(m_param_id);
@@ -161,6 +171,11 @@ BaseJoyEditElement2{
             m_actual_value_string=value
         }else{
             m_actual_value_int=value;
+        }
+        if (integer_range) {
+            populate_display_text = value === 0 && integer_default_text !== ""
+                    ? integer_default_text : String(value) + integer_suffix;
+            return;
         }
         const m_elements_model=mappedMavlinkChoices.get_model(m_param_id);
         var model_index=-1;
