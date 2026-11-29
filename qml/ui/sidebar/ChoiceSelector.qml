@@ -107,9 +107,8 @@ Rectangle{
             // to the model containing exactly this value (and a dummy description)
             console.log("Current value not found in model");
             const value=current_value;
-            const verbose = "{" + value + "}\n" + qsTr("custom");
-            console.log(value+""+verbose)
-            availableChociesModel.insert(0,{'value': value,'verbose': verbose});
+            const verbose = qsTr("%1 (current)").arg(value);
+            availableChociesModel.insert(0,{'value': String(value),'verbose': verbose});
             current_value_index=0;
         }
         m_initial_index=current_value_index;

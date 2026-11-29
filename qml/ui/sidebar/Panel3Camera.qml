@@ -161,7 +161,7 @@ SideBarBasePanel{
                 ["Gain (%)", "ISP_GAIN", [100, 800], "%"],
                 ["Auto white balance", "ISP_WB_AUTO"],
                 ["Color temperature (K)", "ISP_WB_K", [2000, 10000], " K"],
-                ["Gamma (%)", "ISP_GAMMA", [0, 200], "%"]
+                ["Gamma (%)", "ISP_GAMMA"]
             ] : []
             delegate: MavlinkChoiceElement2 {
                 visible: cameraPanel.cameraHas(m_param_id) &&
@@ -172,7 +172,6 @@ SideBarBasePanel{
                 m_param_id: modelData[1]
                 integer_range: modelData.length > 2 ? modelData[2] : null
                 integer_suffix: modelData.length > 3 ? modelData[3] : ""
-                integer_default_text: m_param_id === "ISP_GAMMA" ? qsTr("Camera default") : ""
                 m_settings_model: _airCameraSettingsModel
                 onGoto_previous: {
                     if (!cameraPanel.focusRow(ispControls, index - 1, -1)) cameraPanel.focusReset();

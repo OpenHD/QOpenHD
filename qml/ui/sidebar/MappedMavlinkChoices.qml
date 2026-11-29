@@ -335,9 +335,18 @@ Item {
         }
         return null;
     }
+    ListModel { id: cameraGammaPresets }
     function get_model(param_id){
         if (param_id === "RESOLUTION_FPS" || param_id === "SENSOR_MODE") return get_camera_resolution_model();
         if (param_id === "FREQUENCY") return get_frequency_model();
+        if (param_id === "ISP_GAMMA") {
+            if (!cameraGammaPresets.count) {
+                cameraGammaPresets.append({value: 0, verbose: qsTr("Camera default")});
+                for (var gamma = 50; gamma <= 200; gamma += 10)
+                    cameraGammaPresets.append({value: gamma, verbose: gamma + "%"});
+            }
+            return cameraGammaPresets;
+        }
         var resolved = metadata_model(param_id);
         if (resolved) return resolved;
         if (param_id === "RK_CAM_MODE") return get_readout_modes();
