@@ -39,12 +39,16 @@ class NativePackages(unittest.TestCase):
                 self.assertFalse((Path(fixture) / 'etc/qopenhd-rockchip/native-video-enabled').exists())
                 self.assertEqual((Path(fixture) / 'usr/local/bin/QOpenHD').resolve(), base / 'QOpenHD')
                 dependencies = subprocess.check_output(['dpkg-deb', '-f', str(package), 'Depends'], text=True)
-                for forbidden in ['-dev', 'qmake', 'gstreamer', 'libavcodec', 'libavformat']:
+                for forbidden in ['-dev', 'qmake', 'gstreamer']:
                     self.assertNotIn(forbidden, dependencies)
                 dynamic = subprocess.check_output(['readelf', '-d', str(base / 'QOpenHD')], text=True)
-                for forbidden in ['libavcodec', 'libavformat', 'libgstreamer', 'libimxvpuapi', 'libimxdmabuffer']:
+                for forbidden in ['libgstreamer', 'libimxvpuapi', 'libimxdmabuffer']:
                     self.assertNotIn(forbidden, dynamic)
                 self.assertIn('librockchip_mpp.so', dynamic)
+                # The Ground OSD recorder needs FFmpeg alongside the native MPP decoder.
+                for recorder_library in ['libavcodec', 'libavformat', 'libavutil', 'libswscale']:
+                    self.assertRegex(dependencies, recorder_library + r'\d+\b')
+                    self.assertIn(recorder_library + '.so', dynamic)
                 if 'distribution=bullseye' in (base / 'build-info.txt').read_text():
                     self.assertTrue((base / 'kiosk-shell-black.so').is_file())
                     self.assertIn('weston (<< 10)', dependencies)
