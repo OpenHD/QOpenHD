@@ -39,11 +39,14 @@ public:
 public: // public for QT
     Q_PROPERTY(QVariantList link_usage READ link_usage NOTIFY link_usage_changed)
     Q_PROPERTY(int ethernet_speed_mbit READ ethernet_speed_mbit NOTIFY link_usage_changed)
+    Q_PROPERTY(QVariantMap primary_detections READ primary_detections NOTIFY primary_detections_changed)
+    QVariantMap primary_detections() const { return m_primary_detections; }
     QVariantList link_usage() const { return m_link_usage; }
     int ethernet_speed_mbit() const;
     void setSimulationLinkUsage(const QVariantList& usage) { m_link_usage=usage; emit link_usage_changed(); }
 signals:
     void link_usage_changed();
+    void primary_detections_changed();
 public:
     // NOTE: I wrote this class before I knew about the lqutils macros, which is why they are used sparingly here
     //
@@ -222,6 +225,10 @@ private:
      // When apropriate, auto-fecth params until success
      void autofech_params_if_apropriate();
 private:
+     bool process_primary_detections(const mavlink_data96_t& msg);
+     QVariantMap m_primary_detections;
+     QTimer* m_detection_expiry = nullptr;
+     quint32 m_detection_sequence = 0;
      QVariantList m_link_usage;
      std::map<int, int64_t> m_link_usage_last_ms;
      std::atomic<int64_t> m_last_heartbeat_ms = -1;

@@ -97,6 +97,16 @@ AOHDSystem::AOHDSystem(const bool is_air,QObject *parent)
     m_alive_timer = std::make_unique<QTimer>(this);
     QObject::connect(m_alive_timer.get(), &QTimer::timeout, this, &AOHDSystem::update_alive);
     m_alive_timer->start(1000);
+    if (m_is_air) {
+        m_detection_expiry = new QTimer(this);
+        m_detection_expiry->setSingleShot(true);
+        m_detection_expiry->setTimerType(Qt::PreciseTimer);
+        connect(m_detection_expiry, &QTimer::timeout, this, [this] {
+            if (m_primary_detections.isEmpty()) return;
+            m_primary_detections.clear();
+            emit primary_detections_changed();
+        });
+    }
 }
 
 AOHDSystem &AOHDSystem::instanceAir()
@@ -109,6 +119,67 @@ AOHDSystem &AOHDSystem::instanceGround()
 {
     static AOHDSystem ground(false);
     return ground;
+}
+
+bool AOHDSystem::process_primary_detections(const mavlink_data96_t& msg)
+{
+    // OpenHD DATA96 type 0x44, OHD1. See OpenHD's zero3w-npu-detection.md.
+    constexpr int headerSize = 15;
+    constexpr int boxSize = 10;
+    constexpr int maxBoxes = 8;
+    if (msg.type != 0x44 || msg.len < headerSize ||
+        std::memcmp(msg.data, "OHD1", 4) != 0) return false;
+    const auto u16 = [](const uint8_t* data) { return int(data[0]) | (int(data[1]) << 8); };
+    const int count = msg.data[14];
+    const int width = u16(msg.data + 4);
+    const int height = u16(msg.data + 6);
+    const int age = u16(msg.data + 8);
+    if (count > maxBoxes || msg.len != headerSize + boxSize * count ||
+        !width || !height || age > 350) return true;
+    const quint32 sequence = link_usage_u32(msg.data, 10);
+    static constexpr const char* classes[] = {
+        "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck",
+        "boat", "traffic light", "fire hydrant", "stop sign", "parking meter", "bench",
+        "bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra",
+        "giraffe", "backpack", "umbrella", "handbag", "tie", "suitcase", "frisbee",
+        "skis", "snowboard", "sports ball", "kite", "baseball bat", "baseball glove",
+        "skateboard", "surfboard", "tennis racket", "bottle", "wine glass", "cup",
+        "fork", "knife", "spoon", "bowl", "banana", "apple", "sandwich", "orange",
+        "broccoli", "carrot", "hot dog", "pizza", "donut", "cake", "chair", "couch",
+        "potted plant", "bed", "dining table", "toilet", "TV", "laptop", "mouse",
+        "remote", "keyboard", "cell phone", "microwave", "oven", "toaster", "sink",
+        "refrigerator", "book", "clock", "vase", "scissors", "teddy bear",
+        "hair drier", "toothbrush"
+    };
+    QVariantList boxes;
+    for (int i = 0; i < count; ++i) {
+        const auto* box = msg.data + headerSize + i * boxSize;
+        const int left = u16(box + 2), top = u16(box + 4);
+        const int right = u16(box + 6), bottom = u16(box + 8);
+        if (box[0] >= std::size(classes) || box[1] > 100 ||
+            right <= left || bottom <= top) continue;
+        boxes.push_back(QVariantMap{
+            {"label", QString::fromLatin1(classes[box[0]])}, {"confidence", int(box[1])},
+            {"x", left / 65535.0}, {"y", top / 65535.0},
+            {"w", (right - left) / 65535.0}, {"h", (bottom - top) / 65535.0}
+        });
+    }
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(450 - age);
+    QMetaObject::invokeMethod(this, [this, width, height, sequence, deadline, boxes] {
+        const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
+            deadline - std::chrono::steady_clock::now()).count();
+        const quint32 advance = sequence - m_detection_sequence;
+        if (remaining <= 0 || (m_detection_expiry->isActive() &&
+                              (advance == 0 || advance >= 0x80000000U))) return;
+        m_detection_sequence = sequence;
+        m_detection_expiry->start(static_cast<int>(remaining));
+        const QVariantMap next = boxes.isEmpty() ? QVariantMap{} :
+                                     QVariantMap{{"width", width}, {"height", height}, {"boxes", boxes}};
+        if (m_primary_detections == next) return;
+        m_primary_detections = next;
+        emit primary_detections_changed();
+    }, Qt::QueuedConnection);
+    return true;
 }
 
 bool AOHDSystem::process_message(const mavlink_message_t &msg)
@@ -173,6 +244,11 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
         case MAVLINK_MSG_ID_DATA96:{
             mavlink_data96_t parsed{};
             mavlink_msg_data96_decode(&msg, &parsed);
+            if (m_is_air && msg.compid == MAV_COMP_ID_ONBOARD_COMPUTER &&
+                process_primary_detections(parsed)) {
+                consumed = true;
+                break;
+            }
             if(parsed.type == 0x47 && parsed.len == 76 &&
                std::memcmp(parsed.data,"OHDG",4)==0 && parsed.data[4]==1) {
                 const auto flags=parsed.data[5];

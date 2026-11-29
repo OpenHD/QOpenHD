@@ -45,6 +45,15 @@ Item {
         }
     }
 
+    ObjectDetectionOverlay {
+        anchors.fill: parent
+        z: 2
+        detections: _ohdSystemAir.primary_detections
+        stretchVideo: settings.primary_video_scale_to_fit &&
+                      (QOPENHD_ENABLE_NXP_VIDEO || QOPENHD_ENABLE_VIDEO_VIA_AVCODEC ||
+                       QOPENHD_ENABLE_VIDEO_VIA_ANDROID)
+    }
+
     HUDOverlayGrid {
         id: hudOverlayGrid
         anchors.fill: parent
