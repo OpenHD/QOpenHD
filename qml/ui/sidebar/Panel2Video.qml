@@ -92,7 +92,8 @@ SideBarBasePanel{
     }
 
     function focusBeforeScale() {
-        if (object_detection.visible) object_detection.takeover_control()
+        if (detection_model.visible) detection_model.takeover_control()
+        else if (object_detection.visible) object_detection.takeover_control()
         else edit_resolution_element.takeover_control()
     }
 
@@ -246,7 +247,20 @@ SideBarBasePanel{
             visible: videoPanel.hasCameraSwitch(parameterId)
             m_title: qsTr("Object detection")
             onPreviousRequested: edit_resolution_element.takeover_control()
-            onNextRequested: videoPanel.focusAfterDetection()
+            onNextRequested: {
+                if (detection_model.visible) detection_model.takeover_control()
+                else videoPanel.focusAfterDetection()
+            }
+        }
+        MavlinkChoiceElement2 {
+            id: detection_model
+            objectName: "sidebarDetectionModel"
+            visible: object_detection.visible && videoPanel.hasCameraSwitch(m_param_id)
+            m_title: qsTr("Detection model")
+            m_param_id: "NPU_MODEL"
+            m_settings_model: _airCameraSettingsModel
+            onGoto_previous: object_detection.takeover_control()
+            onGoto_next: videoPanel.focusAfterDetection()
         }
         MavlinkChoiceElement2 {
             id: scale
