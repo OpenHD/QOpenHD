@@ -1,11 +1,5 @@
 # Qt 6 ground display: retain the NXP independent Wayland presenter.
 find_package(Qt6 REQUIRED COMPONENTS OpenGL)
-find_package(Qt6 REQUIRED COMPONENTS ShaderTools)
-qt_add_shaders(QOpenHDApp pi6_shaders
-    PREFIX "/qt6-shaders" BASE "${CMAKE_CURRENT_SOURCE_DIR}/app/videostreaming/rpi/shaders"
-    FILES app/videostreaming/rpi/shaders/map-mask.frag
-          app/videostreaming/rpi/shaders/color-wheel.vert
-          app/videostreaming/rpi/shaders/color-wheel.frag)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PI_VIDEO REQUIRED IMPORTED_TARGET
     wayland-client libdrm egl libavcodec libavutil libswscale)

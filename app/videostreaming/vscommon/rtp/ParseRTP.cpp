@@ -173,20 +173,13 @@ void RTPDecoder::parseRTPH264toNALU(const uint8_t* rtp_data, const size_t data_l
        //MLOGD<<"Got RTP H264 type 24 (aggregated NALUs) payload size:"<<rtpPacket.rtpPayloadSize;
         const uint8_t* rtp_payload=rtpPacket.rtpPayload;
         const auto rtp_payload_size=rtpPacket.rtpPayloadSize;
-        int offset=0;
-        while(true){
-            // the size of the (n-th) nalu starts at offset+1 (1 byte STAP-A NAL HDR )
-            const uint16_t* nalu_size_network=(const uint16_t*)&rtp_payload[offset+1];
-            const uint16_t nalu_size= htons(*nalu_size_network);
-            // While the NALU HDR of the (n-th) nalu starts at offset+3 (1 byte STAP-A NAL HDR, 2 bytes nalu size)
-            const uint8_t* actual_nalu_data_p=&rtp_payload[offset+1+2];
-            const auto actual_nalu_size=nalu_size;
-            //MLOGD<<"XNALU of size:"<<(int)actual_nalu_size;
-            h264_reconstruct_and_forward_one_nalu(actual_nalu_data_p,actual_nalu_size);
-            offset+=2+actual_nalu_size;
-            if(!(rtp_payload_size>offset+3)){
+        for (size_t offset = 1; rtp_payload_size - offset >= 2;) {
+            const size_t nalu_size = (rtp_payload[offset] << 8) | rtp_payload[offset + 1];
+            offset += 2;
+            if (nalu_size <= sizeof(nalu_header_t) || nalu_size > rtp_payload_size - offset)
                 break;
-            }
+            h264_reconstruct_and_forward_one_nalu(rtp_payload + offset, nalu_size);
+            offset += nalu_size;
         }
     }else{
         MLOGD<<"Got unsupported H264 RTP packet. NALU type:"<<(int)nalu_header.type;
@@ -235,22 +228,14 @@ void RTPDecoder::parseRTPH265toNALU(const uint8_t* rtp_data, const size_t data_l
         //MLOGD<<"Got RTP H265 type 48 (aggregated) payload size:"<<rtpPacket.rtpPayloadSize;
         const uint8_t* rtp_payload=rtpPacket.rtpPayload;
         const auto rtp_payload_size=rtpPacket.rtpPayloadSize;
-        int offset=0;
-        while(true){
-            // the size of the (n-th) nalu starts at offset+1 (1 byte STAP-A NAL HDR )
-            // WTF DOND ?!
-            const int don_offset=1;
-            const uint16_t* nalu_size_network=(const uint16_t*)&rtp_payload[offset+don_offset+1];
-            const uint16_t nalu_size= htons(*nalu_size_network);
-            // While the NALU HDR of the (n-th) nalu starts at offset+3 (1 byte STAP-A NAL HDR, 2 bytes nalu size)
-            const uint8_t* actual_nalu_data_p=&rtp_payload[offset+don_offset+1+2];
-            const auto actual_nalu_size=nalu_size;
-            //MLOGD<<"XNALU of size:"<<(int)actual_nalu_size;
-            h265_forward_one_nalu(actual_nalu_data_p,actual_nalu_size);
-            offset+=2+actual_nalu_size;
-            if(!(rtp_payload_size>offset+3)){
+        // The OpenHD payload does not include decoding-order numbers.
+        for (size_t offset = 2; rtp_payload_size - offset >= 2;) {
+            const size_t nalu_size = (rtp_payload[offset] << 8) | rtp_payload[offset + 1];
+            offset += 2;
+            if (nalu_size < sizeof(nal_unit_header_h265_t) || nalu_size > rtp_payload_size - offset)
                 break;
-            }
+            h265_forward_one_nalu(rtp_payload + offset, nalu_size);
+            offset += nalu_size;
         }
         return;
     }else if(nal_unit_header_h265.type==49){

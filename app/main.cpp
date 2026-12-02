@@ -60,6 +60,9 @@
 #include "videostreaming/rockchip/GroundOsdRecorder.hpp"
 #endif
 #endif
+#ifdef QOPENHD_ENABLE_MAC_VIDEO
+#include "videostreaming/macos/macvideostream.h"
+#endif
 #ifdef QOPENHD_ENABLE_VIDEO_VIA_AVCODEC
 #include "QSGVideoTextureItem.h"
 #include "videostreaming/avcodec/drm_kms/x86_kms.h"
@@ -695,6 +698,13 @@ int main(int argc, char *argv[]) {
         false
 #endif
     ));
+#ifdef QOPENHD_ENABLE_MAC_VIDEO
+    engine.rootContext()->setContextProperty("QOPENHD_ENABLE_MAC_VIDEO", true);
+    engine.rootContext()->setContextProperty("_macVideoPrimary", new MacVideoStream(true, &engine));
+    engine.rootContext()->setContextProperty("_macVideoSecondary", new MacVideoStream(false, &engine));
+#else
+    engine.rootContext()->setContextProperty("QOPENHD_ENABLE_MAC_VIDEO", false);
+#endif
 #ifdef QOPENHD_ENABLE_VIDEO_VIA_AVCODEC
     // QT doesn't have the define(s) from c++
     engine.rootContext()->setContextProperty("QOPENHD_ENABLE_VIDEO_VIA_AVCODEC", QVariant(true));

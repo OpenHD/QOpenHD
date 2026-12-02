@@ -30,6 +30,7 @@ MapWidgetForm {
     property bool followDrone: true
     property bool demoFlight: false
     property bool gpsPreviewRequested: typeof QOPENHD_GPS_PREVIEW !== "undefined" && QOPENHD_GPS_PREVIEW
+    visible: settings.show_map || gpsPreviewRequested
 
     property variant map: null
     property var mapPlugin: null
@@ -65,7 +66,7 @@ MapWidgetForm {
         id: mapReconfigure
         interval: 0
         onTriggered: {
-            if (settings.show_map || settingsPreviewActive) configure()
+            if (settings.show_map || settingsPreviewActive || gpsPreviewRequested) configure()
             else clearMap()
         }
     }
@@ -101,8 +102,15 @@ MapWidgetForm {
                     var vectorRegion = _offlineMapTiles.packages.find(function(region) { return region.vector })
                     if (vectorRegion) map.showOfflineRegion(vectorRegion)
                 }
-                if (map || !_offlineMapTiles.rasterAvailable)
+                if (map)
                     break
+                if (!_offlineMapTiles.rasterAvailable) {
+                    if (settings.selected_map_provider < 0) {
+                        activeProviderName = "osm"
+                        createMap(widgetInnerMap, "osm")
+                    }
+                    break
+                }
                 activeProviderName = "openhd_offline"
             }
             createMap(widgetInnerMap, "openhd_offline")
@@ -205,6 +213,7 @@ MapWidgetForm {
             }
             var component = Qt.createComponent("MapComponent.qml")
             if (component.status !== Component.Ready) {
+                console.warn(component.errorString())
                 clearMap()
                 mapFailure = qsTr("Unable to load the map. Choose another provider or retry in map settings.")
                 return

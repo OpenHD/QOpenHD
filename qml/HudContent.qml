@@ -27,6 +27,7 @@ Item {
         z: 1.0
         source: {
             if (QOPENHD_ENABLE_NXP_VIDEO) return "" // Native Wayland surface below the HUD.
+            if (QOPENHD_ENABLE_MAC_VIDEO) return "video/MainVideoMac.qml"
             if(QOPENHD_ENABLE_VIDEO_VIA_ANDROID){
                 return "../video/ExpMainVideoAndroid.qml"
             }
@@ -52,7 +53,7 @@ Item {
         sourceComponent: ObjectDetectionOverlay {
             detections: _ohdSystemAir.primary_detections
             stretchVideo: settings.primary_video_scale_to_fit &&
-                          (QOPENHD_ENABLE_NXP_VIDEO || QOPENHD_ENABLE_VIDEO_VIA_AVCODEC ||
+                          (QOPENHD_ENABLE_NXP_VIDEO || QOPENHD_ENABLE_MAC_VIDEO || QOPENHD_ENABLE_VIDEO_VIA_AVCODEC ||
                            QOPENHD_ENABLE_VIDEO_VIA_ANDROID)
         }
     }

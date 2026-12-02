@@ -76,9 +76,9 @@ Item {
 
     Text{
         anchors.fill: video_holder
-        visible: !(QOPENHD_ENABLE_VIDEO_VIA_AVCODEC || QOPENHD_ENABLE_NXP_VIDEO) || !_decodingStatistics.secondary_video_active
+        visible: !(QOPENHD_ENABLE_VIDEO_VIA_AVCODEC || QOPENHD_ENABLE_NXP_VIDEO || QOPENHD_ENABLE_MAC_VIDEO) || !_decodingStatistics.secondary_video_active
         text: {
-            if (QOPENHD_ENABLE_GSTREAMER_QMLGLSINK || QOPENHD_ENABLE_VIDEO_VIA_AVCODEC || QOPENHD_ENABLE_NXP_VIDEO){
+            if (QOPENHD_ENABLE_GSTREAMER_QMLGLSINK || QOPENHD_ENABLE_VIDEO_VIA_AVCODEC || QOPENHD_ENABLE_NXP_VIDEO || QOPENHD_ENABLE_MAC_VIDEO){
                 return qsTr("WAITING FOR\nSECONDARY VIDEO");
             }
             return qsTr("SECONDARY VIDEO\nNOT AVAILABLE\nON THIS PLATFORM");
@@ -96,6 +96,8 @@ Item {
             if(settings.secondary_camera_available){
                 if (QOPENHD_ENABLE_NXP_VIDEO)
                     return "SecondaryVideoNxp.qml";
+                if (QOPENHD_ENABLE_MAC_VIDEO)
+                    return "SecondaryVideoMac.qml";
                 if (QOPENHD_ENABLE_VIDEO_VIA_ANDROID){
                     return "SecondaryVideoAndroid.qml";
                 }

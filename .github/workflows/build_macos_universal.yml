@@ -1,0 +1,54 @@
+name: Build Universal macOS DMG
+
+on:
+  push:
+    branches: [dev-release]
+  pull_request:
+    branches: [dev-release]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos-universal:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - name: Check out source and submodules
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.12.1'
+          arch: clang_64
+          modules: qtcharts qtlocation qtmultimedia qtpositioning qtshadertools
+          cache: true
+
+      - name: Build for Intel and Apple Silicon
+        shell: bash
+        run: |
+          cmake -S . -B build-macos -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
+            '-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64'
+          cmake --build build-macos --target QOpenHDApp --parallel 2
+
+      - name: Package and verify Universal DMG
+        shell: bash
+        run: |
+          python3 mac/package-universal.py \
+            --app build-macos/QOpenHDApp.app \
+            --qt "$QT_ROOT_DIR" \
+            --output-dir dist/macos
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v7
+        with:
+          name: QOpenHD-Albatros-macOS-Universal
+          path: dist/macos/*.dmg
+          if-no-files-found: error
+          compression-level: 0

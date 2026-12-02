@@ -7,6 +7,8 @@ from xml.etree import ElementTree as ET
 p = argparse.ArgumentParser()
 p.add_argument('source', type=Path)
 p.add_argument('output', type=Path)
+p.add_argument('--maps-only', action='store_true',
+               help='Port map components and the color picker without rewriting other QML imports.')
 args = p.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 tree = ET.parse(args.source / 'qml.qrc')
@@ -15,9 +17,14 @@ for resource in tree.getroot().findall('qresource'):
         relative = file.text
         original = (args.source / relative).resolve()
         file.set('alias', file.get('alias', relative))
-        if original.suffix == '.qml':
+        is_map = relative.startswith('ui/widgets/map/')
+        if original.suffix == '.qml' and (
+                not args.maps_only or is_map or relative.endswith('colorwheel/Wheel.qml')):
             content = original.read_text(encoding='utf-8')
             content = re.sub(r'(?m)^(import Qt[\w.]+)\s+\d+\.\d+', r'\1', content)
+            if is_map:
+                # MapWidget creates provider plugins from inline QML.
+                content = content.replace('import QtLocation 5.15;', 'import QtLocation;')
             if relative.endswith(('map/MapComponent.qml', 'map/OfflineMapSelection.qml')):
                 # Qt 6 Map uses pointer handlers instead of MapGestureArea.
                 content = re.sub(r'(?m)^\s*gesture\..*\n', '\n', content)

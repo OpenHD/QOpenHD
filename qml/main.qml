@@ -275,7 +275,7 @@ ApplicationWindow {
 
     //minimumWidth: 850
     //minimumHeight: 480
-    title: qsTr("QOpenHD EVO") + ((typeof QOPENHD_GPS_PREVIEW !== "undefined" && QOPENHD_GPS_PREVIEW) ? qsTr(" — GPS preview") : "")
+    title: "QOpenHD Albatros" + ((typeof QOPENHD_GPS_PREVIEW !== "undefined" && QOPENHD_GPS_PREVIEW) ? qsTr(" — GPS preview") : "")
     // Transparent background is needed when the video is not rendered via (OpenGL) inside QT,
     // but rather done independently by using a pipeline that directly goes to the HW composer (e.g. mmal on pi).
     //color: "transparent" //Consti10 transparent background

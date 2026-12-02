@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(QOpenHDProject VERSION 0.1 LANGUAGES C CXX)
+project(QOpenHDProject VERSION 3.0.0 LANGUAGES C CXX)
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
@@ -10,10 +10,19 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(X_QT_VERSION 6.4)
 option(QOPENHD_RPI_NATIVE "Qt 6 Raspberry Pi ground display with native Wayland video" OFF)
 set(QOPENHD_MAIN_QRC qml/qml.qrc)
-if(QOPENHD_RPI_NATIVE)
+if(QOPENHD_RPI_NATIVE OR (APPLE AND NOT IOS))
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    if(APPLE AND NOT IOS)
+        set(QOPENHD_QML_PREPARE_OPTIONS --maps-only)
+    endif()
+    file(GLOB_RECURSE QOPENHD_QML_RESOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/prepare-qt6-qml.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/qml.qrc"
+        ${QOPENHD_QML_RESOURCES})
     execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/prepare-qt6-qml.py"
-        "${CMAKE_CURRENT_SOURCE_DIR}/qml" "${CMAKE_CURRENT_BINARY_DIR}/qt6-qml" COMMAND_ERROR_IS_FATAL ANY)
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml" "${CMAKE_CURRENT_BINARY_DIR}/qt6-qml"
+        ${QOPENHD_QML_PREPARE_OPTIONS} COMMAND_ERROR_IS_FATAL ANY)
     set(QOPENHD_MAIN_QRC "${CMAKE_CURRENT_BINARY_DIR}/qt6-qml/qml-qt6.qrc")
 endif()
 
@@ -140,12 +149,22 @@ qt_add_translations(QOpenHDApp
 
 target_include_directories(QOpenHDApp PUBLIC app)
 if(APPLE AND NOT IOS)
-    target_compile_definitions(QOpenHDApp PRIVATE __macos__ __apple__)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS Multimedia)
+    target_compile_definitions(QOpenHDApp PRIVATE __macos__ __apple__ QOPENHD_ENABLE_MAC_VIDEO)
+    target_sources(QOpenHDApp PRIVATE
+        app/videostreaming/macos/macvideostream.cpp
+        app/videostreaming/macos/macvideostream.h
+        icons/macos.icns
+    )
+    set_source_files_properties(icons/macos.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    target_link_libraries(QOpenHDApp PRIVATE "-framework VideoToolbox" "-framework CoreMedia"
+        "-framework CoreVideo" "-framework CoreFoundation")
     set_target_properties(QOpenHDApp PROPERTIES
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/mac/Info.cmake.plist.in"
         MACOSX_BUNDLE_GUI_IDENTIFIER "org.openhd.QOpenHD"
-        MACOSX_BUNDLE_BUNDLE_NAME "QOpenHD"
+        MACOSX_BUNDLE_BUNDLE_NAME "QOpenHD Albatros"
+        MACOSX_BUNDLE_ICON_FILE "macos.icns"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
     )
@@ -183,6 +202,14 @@ target_link_libraries(QOpenHDApp
 )
 if(WIN32)
     target_link_libraries(QOpenHDApp PRIVATE crypt32)
+endif()
+if(QOPENHD_RPI_NATIVE OR (APPLE AND NOT IOS))
+    find_package(Qt6 REQUIRED COMPONENTS ShaderTools)
+    qt_add_shaders(QOpenHDApp qt6_ui_shaders
+        PREFIX "/qt6-shaders" BASE "${CMAKE_CURRENT_SOURCE_DIR}/app/videostreaming/rpi/shaders"
+        FILES app/videostreaming/rpi/shaders/map-mask.frag
+              app/videostreaming/rpi/shaders/color-wheel.vert
+              app/videostreaming/rpi/shaders/color-wheel.frag)
 endif()
 if(QOPENHD_RPI_NATIVE)
     include(app/videostreaming/rpi/rpi_video.cmake)

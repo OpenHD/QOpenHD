@@ -7,7 +7,7 @@ Window {
     visibility: Window.FullScreen
     // BootSplash supplies the black background without making the EGL surface opaque.
     color: hudPresented && flightContent.item ? flightContent.item.windowColor : "transparent"
-    title: "QOpenHD EVO"
+    title: "QOpenHD Albatros"
     readonly property bool nativeVideo: typeof QOPENHD_ENABLE_NXP_VIDEO !== "undefined" && QOPENHD_ENABLE_NXP_VIDEO
     contentItem.rotation: flightContent.item ? flightContent.item.screenRotation : 0
     contentOrientation: nativeVideo ? Qt.PrimaryOrientation : flightContent.item && flightContent.item.screenRotation !== 0

@@ -78,7 +78,7 @@ static MonitorModeLinkBitfield parse_monitor_link_bitfield(uint8_t bitfield){
 static std::string ohd_version_as_string(uint8_t major, uint8_t minor,
                                          uint8_t patch, uint8_t release_type) {
     std::stringstream ss;
-    ss << (int)major << "." << (int)minor << "." << (int)patch << "-evo";
+    ss << (int)major << "." << (int)minor << "." << (int)patch;
     if (release_type == 0) {
         // This is a 'proper' release
     } else if (release_type == 1) {
