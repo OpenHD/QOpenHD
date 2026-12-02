@@ -25,8 +25,24 @@ jobs:
         with:
           version: '6.12.1'
           arch: clang_64
-          modules: qtcharts qtlocation qtmultimedia qtpositioning qtshadertools
+          modules: qtcharts qtmultimedia qtpositioning qtshadertools
           cache: true
+
+      - name: Install Qt Location
+        shell: bash
+        run: |
+          # Qt 6.12.1 publishes Location separately from the desktop repository used by aqt.
+          archive="$(mktemp "${RUNNER_TEMP}/qtlocation.XXXXXX")"
+          trap 'rm "$archive"' EXIT
+          repo=https://download.qt.io/online/qtsdkrepository/mac_x64/desktop/qt6_6121/qt6_6121_qtlocation
+          package=qt.qt6.6121.addons.qtlocation.clang_64
+          file=6.12.1-0-202611180803qtlocation-MacOS-MacOS_26-Clang-MacOS-MacOS_26-X86_64-ARM64.7z
+          curl --fail --location --silent --show-error --retry 3 "$repo/$package/$file" --output "$archive"
+          printf '%s  %s\n' '247c9e421070d68d59ee28896f56795c372e09fd0111e0481b921301e1ff00aa' "$archive" | shasum -a 256 --check
+          if [[ ! -f "$QT_ROOT_DIR/lib/QtLocation.framework/Versions/A/QtLocation" ]]; then
+            /usr/bin/tar -xf "$archive" -C "$QT_ROOT_DIR"
+          fi
+          xcrun lipo "$QT_ROOT_DIR/lib/QtLocation.framework/Versions/A/QtLocation" -verify_arch x86_64 arm64
 
       - name: Build for Intel and Apple Silicon
         shell: bash
