@@ -655,7 +655,8 @@ Item {
             }
             SidebarStackButton{
                 id: b8
-                override_text: "\uf55b"
+                override_text: "\uf430" // Material Design Icons pulse
+                iconFontFamily: "Material Design Icons"
                 override_tag: "status"
                 override_index: 6
             }
