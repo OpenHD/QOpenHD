@@ -43,6 +43,8 @@ FocusScope {
         }
         if (!port) return []
         var ports = [{label: qsTr("Disabled"), value: ""}]
+        if (paramId === "FC_UART_CONN")
+            ports.push({label: qsTr("Board default"), value: "DEFAULT"})
         if (metadata.serialPortScan === true) {
             var keys = metadata.keys || []
             var values = metadata.values || []

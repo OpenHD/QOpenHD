@@ -194,16 +194,19 @@ Item {
      function test_scan_is_per_unit_and_updates_without_replacing_the_row(){
          var fc=row("fc","FC_UART_CONN")
          compare(fc.choices.map(function(entry){return entry.value}),
-                 ["","/dev/ttyS1","/dev/ttyS2","/dev/ttyUSB0"])
+                 ["","DEFAULT","/dev/ttyS1","/dev/ttyS2","/dev/ttyUSB0"])
          var editor=findChild(fc,"portChoiceEditor")
          _ohdSystemAirSettingsModel.detectedPorts=["/dev/ttyACM0"]
          _ohdSystemAirSettingsModel.update_count++
-         compare(fc.choices.map(function(entry){return entry.value}),["","/dev/ttyACM0"])
+         compare(fc.choices.map(function(entry){return entry.value}),["","DEFAULT","/dev/ttyACM0"])
          compare(editor.currentIndex,-1)
          compare(editor.displayText,"Saved port (/dev/ttyS1)")
          fc.commitChoice("/dev/ttyS1")
+         verify(!loader.item.activeDraft.dirty)
          fc.commitChoice("DEFAULT")
          compare(_ohdSystemAirSettingsModel.writes,0)
+         applyChanges()
+         compare(_ohdSystemAirSettingsModel.lastValue,"DEFAULT")
          fc.commitChoice("/dev/ttyACM0")
          applyChanges()
          compare(_ohdSystemAirSettingsModel.lastValue,"/dev/ttyACM0")
