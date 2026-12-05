@@ -56,6 +56,7 @@ https://github.com/OpenHD
         <file>PiFlightContent.qml</file>
         <file>qtquickcontrols2.conf</file>
         <file>ui/widgets/MessageHUD.qml</file>
+        <file>ui/widgets/MessageHUDWidget.qml</file>
         <file>ui/widgets/LinkDownRSSIWidget.qml</file>
         <file>ui/widgets/LinkOverviewWidget.qml</file>
         <file>ui/widgets/LinkOverviewWidgetRight.qml</file>

@@ -11,11 +11,26 @@ FocusScope {
     id: root
     objectName: "widgetGallery"
     readonly property bool wide: width >= 1000
+    readonly property var alertWidget: typeof hudOverlayGrid !== "undefined" && hudOverlayGrid.widgetPreviewTargets
+        ? hudOverlayGrid.widgetPreviewTargets.show_message_hud || null : null
     readonly property bool developer: settings_form.showDeveloperSettings === true
     readonly property bool advanced: developer || settings_form.showAdvancedSettings === true
     property string category: "flight"
     property int revision: 0
     property int presetIndex: 0
+    Connections {
+        target: root.alertWidget
+        function onBw_current_scaleChanged() { root.revision++ }
+        function onBw_current_opacityChanged() { root.revision++ }
+        function onBw_current_background_colorChanged() { root.revision++ }
+        function onAlertTextColorChanged() { root.revision++ }
+        function onAlertWarningColorChanged() { root.revision++ }
+        function onAlertCriticalColorChanged() { root.revision++ }
+    }
+    Connections {
+        target: settings
+        function onMessage_hud_minimalChanged() { root.revision++ }
+    }
     readonly property var availableWidgets: Catalog.widgets.filter(function(w){return (!w.developer || root.developer) && (!w.advanced || root.advanced)})
     readonly property var categories: Catalog.categories.filter(function(c){return c.id!=="developer" || root.developer})
     readonly property var sections: Catalog.categories.filter(function(c){return root.category===c.id && root.matches(c.id).length>0})
@@ -121,17 +136,31 @@ FocusScope {
                                         id:card
                                         objectName:"widgetCard_"+modelData.key
                                         readonly property var entry:modelData
-                                        width:(parent.width-(parent.columns-1)*parent.spacing)/parent.columns;height:100
+                                        width: (parent.width - (parent.columns - 1) * parent.spacing) / parent.columns
+                                        height: Math.max(100, cardContents.implicitHeight + 18)
                                         radius:8;color:settings_form.panelBackgroundRaised;border.color:toggle.activeFocus?settings_form.accentColor:settings_form.lineColor;border.width:toggle.activeFocus?2:1
-                                        RowLayout {
-                                            anchors.fill:parent;anchors.margins:9;spacing:9
-                                            WidgetPreview {Layout.preferredWidth:76;Layout.preferredHeight:76;widgetKey:card.entry.key;revision:root.revision}
-                                            ColumnLayout {
-                                                Layout.fillWidth:true;spacing:4
-                                                Text {Layout.fillWidth:true;text:card.entry.title;color:settings_form.primaryText;font.family:Typography.family;font.pixelSize:Typography.body;font.bold:true;wrapMode:Text.WordWrap}
+                                        ColumnLayout {
+                                            id: cardContents
+                                            anchors.fill: parent
+                                            anchors.margins: 9
+                                            spacing: 6
 
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                spacing: 9
+                                                WidgetPreview {Layout.preferredWidth:76;Layout.preferredHeight:76;widgetKey:card.entry.key;revision:root.revision}
+                                                Text {Layout.fillWidth:true;text:card.entry.title;color:settings_form.primaryText;font.family:Typography.family;font.pixelSize:Typography.body;font.bold:true;wrapMode:Text.WordWrap}
+                                                WidgetToggle {id:toggle;objectName:"widgetToggle_"+card.entry.key;Layout.preferredWidth:42;Layout.preferredHeight:32;checked:settings[card.entry.key];onToggled:root.changeWidget(card.entry,checked);Accessible.name:card.entry.title}
                                             }
-                                            WidgetToggle {id:toggle;objectName:"widgetToggle_"+card.entry.key;Layout.preferredWidth:42;Layout.preferredHeight:32;checked:settings[card.entry.key];onToggled:root.changeWidget(card.entry,checked);Accessible.name:card.entry.title}
+
+                                            AdvancedActionButton {
+                                                objectName: "customizeMessageHud"
+                                                Layout.fillWidth: true
+                                                visible: card.entry.key === "show_message_hud" && !!root.alertWidget
+                                                text: qsTr("Customize widget")
+                                                onClicked: root.alertWidget.openWidgetSettings()
+                                            }
                                         }
                                     }
                                 }

@@ -626,6 +626,12 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("_pollutionHelper", &PollutionHelper::instance());
     engine.rootContext()->setContextProperty("_mlrsController", &MLRSController::instance());
     engine.rootContext()->setContextProperty("_fcMavlinkSystem", &FCMavlinkSystem::instance());
+    auto& hudMessages = HUDLogMessagesModel::instance();
+    QObject::connect(&FCMavlinkSystem::instance(), &FCMavlinkSystem::armed_changed,
+                     &hudMessages, [&hudMessages](bool armed) {
+                         if (armed)
+                             hudMessages.clearArmingWarnings();
+                     });
     engine.rootContext()->setContextProperty("_fcMavlinkAction", &FCAction::instance());
     engine.rootContext()->setContextProperty("_fcMavlinkMissionItemsModel", &FCMavlinkMissionItemsModel::instance());
     engine.rootContext()->setContextProperty("_fcMavlinkMissionHandler", &FCMissionHandler::instance());

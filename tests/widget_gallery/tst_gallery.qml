@@ -8,8 +8,22 @@ Item {
     FontLoader {source:"../../qml/osdfonts/Archivo-Regular.ttf"}
     FontLoader {source:"../../qml/resources/Font Awesome 5 Free-Solid-900.otf"}
     QtObject {id:settings_form;property bool darkMode:true;property bool showAdvancedSettings:false;property bool showDeveloperSettings:false;property color pageBackground:"#091827";property color panelBackground:"#102235";property color panelBackgroundRaised:"#15283b";property color lineColor:"#26394c";property color primaryText:"#f2f6fb";property color secondaryText:"#aebdcb";property color accentColor:"#278cff";property int closes:0;function close_all(){closes++}}
-    QtObject {id:hudOverlayGrid;property bool widgetGalleryPreviewActive:false;readonly property var widgetPreviewTargets: ({show_horizon:actualSource})}
+    QtObject {id:hudOverlayGrid;property bool widgetGalleryPreviewActive:false;readonly property var widgetPreviewTargets: ({show_horizon:actualSource, show_message_hud:alertSource})}
     Rectangle {id:actualSource;visible:false;width:120;height:60;color:"#fa2222";Text {anchors.centerIn:parent;text:"REAL SOURCE";color:"white"}}
+    Item {
+        id: alertSource
+        visible: false
+        width: 110
+        height: 24
+        property int opened: 0
+        property real bw_current_scale: 1
+        property real bw_current_opacity: 1
+        property color bw_current_background_color: "#17181e"
+        property color alertTextColor: "white"
+        property color alertWarningColor: "orange"
+        property color alertCriticalColor: "red"
+        function openWidgetSettings() { opened++ }
+    }
     QtObject {id:settings;
         property bool show_widgets: false
         property bool show_link_overview_widget: false
@@ -41,6 +55,7 @@ Item {
         property bool show_map: false
         property bool adsb_enable: false
         property bool show_message_hud: false
+        property bool message_hud_minimal: false
         property bool show_sidebar: false
         property bool qrenderstats_show: false
         property bool show_ip_camera_control_widget: false
@@ -82,6 +97,7 @@ Item {
             settings_form.showDeveloperSettings=false
             settings_form.showAdvancedSettings=false
             Catalog.widgets.forEach(function(w){settings[w.key]=false});gallery.revision++
+            settings.message_hud_minimal = false
         }
         function test_inventory_and_developer_gate(){
             compare(Catalog.widgets.length,58)
@@ -127,6 +143,15 @@ Item {
             compare(settings.show_map,false)
             compare(visual(gallery,"widgetSearch"),null)
             compare(visual(gallery,"widgetFilter_0"),null)
+        }
+        function test_log_message_customize_opens_widget_menu() {
+            gallery.category = "utilities"
+            compare(visual(gallery, "messageHudDisplayMode"), null)
+            compare(visual(gallery, "messageHudSize"), null)
+            var customize = visual(visual(gallery, "widgetCard_show_message_hud"), "customizeMessageHud")
+            verify(customize.visible)
+            mouseClick(customize)
+            compare(alertSource.opened, 1)
         }
         function test_master_and_presets(){
             var master=visual(gallery,"widgetMasterSwitch")

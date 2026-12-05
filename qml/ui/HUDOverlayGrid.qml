@@ -635,8 +635,11 @@ Item {
             id: sidebar
         }
 
-        MessageHUD {
+        MessageHUDWidget {
             id: messageHUD
+            groups: _hudLogMessagesModel.groups
+            bottomInset: 10 + (linkOverviewWidgetBottom.visible
+                ? linkOverviewWidgetBottom.height * linkOverviewWidgetBottom.bw_current_scale : 0)
         }
 
         X20OverheatWidget{
@@ -658,7 +661,9 @@ Item {
         onTapped: {
         }
         onLongPressed: {
-            if (!sidebar.containsSidebarPoint(hudOverlayGrid, osdCustomizeTap.point.position))
+            var point = osdCustomizeTap.point.position
+            if (!sidebar.containsSidebarPoint(hudOverlayGrid, point)
+                    && !(messageHUD.visible && messageHUD.contains(messageHUD.mapFromItem(hudOverlayGrid, point))))
                 osdCustomizer.visible = true
         }
         grabPermissions: PointerHandler.CanTakeOverFromAnything

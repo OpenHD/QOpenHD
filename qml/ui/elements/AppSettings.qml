@@ -375,6 +375,8 @@ Settings {
     property double x20_status_cpu_warn: 95
 
     property bool show_message_hud: true
+    property int message_hud_size_percent: 100
+    property bool message_hud_minimal: true
 
     property bool show_horizon: false
     property bool horizon_invert_pitch: false
