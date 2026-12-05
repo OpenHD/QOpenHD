@@ -48,12 +48,14 @@ FocusScope {
     }
     Keys.onEscapePressed: root.backRequested()
 
-    ColumnLayout {
+    Column {
         id: settingsColumn
         width: root.width
-        spacing: 12
+        padding: 12
+        spacing: 36
+        readonly property real sectionWidth: Math.max(0, width - leftPadding - rightPadding)
         RowLayout {
-            Layout.fillWidth: true; Layout.margins: 12
+            width: settingsColumn.sectionWidth
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 4
                 Text { Layout.fillWidth: true; text: qsTr("FleetControl"); color: settings_form.primaryText; font.pixelSize: MenuTypography.sectionTitle; font.family: MenuTypography.family; font.bold: true }
@@ -63,7 +65,7 @@ FocusScope {
         }
         ColumnLayout {
             visible: !root.fleetBackend || !root.fleetBackend.authenticated
-            Layout.fillWidth: true; Layout.margins: 12; spacing: 10
+            width: settingsColumn.sectionWidth; spacing: 10
 
             TextField { verticalAlignment: TextInput.AlignVCenter; topPadding: 6; bottomPadding: 6;
                 id: username; objectName: "fleetUsername"; Layout.fillWidth: true; Layout.preferredHeight: MenuTypography.controlHeight
@@ -87,7 +89,7 @@ FocusScope {
         }
         ColumnLayout {
             visible: root.fleetBackend && root.fleetBackend.authenticated
-            Layout.fillWidth: true; Layout.margins: 12; spacing: 12
+            width: settingsColumn.sectionWidth; spacing: 12
             Text { Layout.fillWidth: true; text: root.fleetBackend ? root.fleetBackend.accountName : ""; color: settings_form.secondaryText; font.pixelSize: MenuTypography.body; font.family: MenuTypography.family; elide: Text.ElideRight }
             Pane {
                 Layout.fillWidth: true; padding: 12
@@ -166,7 +168,7 @@ FocusScope {
             }
         }
         Text {
-            Layout.fillWidth: true; Layout.margins: 12; text: root.fleetBackend ? root.fleetBackend.statusText : ""
+            width: settingsColumn.sectionWidth; text: root.fleetBackend ? root.fleetBackend.statusText : ""
             color: settings_form.secondaryText; wrapMode: Text.WordWrap; font.pixelSize: MenuTypography.body; font.family: MenuTypography.family
         }
     }
