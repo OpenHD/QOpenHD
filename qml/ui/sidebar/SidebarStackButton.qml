@@ -46,7 +46,6 @@ Item {
     readonly property bool selected: m_stack_index === override_index
 
     property string override_text: "OVERRIDE ME"
-    property string iconFontFamily: "Font Awesome 5 Free"
     property string override_tag: "OVERRIDE ME"
     property int override_index: -100;
 
@@ -87,7 +86,7 @@ Item {
         anchors.centerIn: parent
         text: override_text
         font.pixelSize: 24
-        font.family: sidebar_stack_button.iconFontFamily
+        font.family: "Font Awesome 5 Free"
         color: sidebar.textColor(selected ? "#d6f3ff" : "#bbcbd8")
     }
     MouseArea {

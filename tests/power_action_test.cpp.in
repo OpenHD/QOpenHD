@@ -1,4 +1,6 @@
 #include <QGuiApplication>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -110,9 +112,13 @@ int main(int argc,char** argv) {
     engine.rootContext()->setContextProperty("_qopenhd",&ui);
     engine.rootContext()->setContextProperty("settings_panel",&ui);
     QQmlComponent component(&engine,QUrl::fromLocalFile(argv[1]));
+    QQuickWindow window;
+    window.resize(400, 240);
+    window.show();
     std::unique_ptr<QObject> dialog(component.create());
     if (!dialog) qWarning()<<component.errors();
     require(bool(dialog),"production power dialog handlers load");
+    qobject_cast<QQuickItem*>(dialog.get())->setParentItem(window.contentItem());
     auto* submit=dialog->findChild<QObject*>("powerActionConfirm");
     auto* cancel=dialog->findChild<QObject*>("powerActionCancel");
     require(submit && cancel,"production buttons present");

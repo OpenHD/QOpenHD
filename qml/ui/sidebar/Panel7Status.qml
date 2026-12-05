@@ -24,22 +24,35 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.12
+import "../configpopup/status" as StatusDialogs
 import "../configpopup/status/SystemHealth.js" as SystemHealth
 
 SideBarBasePanel {
-    id: status
+    id: statusPanel
     override_title: "Status"
     headerIcon: "\uf21e"
 
     readonly property var air: _ohdSystemAir
     readonly property var ground: _ohdSystemGround
     readonly property bool flightControllerOnline: _fcMavlinkSystem.is_alive
+    readonly property bool airShutdownAvailable: air.is_alive && !_fcMavlinkSystem.armed
     readonly property color mutedText: sidebar.textColor("#acbfd1")
     readonly property color onlineColor: "#62e6a8"
 
     function takeover_control() {
-        detailsButton.forceActiveFocus()
-        ensure_body_item_visible(detailsButton)
+        if (shutdownButton.enabled) {
+            shutdownButton.forceActiveFocus()
+            ensure_body_item_visible(shutdownButton)
+        }
+    }
+
+    StatusDialogs.DeferredStatusDialog {
+        id: airShutdownDialog
+        objectName: "sidebarAirShutdownDialog"
+        sourceComponent: StatusDialogs.PowerActionDialoque {
+            confirmationAllowed: statusPanel.airShutdownAvailable
+            closeOrigin: function() { sidebar.close() }
+        }
     }
 
     ColumnLayout {
@@ -53,7 +66,7 @@ SideBarBasePanel {
             spacing: 12
 
             Repeater {
-                model: [status.air, status.ground]
+                model: [statusPanel.air, statusPanel.ground]
 
                 Rectangle {
                     id: unitCard
@@ -70,9 +83,9 @@ SideBarBasePanel {
                     readonly property bool hasCpu: online && unit.curr_cpuload_perc >= 0
                         && unit.curr_cpuload_perc <= 100 && (unit.onboard_uptime_ms >= 0 || hasTemp)
                     readonly property var health: SystemHealth.evaluate(unit, index === 1, settings)
-                    readonly property color statusColor: !online ? status.mutedText
+                    readonly property color statusColor: !online ? statusPanel.mutedText
                         : health.severity === 2 ? "#ff9292"
-                        : health.severity === 1 ? "#ffcb76" : status.onlineColor
+                        : health.severity === 1 ? "#ffcb76" : statusPanel.onlineColor
 
                     ColumnLayout {
                         anchors.fill: parent
@@ -103,7 +116,7 @@ SideBarBasePanel {
                                 return metrics.length ? metrics.join("  \u00b7  ") : qsTr("No readings yet")
                             }
                             font.pixelSize: 18
-                            color: status.mutedText
+                            color: statusPanel.mutedText
                             elide: Text.ElideRight
                         }
                     }
@@ -126,11 +139,11 @@ SideBarBasePanel {
                 Repeater {
                     model: [
                         { label: qsTr("Downlink signal"),
-                          value: status.ground.is_alive && status.ground.current_rx_rssi > -128 && status.ground.current_rx_rssi < 0
-                              ? qsTr("%1 dBm").arg(status.ground.current_rx_rssi) : "\u2014" },
+                          value: statusPanel.ground.is_alive && statusPanel.ground.current_rx_rssi > -128 && statusPanel.ground.current_rx_rssi < 0
+                              ? qsTr("%1 dBm").arg(statusPanel.ground.current_rx_rssi) : "\u2014" },
                         { label: qsTr("Packet loss"),
-                          value: status.ground.is_alive && status.ground.curr_rx_packet_loss_perc >= 0 && status.ground.curr_rx_packet_loss_perc <= 100
-                              ? qsTr("%1%").arg(status.ground.curr_rx_packet_loss_perc) : "\u2014" }
+                          value: statusPanel.ground.is_alive && statusPanel.ground.curr_rx_packet_loss_perc >= 0 && statusPanel.ground.curr_rx_packet_loss_perc <= 100
+                              ? qsTr("%1%").arg(statusPanel.ground.curr_rx_packet_loss_perc) : "\u2014" }
                     ]
 
                     ColumnLayout {
@@ -140,7 +153,7 @@ SideBarBasePanel {
                         Label {
                             Layout.fillWidth: true
                             text: modelData.label
-                            color: status.mutedText
+                            color: statusPanel.mutedText
                             font.pixelSize: 17
                             elide: Text.ElideRight
                         }
@@ -169,28 +182,26 @@ SideBarBasePanel {
                 width: 8
                 height: 8
                 radius: 4
-                color: status.flightControllerOnline ? status.onlineColor : status.mutedText
+                color: statusPanel.flightControllerOnline ? statusPanel.onlineColor : statusPanel.mutedText
             }
             Label {
-                text: status.flightControllerOnline ? qsTr("Online") : qsTr("Offline")
-                color: status.flightControllerOnline ? status.onlineColor : status.mutedText
+                text: statusPanel.flightControllerOnline ? qsTr("Online") : qsTr("Offline")
+                color: statusPanel.flightControllerOnline ? statusPanel.onlineColor : statusPanel.mutedText
                 font.pixelSize: 19
             }
         }
 
         Button {
-            id: detailsButton
-            objectName: "sidebarStatusDetails"
+            id: shutdownButton
+            objectName: "sidebarAirShutdown"
             Layout.fillWidth: true
             Layout.preferredHeight: 52
-            text: qsTr("Open system status")
+            text: qsTr("Shut down air unit")
+            enabled: statusPanel.airShutdownAvailable
             font.pixelSize: 20
             font.weight: Font.DemiBold
 
-            onClicked: {
-                sidebar.close()
-                hudOverlayGrid.open_config_popup(true)
-            }
+            onClicked: airShutdownDialog.open("open_dialoque", [1, false])
             Keys.onUpPressed: sidebar.regain_control_on_sidebar_stack()
             Keys.onDownPressed: sidebar.regain_control_on_sidebar_stack()
             Keys.onLeftPressed: sidebar.regain_control_on_sidebar_stack()
@@ -200,15 +211,15 @@ SideBarBasePanel {
 
             background: Rectangle {
                 radius: 12
-                color: detailsButton.down || detailsButton.activeFocus ? sidebar.highlightFill("#235778", "#203b53", 1.16)
+                color: shutdownButton.down || shutdownButton.activeFocus ? sidebar.highlightFill("#235778", "#203b53", 1.16)
                     : sidebar.controlColor("#203b53", 1)
-                border.color: detailsButton.activeFocus ? sidebar.highlightColor("#71d4ff") : "#395c77"
-                border.width: detailsButton.activeFocus ? 2 : 1
+                border.color: shutdownButton.activeFocus ? sidebar.highlightColor("#71d4ff") : "#395c77"
+                border.width: shutdownButton.activeFocus ? 2 : 1
             }
             contentItem: Label {
-                text: detailsButton.text
-                font: detailsButton.font
-                color: sidebar.textColor("#e7f6ff")
+                text: shutdownButton.text
+                font: shutdownButton.font
+                color: shutdownButton.enabled ? sidebar.textColor("#e7f6ff") : statusPanel.mutedText
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
                 horizontalAlignment: Text.AlignHCenter

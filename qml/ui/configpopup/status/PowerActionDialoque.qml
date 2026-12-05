@@ -16,10 +16,12 @@ AdvancedDialog {
     property bool powerRequestPending: false
     property bool pendingGround: false
     property bool pendingReboot: false
+    property bool confirmationAllowed: true
+    property var closeOrigin: function() { settings_panel.close_all() }
 
     function finish_power_action(result, reboot) {
         if (result === "accepted" || result === "unconfirmed") {
-            settings_panel.close_all()
+            closeOrigin()
             powerDialog.visible = false
         }
         var message
@@ -127,7 +129,8 @@ AdvancedDialog {
                 Layout.preferredWidth: 1
                 topInset: 0; bottomInset: 0
                 font.capitalization: Font.MixedCase
-                enabled: !powerDialog.powerRequestPending && !_ohdAction.powerActionBusy
+                enabled: powerDialog.confirmationAllowed
+                         && !powerDialog.powerRequestPending && !_ohdAction.powerActionBusy
                 destructive: true
                 text: powerDialog.actionLabel
                 onClicked: {

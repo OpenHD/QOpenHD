@@ -39,6 +39,7 @@ def main():
         'enum PowerAction', 'function open_dialoque(',
         'function finish_power_action(', 'Connections {')]
     properties = re.findall(r'^    property (?:bool|int) .*$', qml, re.M)
+    properties.append(block(qml, 'property var closeOrigin: function()'))
     sections.append(block(qml, 'readonly property string actionLabel:'))
     for name in ('powerActionCancel', 'powerActionConfirm'):
         start = qml.rfind('AdvancedDialogButton {', 0, qml.index('objectName: "' + name + '"'))

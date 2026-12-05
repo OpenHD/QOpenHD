@@ -33,7 +33,7 @@ parser.add_argument("--qt-bin", type=Path, required=True)
 args = parser.parse_args()
 with tempfile.TemporaryDirectory(prefix="qopenhd-sidebar-") as temp:
     folder = Path(temp)
-    for name in ("SideBarMain", "SideBarBasePanel", "SidebarStackButton", "ChoiceSelector",
+    for name in ("SideBarMain", "SideBarBasePanel", "SidebarStackButton", "SidebarEdgeTab", "ChoiceSelector",
                  "Panel8FindAirUnit", "BaseJoyEditElement2", "Panel2Video", "ActionElement"):
         source = (ROOT / "qml/ui/sidebar" / (name + ".qml")).read_text(encoding="utf-8")
         source = (source.replace("import OpenHD 1.0", "")
@@ -64,11 +64,16 @@ SideBarBasePanel {
         Slider { objectName: "fixtureSidebarSlider"; width: 240; height: 40; value: 0.5 }
     }
 }''', encoding="utf-8")
-    (folder / "SystemHealth.js").write_bytes(
-        (ROOT / "qml/ui/configpopup/status/SystemHealth.js").read_bytes())
+    config = ROOT / "qml/ui/configpopup"
+    for name in ("AdvancedDialog.qml", "AdvancedDialogButton.qml"):
+        shutil.copyfile(config / name, folder / name)
+    status_folder = folder / "status"
+    status_folder.mkdir()
+    for name in ("SystemHealth.js", "DeferredStatusDialog.qml", "PowerActionDialoque.qml"):
+        shutil.copyfile(config / "status" / name, status_folder / name)
     (folder / "Panel7Status.qml").write_text(
         (ROOT / "qml/ui/sidebar/Panel7Status.qml").read_text(encoding="utf-8")
-        .replace("../configpopup/status/SystemHealth.js", "SystemHealth.js"), encoding="utf-8")
+        .replace("../configpopup/status", "status"), encoding="utf-8")
     (folder / "CameraImageReset.qml").write_text(
         (ROOT / "qml/ui/elements/CameraImageReset.qml").read_text(encoding="utf-8"), encoding="utf-8")
     camera_source = (ROOT / "qml/ui/sidebar/Panel3Camera.qml").read_text(encoding="utf-8")
@@ -80,6 +85,8 @@ Item {
     property string m_param_id
     property var m_settings_model
     property bool override_takes_string_param: false
+    property var integer_range: null
+    property string integer_suffix: ""
     objectName: m_param_id
     signal goto_previous()
     signal goto_next()
@@ -93,8 +100,6 @@ import QtTest 1.2
 Item {
     id: hudOverlayGrid
     property int fixtureContentHeight: 0
-    property bool openedSystemStatus: false
-    function open_config_popup(showSystemStatus) { openedSystemStatus = showSystemStatus }
     QtObject {
         id: _ohdSystemAir
         property bool is_alive: true
@@ -111,7 +116,17 @@ Item {
         property int current_rx_rssi: -58
         property int curr_rx_packet_loss_perc: 2
     }
-    QtObject { id: _fcMavlinkSystem; property bool is_alive: true }
+    QtObject { id: _fcMavlinkSystem; property bool is_alive: true; property bool armed: false }
+    QtObject {
+        id: _ohdAction
+        property bool powerActionBusy: false
+        property var requests: []
+        signal powerActionFinished(bool ground, bool reboot, string result)
+        function request_power_action(ground, reboot) {
+            requests.push([ground, reboot])
+            return "queued"
+        }
+    }
     width: 800; height: 480
     Settings {
         id: settings
@@ -544,8 +559,9 @@ Item {
             verify(findChild(sidebar, "sidebarCategory_misc").activeFocus)
             keyClick(Qt.Key_Down)
             keyClick(Qt.Key_Right)
-            var details = findChild(sidebar, "sidebarStatusDetails")
-            verify(details.activeFocus)
+            var shutdown = findChild(sidebar, "sidebarAirShutdown")
+            verify(shutdown.activeFocus)
+            compare(shutdown.text, "Shut down air unit")
             function showsText(item, expected) {
                 if (!item.visible) return false
                 if (item.text === expected) return true
@@ -566,7 +582,31 @@ Item {
             verify(statusTab.activeFocus)
             keyClick(Qt.Key_Right)
             keyClick(Qt.Key_Return)
-            verify(hudOverlayGrid.openedSystemStatus)
+            var dialogLoader = findChild(sidebar, "sidebarAirShutdownDialog")
+            tryVerify(function() { return dialogLoader.item && dialogLoader.item.visible })
+            var dialog = dialogLoader.item
+            var confirm = findChild(dialog, "powerActionConfirm")
+            var cancel = findChild(dialog, "powerActionCancel")
+            compare(confirm.text, "Shutdown Air")
+            compare(_ohdAction.requests.length, 0)
+            _fcMavlinkSystem.armed = true
+            verify(!confirm.enabled)
+            verify(!shutdown.enabled)
+            cancel.clicked()
+            tryCompare(dialog, "visible", false)
+            compare(_ohdAction.requests.length, 0)
+            _fcMavlinkSystem.armed = false
+            _ohdSystemAir.is_alive = false
+            verify(!shutdown.enabled)
+            _ohdSystemAir.is_alive = true
+            verify(shutdown.enabled)
+            shutdown.clicked()
+            tryCompare(dialog, "visible", true)
+            verify(confirm.enabled)
+            confirm.clicked()
+            compare(_ohdAction.requests, [[false, false]])
+            _ohdAction.powerActionFinished(false, false, "accepted")
+            tryCompare(dialog, "visible", false)
             verify(!sidebar.m_extra_is_visible)
         }
         function test_reset_ack_sequence() {
