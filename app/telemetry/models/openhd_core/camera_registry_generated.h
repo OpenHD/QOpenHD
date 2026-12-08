@@ -94,6 +94,7 @@ static constexpr int X_CAM_TYPE_NXP_IMX8_V4L2 = 130;
 static constexpr int X_CAM_TYPE_NXP_IMX8_OS08A20 = 131;
 static constexpr int X_CAM_TYPE_NXP_IMX8_IMX662 = 132;
 static constexpr int X_CAM_TYPE_ROCKCHIP_RV110X = 140;
+static constexpr int X_CAM_TYPE_LUCKFOX_SC3336 = 153;
 static constexpr int X_CAM_TYPE_ROCKCHIP_RV1126_CSI = 141;
 static constexpr int X_CAM_TYPE_ROCKCHIP_RV1126_TEST = 142;
 static constexpr int X_CAM_TYPE_X21_HDZERO_RUNCAM_NANO_90 = 143;
@@ -199,6 +200,7 @@ inline constexpr CameraTypeNameEntry kCameraTypeNameEntries[] = {
   {131, "NXP_IMX8_OS08A20"},
   {132, "NXP_IMX8_IMX662"},
   {140, "LUCKFOX_MIS5001"},
+  {153, "LUCKFOX_SC3336"},
   {141, "RV1126B_CSI"},
   {142, "RV1126B_TEST"},
   {143, "X21_HDZERO_RUNCAM_NANO_90"},
@@ -700,6 +702,11 @@ inline constexpr ResolutionEntry kCameraResolutions_X_CAM_TYPE_ROCKCHIP_RV110X[]
   {1280, 720, 60},
 };
 
+inline constexpr ResolutionEntry kCameraResolutions_X_CAM_TYPE_LUCKFOX_SC3336[] = {
+  {1920, 1080, 30},
+  {1280, 720, 30},
+};
+
 inline constexpr ResolutionEntry kCameraResolutions_X_CAM_TYPE_ROCKCHIP_RV1126_CSI[] = {
   {1280, 720, 60},
   {720, 540, 90},
@@ -862,6 +869,7 @@ inline constexpr CameraResolutionEntry kCameraResolutionEntries[] = {
   {X_CAM_TYPE_NXP_IMX8_OS08A20, kCameraResolutions_X_CAM_TYPE_NXP_IMX8_OS08A20, sizeof(kCameraResolutions_X_CAM_TYPE_NXP_IMX8_OS08A20) / sizeof(kCameraResolutions_X_CAM_TYPE_NXP_IMX8_OS08A20[0])},
   {X_CAM_TYPE_NXP_IMX8_IMX662, kCameraResolutions_X_CAM_TYPE_NXP_IMX8_IMX662, sizeof(kCameraResolutions_X_CAM_TYPE_NXP_IMX8_IMX662) / sizeof(kCameraResolutions_X_CAM_TYPE_NXP_IMX8_IMX662[0])},
   {X_CAM_TYPE_ROCKCHIP_RV110X, kCameraResolutions_X_CAM_TYPE_ROCKCHIP_RV110X, sizeof(kCameraResolutions_X_CAM_TYPE_ROCKCHIP_RV110X) / sizeof(kCameraResolutions_X_CAM_TYPE_ROCKCHIP_RV110X[0])},
+  {X_CAM_TYPE_LUCKFOX_SC3336, kCameraResolutions_X_CAM_TYPE_LUCKFOX_SC3336, sizeof(kCameraResolutions_X_CAM_TYPE_LUCKFOX_SC3336) / sizeof(kCameraResolutions_X_CAM_TYPE_LUCKFOX_SC3336[0])},
   {X_CAM_TYPE_ROCKCHIP_RV1126_CSI, kCameraResolutions_X_CAM_TYPE_ROCKCHIP_RV1126_CSI, sizeof(kCameraResolutions_X_CAM_TYPE_ROCKCHIP_RV1126_CSI) / sizeof(kCameraResolutions_X_CAM_TYPE_ROCKCHIP_RV1126_CSI[0])},
   {X_CAM_TYPE_ROCKCHIP_RV1126_TEST, kCameraResolutions_X_CAM_TYPE_ROCKCHIP_RV1126_TEST, sizeof(kCameraResolutions_X_CAM_TYPE_ROCKCHIP_RV1126_TEST) / sizeof(kCameraResolutions_X_CAM_TYPE_ROCKCHIP_RV1126_TEST[0])},
   {X_CAM_TYPE_X21_HDZERO_RUNCAM_NANO_90, kCameraResolutions_X_CAM_TYPE_X21_HDZERO_RUNCAM_NANO_90, sizeof(kCameraResolutions_X_CAM_TYPE_X21_HDZERO_RUNCAM_NANO_90) / sizeof(kCameraResolutions_X_CAM_TYPE_X21_HDZERO_RUNCAM_NANO_90[0])},
@@ -1107,6 +1115,7 @@ inline constexpr ManufacturerEntry kManufacturer_NXP = {"NXP", kManufacturer_NXP
 
 inline constexpr CameraUiEntry kManufacturer_LUCKFOX_Cameras[] = {
   {X_CAM_TYPE_ROCKCHIP_RV110X, "MIS5001"},
+  {X_CAM_TYPE_LUCKFOX_SC3336, "SC3336"},
 };
 
 inline constexpr ManufacturerEntry kManufacturer_LUCKFOX = {"LUCKFOX", kManufacturer_LUCKFOX_Cameras, sizeof(kManufacturer_LUCKFOX_Cameras) / sizeof(kManufacturer_LUCKFOX_Cameras[0])};
@@ -1475,6 +1484,7 @@ using openhd::camera_registry::X_CAM_TYPE_NXP_IMX8_V4L2;
 using openhd::camera_registry::X_CAM_TYPE_NXP_IMX8_OS08A20;
 using openhd::camera_registry::X_CAM_TYPE_NXP_IMX8_IMX662;
 using openhd::camera_registry::X_CAM_TYPE_ROCKCHIP_RV110X;
+using openhd::camera_registry::X_CAM_TYPE_LUCKFOX_SC3336;
 using openhd::camera_registry::X_CAM_TYPE_ROCKCHIP_RV1126_CSI;
 using openhd::camera_registry::X_CAM_TYPE_ROCKCHIP_RV1126_TEST;
 using openhd::camera_registry::X_CAM_TYPE_X21_HDZERO_RUNCAM_NANO_90;
