@@ -309,6 +309,12 @@ BaseJoyEditElement2{
     }
     property bool m_air_alive: _ohdSystemAir.is_alive
     onM_air_aliveChanged: {
+        if (visible) populate();
+        extra_populate();
+    }
+    property bool m_ground_alive: _ohdSystemGround.is_alive
+    onM_ground_aliveChanged: {
+        if (visible) populate();
         extra_populate();
     }
 

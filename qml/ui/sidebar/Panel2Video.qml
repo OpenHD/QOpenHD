@@ -68,6 +68,14 @@ SideBarBasePanel{
     readonly property bool hasFlip: cameraParamUpdates >= 0 &&
         _airCameraSettingsModel.param_int_exists("ROTATION_FLIP")
 
+    Timer {
+        interval: 2000
+        repeat: true
+        triggeredOnStart: true
+        running: videoPanel.visible && !_airCameraSettingsModel.has_params_fetched
+        onTriggered: _airCameraSettingsModel.ensure_parameters_available()
+    }
+
     function hasCameraSwitch(parameterId) {
         return cameraParamUpdates >= 0 && _ohdSystemAir.is_alive &&
             _airCameraSettingsModel.has_params_fetched &&

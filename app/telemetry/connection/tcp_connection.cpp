@@ -1,6 +1,9 @@
 #include "tcp_connection.h"
 
 #include <QDebug>
+#ifdef Q_OS_WIN
+#include <QNetworkInterface>
+#endif
 #include <QNetworkProxy>
 #include <QTcpSocket>
 
@@ -19,6 +22,39 @@ int64_t monotonicMilliseconds()
     using namespace std::chrono;
     return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
 }
+
+#ifdef Q_OS_WIN
+QHostAddress directlyConnectedSource(const QString& host)
+{
+    const QHostAddress target(host);
+    if (target.protocol() != QAbstractSocket::IPv4Protocol || target.isLoopback())
+        return {};
+
+    QHostAddress source;
+    int bestPrefix = 0;
+    for (const auto& interface : QNetworkInterface::allInterfaces()) {
+        const auto flags = interface.flags();
+        if (!flags.testFlag(QNetworkInterface::IsUp) ||
+            !flags.testFlag(QNetworkInterface::IsRunning) ||
+            flags.testFlag(QNetworkInterface::IsLoopBack))
+            continue;
+        for (const auto& entry : interface.addressEntries()) {
+            const auto prefix = entry.prefixLength();
+            if (entry.ip().protocol() != target.protocol() || prefix <= 0 ||
+                prefix < bestPrefix || !target.isInSubnet(entry.ip(), prefix))
+                continue;
+            if (prefix == bestPrefix && entry.ip() != source) {
+                // Let Windows select the route when interfaces share the subnet.
+                source.clear();
+                continue;
+            }
+            bestPrefix = prefix;
+            source = entry.ip();
+        }
+    }
+    return source;
+}
+#endif
 }
 
 TCPConnection::TCPConnection(MAV_MSG_CB cb, std::string remote_ip, int remote_port, int)
@@ -131,6 +167,14 @@ void TCPConnection::loop_connect_receive()
     socket.setReadBufferSize(kMaxPendingBytes);
     while (m_keep_receiving) {
         qDebug() << "Connecting TCP to" << host << m_remote_port;
+#ifdef Q_OS_WIN
+        // A Windows PC can have a wired default route and the Air unit on a
+        // separate local network. Bind only when the matching local subnet is
+        // unambiguous. Hostnames and routed destinations use the system route.
+        const auto source = directlyConnectedSource(host);
+        if (!source.isNull() && !socket.bind(source))
+            socket.abort();
+#endif
         socket.connectToHost(host, static_cast<quint16>(m_remote_port));
         if (socket.waitForConnected(kConnectTimeoutMs) && m_keep_receiving) {
             socket.setSocketOption(QAbstractSocket::LowDelayOption, 1);

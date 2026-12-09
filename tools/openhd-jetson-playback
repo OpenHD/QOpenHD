@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Play local or OpenHD RTP video through the Jetson hardware decoder.
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: openhd-jetson-playback [--codec h264|h265] [--port PORT | --file PATH]
+                            [--sink drm|desktop|decode-only]
+                            [--connector INDEX] [--plane INDEX]
+
+Defaults to OpenHD H.264 RTP on UDP 5600 and direct DRM playback.
+Local input supports Annex B, MP4 and Matroska.
+DRM connector and plane values are NVIDIA plugin indices.
+EOF
+}
+
+codec=h264
+port=5600
+input=
+sink=drm
+connector=
+plane=
+while (($#)); do
+    case "$1" in
+        --help|-h) usage; exit 0 ;;
+        --codec|--port|--file|--sink|--connector|--plane)
+            if (($# < 2)); then usage >&2; exit 2; fi
+            case "$1" in
+                --codec) codec=$2 ;;
+                --port) port=$2 ;;
+                --file) input=$2 ;;
+                --sink) sink=$2 ;;
+                --connector) connector=$2 ;;
+                --plane) plane=$2 ;;
+            esac
+            shift 2 ;;
+        *) usage >&2; exit 2 ;;
+    esac
+done
+
+case "$codec" in h264|h265) ;; *) usage >&2; exit 2 ;; esac
+if [[ -z "$input" ]] && { [[ ! "$port" =~ ^[0-9]{1,5}$ ]] || ((10#$port < 1 || 10#$port > 65535)); }; then
+    printf 'Invalid UDP port: %s\n' "$port" >&2
+    exit 2
+fi
+for index in "$connector" "$plane"; do
+    if [[ -n "$index" && ! "$index" =~ ^[0-9]+$ ]]; then
+        printf 'Invalid DRM index: %s\n' "$index" >&2
+        exit 2
+    fi
+done
+
+case "$sink" in
+    drm)
+        video_sink=(nvdrmvideosink sync=false)
+        [[ -z "$connector" ]] || video_sink+=("conn_id=$connector")
+        [[ -z "$plane" ]] || video_sink+=("plane_id=$plane")
+        ;;
+    desktop) video_sink=(nv3dsink sync=false) ;;
+    decode-only) video_sink=(fpsdisplaysink video-sink=fakesink text-overlay=false sync=false) ;;
+    *) usage >&2; exit 2 ;;
+esac
+for element in nvv4l2decoder "$codec"parse "${video_sink[0]}"; do
+    if ! gst-inspect-1.0 "$element" >/dev/null 2>&1; then
+        printf 'Required GStreamer element is unavailable: %s\n' "$element" >&2
+        exit 1
+    fi
+done
+
+if [[ -n "$input" ]]; then
+    [[ -r "$input" ]] || { printf 'Cannot read %s\n' "$input" >&2; exit 1; }
+    source=(filesrc "location=$input")
+    case "$input" in
+        *.mp4|*.mov) source+=('!' qtdemux) ;;
+        *.mkv|*.webm) source+=('!' matroskademux) ;;
+    esac
+else
+    source=(udpsrc "port=$port"
+        "caps=application/x-rtp,media=video,clock-rate=90000,encoding-name=${codec^^}"
+        '!' rtpjitterbuffer latency=30 drop-on-latency=true do-lost=true
+        '!' "rtp${codec}depay")
+fi
+exec gst-launch-1.0 -e -v "${source[@]}" '!' "${codec}parse" '!' \
+    "video/x-${codec},stream-format=byte-stream,alignment=au" '!' \
+    nvv4l2decoder '!' "${video_sink[@]}"
