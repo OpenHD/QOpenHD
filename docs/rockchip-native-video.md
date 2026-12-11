@@ -80,13 +80,11 @@ libraries remain intact. Restore previous service enablement if it differed.
 
 ## 120 Hz Ground display
 
-On the Bullseye Rockchip native package, set `QOPENHD_ROCKCHIP_120HZ=1` in
-`/etc/default/qopenhd-rockchip` and restart the compositor and QOpenHD.
-The tested Zero 3W setup selects `1440x900@120` on HDMI with a 6 ms repaint window. The profile uses
-separate video and EGL HUD planes and paces video to Weston's repaint callbacks.
-Use `ROCKCHIP_WESTON_CONFIG` to select another 120 Hz mode supported by the
-display. Removing `QOPENHD_ROCKCHIP_120HZ` restores the standard profile after
-the services restart.
+On Bullseye, select the HDMI resolution and refresh rate in QOpenHD under
+Ground → System → Display output. Setting a mode reboots Ground. A selected
+120 Hz mode enables the 6 ms repaint window, separate video and EGL HUD planes,
+and paced video. The Zero 3W supports selecting `1280x720@120` here.
+`QOPENHD_ROCKCHIP_120HZ=1` forces pacing while retaining the configured output.
 
 ## Matching Mali Wayland runtime
 

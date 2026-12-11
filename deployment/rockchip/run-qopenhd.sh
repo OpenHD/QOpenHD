@@ -9,7 +9,8 @@ fi
 export QT_QPA_PLATFORM=wayland-egl
 export WAYLAND_DISPLAY=wayland-qopenhd
 export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
-if [ "${QOPENHD_ROCKCHIP_120HZ:-0}" = 1 ] &&
+. "$base/deployment/display-profile.sh"
+if use_paced_display &&
     [ -r "$base/weston-9/drm-backend.so" ] && [ -r "$base/kiosk-shell-black.so" ]; then
     export QT_QUICK_BACKEND=opengl
     export QOPENHD_HUD_CURSOR=1

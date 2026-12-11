@@ -94,6 +94,7 @@ public:
     Q_INVOKABLE void postRcNavigationKey(int key) const;
     // only works on linux, dirty helper to get local IP address
     Q_INVOKABLE QString show_local_ip();
+    Q_INVOKABLE QString wiredIpv4Addresses() const;
     Q_INVOKABLE QString write_local_log();
     Q_INVOKABLE QString export_color_preview(const QString& json);
     Q_INVOKABLE QString credit_archive_text() const;

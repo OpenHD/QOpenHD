@@ -316,6 +316,24 @@ Rectangle {
                     }
 
                     Text {
+                        id: localAddress
+                        Layout.fillWidth: true
+                        property string addresses: ""
+                        text: qsTr("Local wired IPv4: %1").arg(addresses || qsTr("Unassigned"))
+                        wrapMode: Text.Wrap
+                        color: settings_form.primaryText
+                        font.family: MenuTypography.family
+                        font.pixelSize: MenuTypography.body
+                        Timer {
+                            interval: 2000
+                            running: localAddress.visible
+                            repeat: true
+                            triggeredOnStart: true
+                            onTriggered: localAddress.addresses = _qopenhd.wiredIpv4Addresses()
+                        }
+                    }
+
+                    Text {
                         visible: lanRepeater.count === 0
                         text: qsTr("Listening for OpenHD units…")
                         color: settings_form.secondaryText

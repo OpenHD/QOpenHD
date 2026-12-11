@@ -15,7 +15,7 @@ var sections = [
  {id:"telemetry",categories:["peripherals"],title:"Air-Ground UART link",description:"",icon:"\uf519",ids:["OHD_UART_EN","OHD_UART_TLM","OHD_UART_BAUD","OHD_UART_FLW","UART_PRI_RC","UART_PRI_OHD","UART_PRI_FC"]},
  {id:"sbus",categories:["peripherals"],title:"RC Output (SBUS)",description:"Send RC channels to an external SBUS device.",icon:"\uf11b",ids:["SBUS_EN","SBUS_DEV","SBUS_HZ"]},
  {id:"gpio",categories:["peripherals"],title:"Pin outputs (GPIO)",description:"Control external devices using GPIO pins.",icon:"\uf2db",ids:["GPIO_2","GPIO_26"]},
- {id:"display",categories:["system"],title:"Display output",description:"",icon:"\uf108",ids:["SYS_DISP_FORCE","SYS_DISP_MODE"]},
+ {id:"display",categories:["system"],title:"Display output",description:"",icon:"\uf108",ids:["SYS_DISP_ACT","SYS_DISP_FORCE","SYS_DISP_MODE"]},
  {id:"logging",categories:["system"],title:"Logging",description:"Save system and telemetry logs.",icon:"\uf15c",ids:["LOG_OPENHD","LOG_MAVLINK"]},
  {id:"wifi",categories:["system"],title:"Wi-Fi",description:"",icon:"\uf1eb",ids:["WIFI_MODE","WIFI_HOTSPOT_E","WIFI_HS_IFACE","WIFI_HS_SSID","WIFI_HS_PW","WIFI_CL_IFACE","WIFI_CL_SSID","WIFI_CL_PW","WIFI_IFACES"]},
  {id:"ethernet",categories:["ethernet"],title:"Ethernet",description:"",icon:"\uf796",ids:["ETH_LINK_EN","ETHERNET","ETH_HOTSPOT_E","ETH_PASSIVE_F"]},
@@ -31,7 +31,7 @@ var sections = [
  {id:"additional",categories:["system"],title:"Additional Settings",description:"Additional settings reported by this firmware.",icon:"\uf013",ids:[]}
 ]
 var labels = {
- SYS_RUN_MODE:"System role",SYS_DISP_FORCE:"Force display mode",SYS_DISP_MODE:"Resolution / refresh rate",SYS_DEBUG:"System debug logging",
+ SYS_RUN_MODE:"System role",SYS_DISP_ACT:"Current HDMI mode",SYS_DISP_FORCE:"Force display mode",SYS_DISP_MODE:"HDMI override",SYS_DEBUG:"System debug logging",
  RC_UPDATE_HZ:"RC update rate (Hz)",
  WB_V_FEC_PERC:"Video error correction (%)",
  WB_V_FEC_BLK_L:"Video error-correction block length",
@@ -261,7 +261,7 @@ function isLinkRecoveryParameter(id) {
 }
 function belongsInAir(id, advanced) {
  if(hiddenSetting(id) || id === "ESP_ANALYSE")return false
- if(["CONFIG_BOOT_AIR","FC_FW_EVID","SYS_DISP_FORCE","SYS_DISP_MODE","SYS_PLATFORM","BOARD_TYPE"].indexOf(id)>=0 || isHardwareDiagnostic(id))return false
+ if(["CONFIG_BOOT_AIR","FC_FW_EVID","SYS_DISP_ACT","SYS_DISP_FORCE","SYS_DISP_MODE","SYS_PLATFORM","BOARD_TYPE"].indexOf(id)>=0 || isHardwareDiagnostic(id))return false
  if(isEthernetParameter(id))return !!advanced
  return dedicatedPage(id).length === 0
 }
@@ -289,7 +289,7 @@ function availableParameterIds(model, advanced, developer, preview) {
 // Ground shares Air's cards and ownership rules, without flight-controller or camera controls.
 function availableGroundParameterIds(model, advanced, developer, preview) {
  var ids = model.param_ids().slice()
- var candidates = knownAirIds.concat(["SYS_RUN_MODE","SYS_DISP_FORCE","SYS_DISP_MODE"])
+ var candidates = knownAirIds.concat(["SYS_RUN_MODE","SYS_DISP_ACT","SYS_DISP_FORCE","SYS_DISP_MODE"])
  for(var i=0;i<candidates.length;i++) {
   var id=candidates[i]
   if(ids.indexOf(id)<0 && (model.param_int_exists(id) || model.param_string_exists(id))) ids.push(id)
@@ -298,7 +298,7 @@ function availableGroundParameterIds(model, advanced, developer, preview) {
   if(id.indexOf("FC_")===0 || id==="SYS_DEBUG" || ["SIYI_ACTIVE","TOPOTEK_ACTIVE","CAM_CTRL_ACTIVE","SYS_PLATFORM","BOARD_TYPE","CONFIG_BOOT_AIR"].indexOf(id)>=0) return false
   var meta=typeof model.get_ui_metadata === "function" ? model.get_ui_metadata(id) : {}
   if(meta.cameraOnly===true || isHardwareDiagnostic(id) || belongsToExtras(id) || hiddenSetting(id)) return false
-  if(id==="SYS_DISP_FORCE" || id==="SYS_DISP_MODE") return advanced || developer
+  if(id==="SYS_DISP_ACT" || id==="SYS_DISP_FORCE" || id==="SYS_DISP_MODE") return true
   if(!belongsInAir(id,advanced || developer) || !visibleInMode(id,advanced,developer)) return false
   return true
  })
