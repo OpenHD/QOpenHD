@@ -1,0 +1,71 @@
+--- a/libweston/backend-drm/state-propose.c
++++ b/libweston/backend-drm/state-propose.c
+@@ -29,6 +29,9 @@
+ 
+ #include "config.h"
+ 
++#include <stdlib.h>
++#include <string.h>
++
+ #include <xf86drm.h>
+ #include <xf86drmMode.h>
+ 
+@@ -773,6 +776,11 @@
+ 	pixman_region32_t occluded_region;
+ 
+ 	bool renderer_ok = (mode != DRM_OUTPUT_PROPOSE_STATE_PLANES_ONLY);
++	const char *openhd_planes = getenv("WESTON_OPENHD_VIDEO_PLANES");
++	bool openhd_kiosk = !renderer_ok && openhd_planes &&
++			    strcmp(openhd_planes, "1") == 0;
++	struct weston_surface *openhd_hud = NULL;
++	bool openhd_video_plane = false;
+ 	int ret;
+ 	uint64_t current_lowest_zpos = DRM_PLANE_ZPOS_INVALID_PLANE;
+ 
+@@ -862,6 +870,21 @@
+ 			continue;
+ 		}
+ 
++		/* The Rockchip display controller already blends against black.
++		 * Keep the kiosk shell's black background available for normal
++		 * composition, but omit it from a plane-only proposal when the
++		 * fullscreen HUD and its opaque NV12 child already have planes.
++		 * The atomic state test below still decides whether to use them.
++		 */
++		if (openhd_video_plane && !ev->surface->resource) {
++			const char *role = weston_surface_get_role(ev->surface);
++
++			if (role && strcmp(role, "kiosk-shell-background") == 0) {
++				drm_debug(b, "\t\t[view] using black plane background for OpenHD\n");
++				continue;
++			}
++		}
++
+ 		/* Ignore views we know to be totally occluded. */
+ 		pixman_region32_init(&clipped_view);
+ 		pixman_region32_intersect(&clipped_view,
+@@ -928,6 +951,24 @@
+ 		}
+ 
+ 		if (ps) {
++			if (openhd_kiosk && ps->fb &&
++			    ps->plane->type != WDRM_PLANE_TYPE_CURSOR) {
++				uint32_t format = ps->fb->format->format;
++				struct weston_surface *main =
++					weston_surface_get_main_surface(ev->surface);
++
++				if (ev->surface == main && ev->surface->resource &&
++				    (format == DRM_FORMAT_ARGB8888 ||
++				     format == DRM_FORMAT_ABGR8888) &&
++				    weston_view_matches_output_entirely(ev, output_base))
++					openhd_hud = main;
++
++				if (openhd_hud && main == openhd_hud &&
++				    ev->surface != main && format == DRM_FORMAT_NV12 &&
++				    weston_view_is_opaque(ev, &clipped_view))
++					openhd_video_plane = true;
++			}
++
+ 			current_lowest_zpos = ps->zpos;
+ 			drm_debug(b, "\t\t\t[plane] next zpos to use %"PRIu64"\n",
+ 				      current_lowest_zpos);
