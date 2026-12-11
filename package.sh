@@ -102,7 +102,9 @@ elif [[ "${PACKAGE_ARCH}" = "arm64" ]]; then
 cp rock_qt_eglfs_kms_config.json /tmp/qopenhd/usr/local/share/qopenhd/ || exit 1
 fi
 
-VERSION="3.0-alpha-$(date -d '+1 hour' +'%m-%d-%Y--%H-%M-%S')-${VER2}"
+# Year first and UTC, so newer builds always sort higher for dpkg/apt (as in
+# ci/package-rockchip-native.sh). QOPENHD_PACKAGE_VERSION lets CI set it.
+VERSION="${QOPENHD_PACKAGE_VERSION:-3.0-alpha-$(date -u +%Y%m%d%H%M)-${VER2}}"
 
 ls -a ${TMPDIR}/usr/local/bin
 echo "going into packaging stage"
