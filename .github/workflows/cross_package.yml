@@ -28,7 +28,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential perl curl git \
-            dpkg-dev mmdebstrap debian-archive-keyring gnupg python3-pip pkg-config ruby-dev cmake ninja-build libwayland-bin
+            dpkg-dev mmdebstrap debian-archive-keyring gnupg python3-pip pkg-config ruby-dev cmake ninja-build meson libwayland-bin
           sudo gem install fpm --version 1.16.0 --no-document
       - name: Cache native Qt tools shared by ARM targets
         id: host-qt-cache

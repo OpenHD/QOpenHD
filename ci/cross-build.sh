@@ -55,6 +55,7 @@ fi
 
 complete_marker="$sysroot/.complete"
 [[ "$target" == rock-* ]] && complete_marker="$sysroot/.complete-native-v2"
+[[ "$target" == rock-bullseye-arm64 ]] && complete_marker="$sysroot/.complete-native-v3"
 if [[ ! -f "$complete_marker" ]]; then
   sources="$work/$target.sources.list"
   keys="$work/keys"
@@ -92,7 +93,9 @@ EOF
   deps="$qt_deps,libc6-dev,libavcodec-dev,libavformat-dev,libavutil-dev,libgstreamer1.0-dev,libgstreamer-plugins-base1.0-dev,libdrm-dev,libgles-dev,libegl-dev"
   if [[ "$target" == rock-* ]]; then
     deps="$qt_deps,libc6-dev,libdrm-dev,libgles-dev,libegl-dev,libwayland-dev,wayland-protocols,libpng-dev,libavformat-dev,libavcodec-dev,libavutil-dev,libswscale-dev"
-    [[ "$release" != bullseye ]] || deps+=",libweston-9-dev"
+    if [[ "$release" == bullseye ]]; then
+      deps+=",libweston-9-dev,libpixman-1-dev,libgbm-dev,libudev-dev,libinput-dev,libevdev-dev,libxkbcommon-dev,libsystemd-dev,libdbus-1-dev,libcairo2-dev"
+    fi
   fi
   # APT's sandbox user cannot traverse the runner's private workspace. Put
   # the public signing keys in an accessible file, without weakening checks.
@@ -265,14 +268,42 @@ fi
     "$gcc/bin/$compiler-gcc" --sysroot="$sysroot" -isystem "$sysroot/usr/include/$triplet" -B"$sysroot/usr/lib/$triplet" -O2 -shared -fPIC \
       deployment/rockchip/egl-platform-compat.c -L"$sysroot/usr/lib/$triplet" -lEGL -o "$build/egl-platform-compat.so"
     kiosk=""
+    weston_drm=""
     if [[ "$release" == bullseye ]]; then
       kiosk="$build/kiosk-shell-black.so"
       CC="$gcc/bin/$compiler-gcc" CFLAGS="--sysroot=$sysroot -isystem $sysroot/usr/include/$triplet" \
         LDFLAGS="--sysroot=$sysroot -B$sysroot/usr/lib/$triplet -L$sysroot/usr/lib/$triplet -Wl,-rpath-link,$sysroot/usr/lib/$triplet" \
         bash ci/prepare-rockchip-kiosk.sh "$work/kiosk-$target" "$kiosk"
+      weston_drm="$build/drm-backend.so"
+      cat > "$work/weston-cross.ini" <<EOF
+[binaries]
+c = '$gcc/bin/$compiler-gcc'
+ar = '$gcc/bin/$compiler-ar'
+strip = '$gcc/bin/$compiler-strip'
+pkgconfig = '/usr/bin/pkg-config'
+[host_machine]
+system = 'linux'
+cpu_family = 'aarch64'
+cpu = 'aarch64'
+endian = 'little'
+[properties]
+needs_exe_wrapper = true
+sys_root = '$sysroot'
+[built-in options]
+c_args = ['--sysroot=$sysroot', '-isystem', '$sysroot/usr/include/$triplet', '-isystem', '$sysroot/usr/include']
+c_link_args = ['--sysroot=$sysroot', '-B$sysroot/usr/lib/$triplet/', '-L$sysroot/usr/lib/$triplet', '-L$sysroot/lib/$triplet', '-Wl,-rpath-link,$sysroot/usr/lib/$triplet', '-Wl,-rpath-link,$sysroot/lib/$triplet']
+EOF
+      cat > "$work/weston-native.ini" <<EOF
+[binaries]
+wayland-scanner = '$scanner_root/usr/bin/wayland-scanner'
+EOF
+      bash ci/prepare-rockchip-video-planes.sh "$work/weston-$target" "$weston_drm" \
+        --cross-file "$work/weston-cross.ini" --native-file "$work/weston-native.ini"
+      "$gcc/bin/$compiler-strip" --strip-unneeded "$weston_drm"
     fi
     PREBUILT_QOPENHD="$binary" PREBUILT_BOOT_SPLASH="$build/openhd-boot-splash" \
-      PREBUILT_EGL_COMPAT="$build/egl-platform-compat.so" PREBUILT_KIOSK_SHELL="$kiosk" bash ci/package-rockchip-native.sh "$release"
+      PREBUILT_EGL_COMPAT="$build/egl-platform-compat.so" PREBUILT_KIOSK_SHELL="$kiosk" \
+      PREBUILT_WESTON_DRM="$weston_drm" bash ci/package-rockchip-native.sh "$release"
   else
     PREBUILT_QOPENHD="$binary" bash ./package.sh standard "$arch" "$distro" "$release"
   fi

@@ -78,6 +78,16 @@ images replace the legacy QOpenHD package with a native launcher symlink, so
 rollback there also requires reinstalling the legacy package. System graphics
 libraries remain intact. Restore previous service enablement if it differed.
 
+## 120 Hz Ground display
+
+On the Bullseye Rockchip native package, set `QOPENHD_ROCKCHIP_120HZ=1` in
+`/etc/default/qopenhd-rockchip` and restart the compositor and QOpenHD.
+The tested Zero 3W setup selects `1440x900@120` on HDMI with a 6 ms repaint window. The profile uses
+separate video and EGL HUD planes and paces video to Weston's repaint callbacks.
+Use `ROCKCHIP_WESTON_CONFIG` to select another 120 Hz mode supported by the
+display. Removing `QOPENHD_ROCKCHIP_120HZ` restores the standard profile after
+the services restart.
+
 ## Matching Mali Wayland runtime
 
 The tested ROCK 5A image has a g6p0 Mali X11/GBM library without Wayland.

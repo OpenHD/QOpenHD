@@ -23,6 +23,16 @@ if [ -z "$device" ]; then
 fi
 shell=kiosk-shell.so
 if [ -f "$base/kiosk-shell-black.so" ]; then shell="$base/kiosk-shell-black.so"; fi
+if [ "${QOPENHD_ROCKCHIP_120HZ:-0}" = 1 ]; then
+    drm_backend="$base/weston-9/drm-backend.so"
+    if [ -r "$drm_backend" ] && [ "$shell" = "$base/kiosk-shell-black.so" ]; then
+        export WESTON_MODULE_MAP="drm-backend.so=$drm_backend${WESTON_MODULE_MAP:+;$WESTON_MODULE_MAP}"
+        export WESTON_OPENHD_VIDEO_PLANES=1
+        : "${ROCKCHIP_WESTON_CONFIG:=$base/deployment/weston-120hz.ini}"
+    else
+        echo 'QOpenHD: the 120 Hz profile requires the packaged Weston 9 DRM and kiosk modules' >&2
+    fi
+fi
 exec /usr/bin/weston --backend=drm-backend.so --drm-device="$device" \
     --shell="$shell" --socket=wayland-qopenhd --idle-time=0 \
     --continue-without-input --config="${ROCKCHIP_WESTON_CONFIG:-/etc/qopenhd-rockchip/weston.ini}" "$@"

@@ -22,6 +22,10 @@ if [[ "$release" == bullseye ]]; then
     mkdir -p "$base/licenses/weston-kiosk"
     install -m644 "$PREBUILT_KIOSK_SHELL.COPYING" "$base/licenses/weston-kiosk/COPYING"
     install -m644 "$PREBUILT_KIOSK_SHELL.SOURCE" "$base/licenses/weston-kiosk/SOURCE"
+    : "${PREBUILT_WESTON_DRM:?Bullseye requires the matching Weston 9 DRM module}"
+    install -Dm644 "$PREBUILT_WESTON_DRM" "$base/weston-9/drm-backend.so"
+    install -Dm644 "$PREBUILT_WESTON_DRM.COPYING" "$base/licenses/weston-drm/COPYING"
+    install -Dm644 "$PREBUILT_WESTON_DRM.SOURCE" "$base/licenses/weston-drm/SOURCE"
 fi
 install -m644 "$repo/icons/round.png" "$base/boot-logo.png"
 for asset in "$repo/deployment/rockchip/"*; do

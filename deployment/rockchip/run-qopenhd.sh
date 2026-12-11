@@ -9,6 +9,13 @@ fi
 export QT_QPA_PLATFORM=wayland-egl
 export WAYLAND_DISPLAY=wayland-qopenhd
 export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+if [ "${QOPENHD_ROCKCHIP_120HZ:-0}" = 1 ] &&
+    [ -r "$base/weston-9/drm-backend.so" ] && [ -r "$base/kiosk-shell-black.so" ]; then
+    export QT_QUICK_BACKEND=opengl
+    export QOPENHD_HUD_CURSOR=1
+    # Keep one submitted frame until Weston has repainted it.
+    export QOPENHD_ROCKCHIP_MAILBOX=0
+fi
 attempts=0
 while [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; do
     attempts=$((attempts+1))
