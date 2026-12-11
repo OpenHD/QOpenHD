@@ -7,6 +7,7 @@
 #include <QGuiApplication>
 #include <qpa/qplatformnativeinterface.h>
 #include <QDebug>
+#include <QDateTime>
 #include <QPlatformSurfaceEvent>
 #include <QThread>
 #include <wayland-client.h>
@@ -89,9 +90,25 @@ void NxpVideoController::refresh() {
         window_->update(); parentUpdateRequested_ = true;
     }
     if (input_) {
-        DecodingStatistcs::instance().set_n_decoder_dropped_frames(int(input_->dropped.load()));
-        DecodingStatistcs::instance().set_n_rendered_frames(presenter_->hasPresentationFeedback ? int(presenter_->presented.load()) : -1);
-        DecodingStatistcs::instance().set_n_renderer_dropped_frames(int(presenter_->replaced.load()));
+        auto& stats = DecodingStatistcs::instance();
+        const auto now = nxp::monotonicUs();
+        const auto received = input_->received.load();
+        if (lastRxSampleUs_ && received > lastPictureCount_ && now > lastRxSampleUs_) {
+            stats.set_rtp_picture_fps((received - lastPictureCount_) * 1000000.0 / (now - lastRxSampleUs_));
+            stats.set_rtp_picture_sample_ms(QDateTime::currentMSecsSinceEpoch());
+        }
+        lastPictureCount_ = received;
+        lastRxSampleUs_ = now;
+        stats.set_n_decoder_dropped_frames(int(input_->dropped.load()));
+        stats.set_n_rendered_frames(presenter_->hasPresentationFeedback ? int(presenter_->presented.load()) : -1);
+        stats.set_n_renderer_dropped_frames(int(presenter_->replaced.load()));
+        const auto timing = presenter_->takeTiming();
+        const auto stage = [&timing](uint64_t total) {
+            return timing.samples ? QString::number(total / (1000.0 * timing.samples), 'f', 3) + " ms" : QStringLiteral("?");
+        };
+        stats.set_parse_and_enqueue_time(stage(timing.queueUs));
+        stats.set_decode_time(stage(timing.decodeUs));
+        stats.set_render_queue_and_upload_time(stage(timing.renderUs));
         if (qEnvironmentVariableIntValue("QOPENHD_NXP_VIDEO_STATS")) {
             const auto shown = presenter_->presented.load();
             qWarning() << "Native stats: decoded" << input_->decoded.load() << "input-dropped" << input_->dropped.load()
@@ -100,6 +117,13 @@ void NxpVideoController::refresh() {
                        << "compositor-discarded" << presenter_->discarded.load()
                        << "mean-complete-AU-to-feedback-us" << (shown ? presenter_->totalPresentUs.load()/shown : 0)
                        << "max-us" << presenter_->maxPresentUs.load();
+            if (timing.samples) {
+                qWarning() << "Native RX ms queue" << stage(timing.queueUs)
+                           << "decode" << stage(timing.decodeUs)
+                           << "render" << stage(timing.renderUs)
+                           << "total" << stage(timing.queueUs + timing.decodeUs + timing.renderUs)
+                           << "presented samples" << timing.samples;
+            }
         }
     }
     auto stream = settings.generic.qopenhd_switch_primary_secondary ? settings.secondary_stream_config : settings.primary_stream_config;
@@ -113,6 +137,10 @@ void NxpVideoController::refresh() {
 #endif
     if (config == config_) return;
     input_.reset();
+    lastPictureCount_ = 0;
+    lastRxSampleUs_ = 0;
+    DecodingStatistcs::instance().set_rtp_picture_sample_ms(0);
+    (void)presenter_->takeTiming();
 #ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
     recorder_->clearVideo();
 #endif

@@ -9,7 +9,9 @@
 #include <unistd.h>
 #include <poll.h>
 #include <algorithm>
+#include <array>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <stdexcept>
 #include <cerrno>
@@ -38,12 +40,24 @@ struct Feedback {
     struct wp_presentation_feedback* proxy = nullptr;
     WaylandVideo* video;
     uint64_t receivedUs;
+    uint64_t decodeStartUs;
+    uint64_t decodedUs;
+    bool monotonicClock;
 };
 void syncOutput(void*, struct wp_presentation_feedback*, wl_output*) {}
-void presented(void* data, struct wp_presentation_feedback* proxy, uint32_t, uint32_t, uint32_t,
+void presented(void* data, struct wp_presentation_feedback* proxy, uint32_t secondsHigh,
+               uint32_t secondsLow, uint32_t nanoseconds,
                uint32_t, uint32_t, uint32_t, uint32_t) {
     auto& feedback = *static_cast<Feedback*>(data);
     auto elapsed = monotonicUs() - feedback.receivedUs;
+    const uint64_t timestamp = ((uint64_t(secondsHigh) << 32) | secondsLow) * 1000000 + nanoseconds / 1000;
+    if (feedback.monotonicClock && feedback.receivedUs > 0 &&
+        feedback.receivedUs <= feedback.decodeStartUs && feedback.decodeStartUs <= feedback.decodedUs &&
+        feedback.decodedUs <= timestamp) {
+        feedback.video->addTiming(feedback.decodeStartUs - feedback.receivedUs,
+                                  feedback.decodedUs - feedback.decodeStartUs,
+                                  timestamp - feedback.decodedUs);
+    }
     ++feedback.video->presented;
     feedback.video->totalPresentUs += elapsed;
     feedback.video->maxPresentUs = std::max(feedback.video->maxPresentUs.load(), elapsed);
@@ -55,7 +69,9 @@ void discarded(void* data, struct wp_presentation_feedback* proxy) {
     wp_presentation_feedback_destroy(proxy); feedback.proxy = nullptr;
 }
 const wp_presentation_feedback_listener feedbackListener{syncOutput, presented, discarded};
-void clockId(void*, wp_presentation*, uint32_t) {}
+void clockId(void* data, wp_presentation*, uint32_t id) {
+    *static_cast<bool*>(data) = id == CLOCK_MONOTONIC;
+}
 const wp_presentation_listener presentationListener{clockId};
 struct Globals {
     wl_compositor* compositor = nullptr;
@@ -64,6 +80,7 @@ struct Globals {
     wp_viewporter* viewporter = nullptr;
     wp_presentation* presentation = nullptr;
     bool linearNv12 = false;
+    bool monotonicPresentationClock = false;
 };
 void format(void*, zwp_linux_dmabuf_v1*, uint32_t) {}
 void modifier(void* data, zwp_linux_dmabuf_v1*, uint32_t f, uint32_t hi, uint32_t lo) {
@@ -80,7 +97,7 @@ void global(void* data, wl_registry* registry, uint32_t id, const char* name, ui
         g.viewporter = static_cast<wp_viewporter*>(wl_registry_bind(registry, id, &wp_viewporter_interface, 1));
     else if (!std::strcmp(name, "wp_presentation")) {
         g.presentation = static_cast<wp_presentation*>(wl_registry_bind(registry, id, &wp_presentation_interface, 1));
-        wp_presentation_add_listener(g.presentation, &presentationListener, nullptr);
+        wp_presentation_add_listener(g.presentation, &presentationListener, &g.monotonicPresentationClock);
     }
     else if (!std::strcmp(name, "zwp_linux_dmabuf_v1") && version >= 3) {
         g.dmabuf = static_cast<zwp_linux_dmabuf_v1*>(wl_registry_bind(registry, id, &zwp_linux_dmabuf_v1_interface, 3));
@@ -112,6 +129,19 @@ void WaylandVideo::submit(std::shared_ptr<DecodedFrame> frame) {
     }
     uint64_t one = 1; (void)write(wake_, &one, sizeof(one));
 }
+void WaylandVideo::addTiming(uint64_t queueUs, uint64_t decodeUs, uint64_t renderUs) {
+    std::lock_guard<std::mutex> lock(timingMutex_);
+    ++timing_.samples;
+    timing_.queueUs += queueUs;
+    timing_.decodeUs += decodeUs;
+    timing_.renderUs += renderUs;
+}
+WaylandVideo::Timing WaylandVideo::takeTiming() {
+    std::lock_guard<std::mutex> lock(timingMutex_);
+    const auto sample = timing_;
+    timing_ = {};
+    return sample;
+}
 void WaylandVideo::run(wl_display* display, wl_surface* parent) {
     Globals g;
     auto queue = wl_display_create_queue(display);
@@ -123,11 +153,14 @@ void WaylandVideo::run(wl_display* display, wl_surface* parent) {
     wl_surface* surface = nullptr; wl_subsurface* sub = nullptr; wp_viewport* viewport = nullptr;
     std::vector<std::unique_ptr<Buffer>> buffers;
     std::vector<std::unique_ptr<Feedback>> feedbacks;
+    std::array<int, 9> appliedLayout{};
 #ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
     // A KMS plane can retain the current and pending buffers until the
     // page-flip event releases the previous scanout buffer.
     constexpr size_t maxBuffers = 3;
     wl_callback* repaintPending = nullptr;
+    const auto* mailbox = std::getenv("QOPENHD_ROCKCHIP_MAILBOX");
+    const bool paceAtRepaint = !mailbox || std::strcmp(mailbox, "1") != 0;
 #else
     constexpr size_t maxBuffers = 2;
 #endif
@@ -182,7 +215,6 @@ void WaylandVideo::run(wl_display* display, wl_surface* parent) {
                 wl_buffer_add_listener(buffer->proxy, &bufferListener, buffer.get());
                 int transform = rotation == 90 ? WL_OUTPUT_TRANSFORM_90 : rotation == 180 ? WL_OUTPUT_TRANSFORM_180 :
                                 rotation == 270 ? WL_OUTPUT_TRANSFORM_270 : WL_OUTPUT_TRANSFORM_NORMAL;
-                wl_surface_set_buffer_transform(surface, transform);
                 // Source coordinates are expressed after buffer transform. Use actual
                 // visible size; padding is excluded by the viewport source rectangle.
                 double sw = next->width, sh = next->height;
@@ -190,34 +222,46 @@ void WaylandVideo::run(wl_display* display, wl_surface* parent) {
                 if (rotation == 90) { std::swap(sw, sh); std::swap(sx, sy); sy = m.paddedWidth - next->cropLeft - next->width; }
                 else if (rotation == 180) { sx = m.paddedWidth - sx - sw; sy = m.paddedHeight - sy - sh; }
                 else if (rotation == 270) { std::swap(sw, sh); std::swap(sx, sy); sx = m.paddedHeight - next->cropTop - next->height; }
-                wp_viewport_set_source(viewport, wl_fixed_from_double(sx), wl_fixed_from_double(sy),
-                                       wl_fixed_from_double(sw), wl_fixed_from_double(sh));
                 int dw = width, dh = height;
                 if (!stretch) {
                     double scale = std::min(width / sw, height / sh);
                     dw = std::max(1, int(sw * scale)); dh = std::max(1, int(sh * scale));
                 }
-                wp_viewport_set_destination(viewport, dw, dh);
-                // NV12 has no alpha. Advertise its visible extent so the
-                // compositor can skip the fullscreen background underneath
-                // and render the video without unnecessary alpha blending.
-                auto opaque = wl_compositor_create_region(g.compositor);
-                wl_region_add(opaque, 0, 0, dw, dh);
-                wl_surface_set_opaque_region(surface, opaque);
-                wl_region_destroy(opaque);
-                wl_subsurface_set_position(sub, (width-dw)/2, (height-dh)/2);
+                const auto sourceX = wl_fixed_from_double(sx), sourceY = wl_fixed_from_double(sy);
+                const auto sourceW = wl_fixed_from_double(sw), sourceH = wl_fixed_from_double(sh);
+                const int x = (width-dw)/2, y = (height-dh)/2;
+                const std::array<int, 9> layout{transform, sourceX, sourceY, sourceW, sourceH, dw, dh, x, y};
+                // Wayland retains layout state across commits. A new picture
+                // normally changes only the buffer, damage and timestamps.
+                if (layout != appliedLayout) {
+                    wl_surface_set_buffer_transform(surface, transform);
+                    wp_viewport_set_source(viewport, sourceX, sourceY, sourceW, sourceH);
+                    wp_viewport_set_destination(viewport, dw, dh);
+                    // NV12 has no alpha. Let the compositor skip blending it.
+                    auto opaque = wl_compositor_create_region(g.compositor);
+                    wl_region_add(opaque, 0, 0, dw, dh);
+                    wl_surface_set_opaque_region(surface, opaque);
+                    wl_region_destroy(opaque);
+                    wl_subsurface_set_position(sub, x, y);
+                    appliedLayout = layout;
+                }
                 wl_surface_attach(surface, buffer->proxy, 0, 0);
                 wl_surface_damage(surface, 0, 0, dw, dh);
                 if (g.presentation && feedbacks.size() < 16) {
                     auto feedback = std::make_unique<Feedback>();
                     feedback->video = this; feedback->receivedUs = next->receivedUs;
+                    feedback->decodeStartUs = next->decodeStartUs;
+                    feedback->decodedUs = next->decodedUs;
+                    feedback->monotonicClock = g.monotonicPresentationClock;
                     feedback->proxy = wp_presentation_feedback(g.presentation, surface);
                     wp_presentation_feedback_add_listener(feedback->proxy, &feedbackListener, feedback.get());
                     feedbacks.push_back(std::move(feedback));
                 }
 #ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
-                repaintPending = wl_surface_frame(surface);
-                wl_callback_add_listener(repaintPending, &frameListener, &repaintPending);
+                if (paceAtRepaint) {
+                    repaintPending = wl_surface_frame(surface);
+                    wl_callback_add_listener(repaintPending, &frameListener, &repaintPending);
+                }
 #endif
                 wl_surface_commit(surface);
                 buffers.push_back(std::move(buffer)); ++committed;

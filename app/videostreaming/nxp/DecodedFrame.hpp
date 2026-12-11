@@ -14,6 +14,8 @@ struct DecodedFrame {
     size_t cropLeft = 0, cropTop = 0;
     size_t yOffset = 0, uvOffset = 0, yStride = 0, uvStride = 0;
     uint64_t receivedUs = 0;
+    uint64_t decodeStartUs = 0;
+    uint64_t decodedUs = 0;
     std::function<void()> release;
     DecodedFrame() = default;
     DecodedFrame(const DecodedFrame&) = delete;

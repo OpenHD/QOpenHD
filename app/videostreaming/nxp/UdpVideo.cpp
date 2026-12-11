@@ -7,6 +7,7 @@
 #include <sys/socket.h>
 #include <poll.h>
 #include <unistd.h>
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -73,6 +74,7 @@ void UdpVideo::receive(bool hevc) {
             dropped += queue_.size(); queue_.clear(); discontinuity_ = true;
         }
         if (!picture) return;
+        ++received;
         if (key) {
             std::vector<uint8_t> withConfig;
             for (const auto& part : config) withConfig.insert(withConfig.end(), part.begin(), part.end());
@@ -104,7 +106,18 @@ void UdpVideo::decode() {
     using NativeDecoder = HantroDecoder;
 #endif
     std::shared_ptr<NativeDecoder> decoder;
-    auto output = [this](std::shared_ptr<DecodedFrame> frame) { ++decoded; output_(std::move(frame)); };
+    std::deque<std::pair<uint64_t, uint64_t>> decodeStarts;
+    auto output = [this, &decodeStarts](std::shared_ptr<DecodedFrame> frame) {
+        frame->decodedUs = monotonicUs();
+        auto start = std::find_if(decodeStarts.begin(), decodeStarts.end(),
+                                 [&](const auto& entry) { return entry.first == frame->receivedUs; });
+        if (start != decodeStarts.end()) {
+            frame->decodeStartUs = start->second;
+            decodeStarts.erase(start);
+        }
+        ++decoded;
+        output_(std::move(frame));
+    };
     while (!stop_) {
         Input input;
         {
@@ -122,13 +135,20 @@ void UdpVideo::decode() {
             if (decoder) decoder->poll(output);
 #endif
             if (input.data.empty()) continue;
-            if (input.reset) decoder.reset();
+            if (input.reset) {
+                decoder.reset();
+                decodeStarts.clear();
+            }
+            const auto start = monotonicUs();
             if (!decoder && input.key) decoder = std::make_shared<NativeDecoder>(hevc_);
             if (!decoder) continue;
+            if (decodeStarts.size() >= 64) decodeStarts.pop_front();
+            decodeStarts.emplace_back(input.receivedUs, start);
             decoder->push(input.data, input.receivedUs, output);
         } catch (const std::exception& error) {
             ++errors; std::fprintf(stderr, "Native decode: %s\n", error.what());
             decoder.reset();
+            decodeStarts.clear();
             std::lock_guard<std::mutex> lock(mutex_);
             queue_.clear(); discontinuity_ = true;
         }

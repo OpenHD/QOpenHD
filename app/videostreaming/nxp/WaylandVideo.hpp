@@ -16,6 +16,14 @@ public:
     ~WaylandVideo();
     void submit(std::shared_ptr<DecodedFrame> frame);
     void resize(int width, int height, bool stretch, int rotation);
+    struct Timing {
+        uint64_t samples = 0;
+        uint64_t queueUs = 0;
+        uint64_t decodeUs = 0;
+        uint64_t renderUs = 0;
+    };
+    void addTiming(uint64_t queueUs, uint64_t decodeUs, uint64_t renderUs);
+    Timing takeTiming();
     std::atomic<uint64_t> committed{0}, replaced{0}, released{0};
     std::atomic<uint64_t> presented{0}, discarded{0}, totalPresentUs{0}, maxPresentUs{0};
     std::atomic<bool> hasPresentationFeedback{false};
@@ -23,6 +31,8 @@ public:
 private:
     void run(wl_display* display, wl_surface* parent);
     std::mutex mutex_;
+    std::mutex timingMutex_;
+    Timing timing_;
     std::shared_ptr<DecodedFrame> latest_;
     int width_ = 1280, height_ = 720, rotation_ = 0;
     bool stretch_ = false;
