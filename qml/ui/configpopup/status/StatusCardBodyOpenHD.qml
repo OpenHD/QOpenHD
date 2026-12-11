@@ -107,7 +107,7 @@ Column {
         return qsTr("Not reported")
     }
     StatusCardRow { m_left_text: qsTr("Platform"); m_icon: "\uf0e8"; m_right_text: m_model.ohd_platform_type_as_string }
-    StatusCardRow { m_left_text: qsTr("Version"); m_icon: "\uf013"
+    StatusCardRow { objectName: body.m_is_ground ? "groundVersion" : "airVersion"; m_left_text: qsTr("Version"); m_icon: "\uf013"
         m_right_text: body.imageRelease() !== "" ? qsTr("%1 (OpenHD %2)").arg(body.imageRelease()).arg(m_version) : m_version }
     StatusCardRow { m_left_text: qsTr("Link"); m_icon: "\uf0c1"; m_value_icon: m_right_text.indexOf("WiFiBroadcast") >= 0 ? "\uf1eb" : ""; m_right_text: body.linkText() }
     StatusCardRow { id: healthRow; objectName: body.m_is_ground ? "groundHealthWarning" : "airHealthWarning"

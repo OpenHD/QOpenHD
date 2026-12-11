@@ -110,7 +110,9 @@ Item {
   function param_int_exists(id) { return id === "WB_N_CARDS" ? cardCount >= 0 : id.indexOf("CARD_TYPE_")===0 ? cardTypes[id] !== undefined : true }
   function get_cached_int(id) { return id === "WB_N_CARDS" ? cardCount : cardTypes[id] !== undefined ? cardTypes[id] : encryption }
   function system_is_alive() { return true }
-  function param_string_exists(id) { return false }
+  property string imageRelease: ""
+  function param_string_exists(id) { return id === "IMAGE_RELEASE" && imageRelease !== "" }
+  function get_cached_string(id) { return id === "IMAGE_RELEASE" ? imageRelease : "" }
  }
  QtObject {
   id: air
@@ -312,6 +314,18 @@ Item {
    compare(airPopup.wifiChipsets.length,0)
    wifi.alive=true
    airPopup.close()
+  }
+  function test_image_release() {
+   scene.width=1000;scene.height=700;wait(150)
+   tryVerify(function() { return menu.statusPanel !== null })
+   var row=findChild(menu,"groundVersion")
+   verify(row !== null)
+   compare(row.m_right_text,"3.0.0-rc1")
+   params.imageRelease="3.0.0-rc2";params.update_count++
+   tryCompare(row,"m_right_text","3.0.0-rc2 (OpenHD 3.0.0-rc1)")
+   compare(findChild(menu,"airVersion").m_right_text,"3.0.0-rc2 (OpenHD 3.0.0-rc1)")
+   params.imageRelease="";params.update_count++
+   tryCompare(row,"m_right_text","3.0.0-rc1")
   }
   function test_warning_settings() {
    scene.width=1000;scene.height=700;wait(150)
