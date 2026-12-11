@@ -173,20 +173,9 @@ Card {
                 Layout.preferredWidth: 150
                 text: qsTr("SAVE")
                 onPressed: {
-                    var success=false;
-                    const selected_res_fps=get_user_selected_resolution();
-                    console.log("Setting "+(m_is_for_secondary ? "CAM2" : "CAM1")+" to {"+selected_res_fps+"}");
-                    if(m_is_for_secondary){
-                        success=_airCameraSettingsModel2.try_update_parameter_string("RESOLUTION_FPS",selected_res_fps)===""
-                    }else{
-                        success=_airCameraSettingsModel.try_update_parameter_string("RESOLUTION_FPS",selected_res_fps)===""
-                    }
-                    if(success){
-                        _messageBoxInstance.set_text_and_show(qsTr("Saved %1").arg(selected_res_fps));
-                        close();
-                    }else{
-                        _messageBoxInstance.set_text_and_show(qsTr("Failed,please try again"));
-                    }
+                    var model = m_is_for_secondary ? _airCameraSettingsModel2 : _airCameraSettingsModel
+                    model.try_set_param_string_async("RESOLUTION_FPS", get_user_selected_resolution(), true)
+                    close()
                 }
                 enabled: {
                     if(argh_is_changing_model){

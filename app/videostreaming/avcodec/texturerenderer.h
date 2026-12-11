@@ -53,13 +53,18 @@ private:
         void operator()(AVFrame* frame) const { av_frame_free(&frame); }
     };
     using QueuedFrame = std::unique_ptr<AVFrame, FrameDeleter>;
+    struct DisplayFrame {
+        QueuedFrame frame;
+        std::chrono::steady_clock::time_point enqueued;
+    };
     std::mutex primary_frames_mutex;
-    std::deque<QueuedFrame> primary_frames;
+    std::deque<DisplayFrame> primary_frames;
     std::mutex secondary_frames_mutex;
-    std::deque<QueuedFrame> secondary_frames;
+    std::deque<DisplayFrame> secondary_frames;
     bool primary_texture_needs_clear=false;
     bool secondary_texture_needs_clear=false;
-    AVFrame* take_next_decoded_frame(bool primaryStream, bool& clear_texture);
+    AVFrame* take_next_decoded_frame(bool primaryStream, bool& clear_texture,
+                                     std::chrono::steady_clock::time_point* enqueued = nullptr);
 private:
     struct DisplayStats{
         int n_frames_rendered=0;
@@ -69,6 +74,7 @@ private:
         // Delay between frame was given to the egl renderer <-> swap operation returned (it is handed over to the hw composer)
         //AvgCalculator delay_until_swapped{"Delay until swapped"};
         AvgCalculator decode_and_render{"Decode and render"}; //Time picked up by GL Thread
+         AvgCalculator queue_and_upload{"Render queue and upload"};
       };
     DisplayStats m_display_stats;
     bool dev_draw_alternating_rgb_dummy_frames=false;

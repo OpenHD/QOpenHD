@@ -117,6 +117,7 @@ Item {
         "show_link_overview_widget": linkOverviewWidget,
         "show_link_overview_widget_bottom": linkOverviewWidgetBottom,
         "show_video_pipeline_debug_widget": videoPipelineDebugWidget,
+        "show_video_latency_widget": videoLatencyWidget,
         "show_artosyn_debug_widget": artosynDebugWidget
     })
     readonly property alias mapSettingsTarget: mapWidget
@@ -417,6 +418,9 @@ Item {
         }
         VideoPipelineDebugWidget{
             id: videoPipelineDebugWidget
+        }
+        VideoLatencyWidget {
+            id: videoLatencyWidget
         }
         SOCStatusWidgetAir {
             id: air_status

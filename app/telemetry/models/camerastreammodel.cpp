@@ -1,5 +1,6 @@
 #include "camerastreammodel.h"
 #include "qdebug.h"
+#include <QDateTime>
 #include "../tutil/telemetryutil.hpp"
 #include "../videostreaming/vscommon/QOpenHDVideoHelper.hpp"
 
@@ -198,6 +199,7 @@ void CameraStreamModel::update_mavlink_openhd_camera_status_air(const mavlink_op
     }
     set_curr_set_video_fps_int(msg.stream_fps);
     set_curr_set_video_fps(fps_to_qstring(msg.stream_fps));
+    set_encoder_fps_sample_ms(QDateTime::currentMSecsSinceEpoch());
     if(msg.dummy1 > 0){
         set_curr_video_measured_encoder_fps_int(msg.dummy1);
         set_curr_video_measured_encoder_fps(fps_to_qstring(msg.dummy1));
@@ -261,6 +263,41 @@ void CameraStreamModel::update_mavlink_openhd_camera_status_air(const mavlink_op
     set_camera_status(msg.cam_status);
 }
 
+void CameraStreamModel::set_air_video_latency(int capture_us, int encode_us, int handoff_us)
+{
+    set_air_capture_avg_us(capture_us);
+    set_air_encode_avg_us(encode_us);
+    set_air_handoff_avg_us(handoff_us);
+    set_air_latency_sample_ms(QDateTime::currentMSecsSinceEpoch());
+}
+
+void CameraStreamModel::update_air_video_latency(const mavlink_debug_vect_t& latency)
+{
+    // OHD_LAT carries microseconds in x (capture), y (encode) and z (handoff).
+    // Older senders leave z at zero.
+    constexpr float max_latency_us=10'000'000;
+    if(latency.time_usec==0 || latency.time_usec==m_last_air_latency_time_us ||
+       !(latency.x>=-1 && latency.x<=max_latency_us &&
+         latency.y>=0 && latency.y<=max_latency_us)) return;
+    m_last_air_latency_time_us=latency.time_usec;
+    const int handoff_us=latency.z>0 && latency.z<=max_latency_us ? static_cast<int>(latency.z) : -1;
+    set_air_video_latency(static_cast<int>(latency.x),static_cast<int>(latency.y),handoff_us);
+}
+
+bool CameraStreamModel::process_openhd_video_latency_message(const std::string& message)
+{
+    if(message.rfind("OHDLAT",0)!=0){
+        return false;
+    }
+    static const std::regex latency_regex(R"(^OHDLAT([01]) (-1|[0-9]{1,8}) ([0-9]{1,8})$)");
+    std::smatch match;
+    if(std::regex_match(message,match,latency_regex)){
+        auto& camera=CameraStreamModel::instance(std::stoi(match[1].str()));
+        camera.set_air_video_latency(std::stoi(match[2].str()),std::stoi(match[3].str()),-1);
+    }
+    return true;
+}
+
 bool CameraStreamModel::process_openhd_pipeline_debug_message(const std::string& message)
 {
     static const std::regex pipeline_chunk_regex(R"(^OHDPIPE([01]) ([0-9]+)/([0-9]+) (.*)$)");
@@ -307,6 +344,8 @@ void CameraStreamModel::update_mavlink_openhd_stats_wb_video_air_fec_performance
         Telemetryutil::min_max_avg_to_string(msg.curr_fec_block_size_min,msg.curr_fec_block_size_max,msg.curr_fec_block_size_avg));
     set_curr_time_until_tx_min_max_avg(
         Telemetryutil::us_min_max_avg_to_string(msg.curr_tx_delay_min_us,msg.curr_tx_delay_max_us,msg.curr_tx_delay_avg_us));
+    set_tx_handoff_avg_us(msg.curr_tx_delay_max_us > 0 ? msg.curr_tx_delay_avg_us : -1);
+    set_air_fec_sample_ms(QDateTime::currentMSecsSinceEpoch());
 }
 
 void CameraStreamModel::update_mavlink_openhd_stats_wb_video_ground(const mavlink_openhd_stats_wb_video_ground_t &msg)
@@ -327,6 +366,7 @@ void CameraStreamModel::update_mavlink_openhd_stats_wb_video_ground_fec_performa
 {
     set_curr_fec_decode_time_avg_min_max(
         Telemetryutil::us_min_max_avg_to_string(msg.curr_fec_decode_time_min_us,msg.curr_fec_decode_time_max_us,msg.curr_fec_decode_time_avg_us));
+    set_ground_fec_sample_ms(QDateTime::currentMSecsSinceEpoch());
 }
 
 void CameraStreamModel::set_curr_recommended_bitrate_from_message(const int64_t curr_recommended_bitrate_kbits)

@@ -9,6 +9,7 @@
 
 #include "avcodec_helper.hpp"
 #include "nal_access_unit_parser.hpp"
+#include <QSettings>
 #include "common/TimeHelper.hpp"
 #include "common/util_fs.h"
 
@@ -239,7 +240,7 @@ void AVCodecDecoder::constant_decode()
 int AVCodecDecoder::decode_and_wait_for_frame(AVPacket *packet,std::optional<std::chrono::steady_clock::time_point> parse_time)
 {
     const auto beforeFeed = std::chrono::steady_clock::now();
-    if (parse_time) {
+    if (m_primary_stream && parse_time) {
         avg_parse_time.add(beforeFeed - *parse_time);
         avg_parse_time.custom_print_in_intervals(std::chrono::seconds(3), [](const auto&, const auto& message) {
             DecodingStatistcs::instance().set_parse_and_enqueue_time(message.c_str());
@@ -260,10 +261,12 @@ int AVCodecDecoder::decode_and_wait_for_frame(AVPacket *packet,std::optional<std
 #else
             on_new_frame(frame);
 #endif
-            avg_decode_time.add(std::chrono::microseconds(now - frame->pts));
-            avg_decode_time.custom_print_in_intervals(std::chrono::seconds(3), [](const auto&, const auto& message) {
-                DecodingStatistcs::instance().set_decode_time(message.c_str());
-            });
+            if (m_primary_stream) {
+                avg_decode_time.add(std::chrono::microseconds(now - frame->pts));
+                avg_decode_time.custom_print_in_intervals(std::chrono::seconds(3), [](const auto&, const auto& message) {
+                    DecodingStatistcs::instance().set_decode_time(message.c_str());
+                });
+            }
             av_frame_unref(frame);
         }
         return request_restart ? 0 : result;
@@ -402,7 +405,7 @@ bool AVCodecDecoder::feed_rtp_frame_if_available()
 {
     auto frame=m_rtp_receiver->get_next_frame();
     if(frame){
-        {
+        if (m_primary_stream) {
             // parsing delay
             const auto delay=std::chrono::steady_clock::now()-frame->get_nal().creationTime;
             avg_parse_time.add(delay);
@@ -447,13 +450,14 @@ void AVCodecDecoder::fetch_frame_or_feed_input_packet(){
             const auto delay_us=now_us-frame->pts;
             //qDebug()<<"(True) decode delay(nowait):"<<((float)delay_us/1000.0f)<<" ms";
             //frame->pts=now;
-            avg_decode_time.add(std::chrono::microseconds(delay_us));
             // display frame
             on_new_frame(frame);
-            avg_decode_time.custom_print_in_intervals(std::chrono::seconds(3),[](const std::string name,const std::string message){
-                 //qDebug()<<name.c_str()<<":"<<message.c_str();
-                 DecodingStatistcs::instance().set_decode_time(message.c_str());
-            });
+            if (m_primary_stream) {
+                avg_decode_time.add(std::chrono::microseconds(delay_us));
+                avg_decode_time.custom_print_in_intervals(std::chrono::seconds(3), [](const auto&, const auto& message) {
+                    DecodingStatistcs::instance().set_decode_time(message.c_str());
+                });
+            }
             av_frame_free(&frame);
             frame= av_frame_alloc();
         }else if(ret==AVERROR(EAGAIN)){
@@ -827,7 +831,7 @@ int AVCodecDecoder::open_and_decode_until_error(const QOpenHDVideoHelper::VideoS
     //packet.data = NULL;
     //packet.size = 0;
     //ret = decode_and_wait_for_frame(&packet);
-    DecodingStatistcs::instance().set_decode_time("-1");
+    if (m_primary_stream) DecodingStatistcs::instance().set_decode_time("-1");
     DecodingStatistcs::instance().set_primary_stream_frame_format("-1");
     avcodec_free_context(&decoder_ctx);
     qDebug()<<"avcodec_free_context done";
@@ -934,10 +938,19 @@ void AVCodecDecoder::open_and_decode_until_error_custom_rtp(const QOpenHDVideoHe
          return;
      }
      qDebug()<<"AVCodecDecoder::open_and_decode_until_error_custom_rtp()-begin loop";
+#if !defined(HACK_RAW) && !defined(OPENHD_USE_LIB_UVGRTP)
+     // Enable for H.264 senders verified to put the RTP marker on the last
+     // packet of each picture. Other sources keep bitstream-based framing.
+     const bool use_picture_markers = stream_config.video_codec == 0 &&
+                                      QSettings().value("dev_rtp_marker_decode", false).toBool();
+#else
+     const bool use_picture_markers = false;
+#endif
+     if(use_picture_markers) qInfo() << "Decoding complete H.264 pictures at the RTP marker";
 #ifdef HACK_RAW
      m_rtp_receiver=std::make_unique<RawReceiver>(stream_config.udp_rtp_input_port,stream_config.udp_rtp_input_ip_address,stream_config.video_codec==1,settings.generic.dev_feed_incomplete_frames_to_decoder);
 #else
-     m_rtp_receiver=std::make_unique<RTPReceiver>(stream_config.udp_rtp_input_port,stream_config.udp_rtp_input_ip_address,stream_config.video_codec==1,settings.generic.dev_feed_incomplete_frames_to_decoder);
+     m_rtp_receiver=std::make_unique<RTPReceiver>(stream_config.udp_rtp_input_port,stream_config.udp_rtp_input_ip_address,stream_config.video_codec==1,settings.generic.dev_feed_incomplete_frames_to_decoder,m_primary_stream,use_picture_markers);
 #endif
 
      reset_before_decode_start();
@@ -963,7 +976,8 @@ void AVCodecDecoder::open_and_decode_until_error_custom_rtp(const QOpenHDVideoHe
              });
      };
      bool has_keyframe_data=false;
-     if (!access_units.valid()) goto finish;
+     std::shared_ptr<std::vector<uint8_t>> pending_config;
+     if (!use_picture_markers && !access_units.valid()) goto finish;
      while(true){
          if(std::chrono::steady_clock::now() - m_last_decoded_frame > std::chrono::seconds(10)){
              qWarning()<<"No decoded video frame for 10 seconds; reopening RTP decoder";
@@ -987,8 +1001,12 @@ void AVCodecDecoder::open_and_decode_until_error_custom_rtp(const QOpenHDVideoHe
                   continue;
               }
               qDebug()<<"Got decode data (before keyframe)";
-              feed_nal(keyframe_buf->data(), keyframe_buf->size(),
-                       std::chrono::steady_clock::now());
+              if(use_picture_markers) {
+                  pending_config = std::move(keyframe_buf);
+              } else {
+                  feed_nal(keyframe_buf->data(), keyframe_buf->size(),
+                           std::chrono::steady_clock::now());
+              }
               has_keyframe_data=true;
               continue;
          }else{
@@ -999,8 +1017,21 @@ void AVCodecDecoder::open_and_decode_until_error_custom_rtp(const QOpenHDVideoHe
              }
              //qDebug()<<"Got frame";
              //qDebug()<<"Got decode data (after keyframe)";
-             if (!feed_nal(buf->get_nal().getData(), buf->get_nal().getSize(),
-                           buf->get_nal().creationTime)) goto finish;
+             const auto& picture = buf->get_nal();
+             if(use_picture_markers){
+                 if(pending_config && !picture.is_keyframe()) continue;
+                 const size_t config_size = pending_config ? pending_config->size() : 0;
+                 if(av_new_packet(pkt, static_cast<int>(config_size + picture.getSize())) < 0) continue;
+                 if(pending_config){
+                     std::memcpy(pkt->data, pending_config->data(), config_size);
+                     pending_config.reset();
+                 }
+                 std::memcpy(pkt->data + config_size, picture.getData(), picture.getSize());
+                 decode_and_wait_for_frame(pkt, picture.creationTime);
+                 av_packet_unref(pkt);
+             } else if(!feed_nal(picture.getData(), picture.getSize(), picture.creationTime)){
+                 goto finish;
+             }
              //fetch_frame_or_feed_input_packet();
          }
      }

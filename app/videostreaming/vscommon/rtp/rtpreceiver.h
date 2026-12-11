@@ -26,7 +26,8 @@
 class RTPReceiver
 {
 public:
-    RTPReceiver(int port,std::string ip,bool is_h265,bool feed_incomplete_frames);
+    RTPReceiver(int port,std::string ip,bool is_h265,bool feed_incomplete_frames,bool report_picture_fps,
+                bool use_picture_markers = false);
     ~RTPReceiver();
 
     // Returns the oldest frame if available.
@@ -62,6 +63,16 @@ private:
     // In case the decoder cannot keep up with the data we provide to it, the only fix would be to reduce the fps/resolution anyways.
     qopenhd::ThreadsafeQueue<std::shared_ptr<NALUBuffer>> m_data_queue{20};
     void queue_data(const uint8_t* nalu_data,const std::size_t nalu_data_len);
+    void finish_marked_picture();
+    const bool m_use_picture_markers;
+    std::optional<uint16_t> m_packet_sequence;
+    uint32_t m_packet_ssrc = 0;
+    std::chrono::steady_clock::time_point m_last_packet_at;
+    uint32_t m_packet_timestamp = 0;
+    bool m_picture_complete = false;
+    bool m_picture_damaged = false;
+    std::vector<uint8_t> m_picture_data;
+    std::chrono::steady_clock::time_point m_picture_start;
     std::mutex m_new_nalu_data_cb_mutex;
     NEW_NALU_CALLBACK m_new_nalu_cb=nullptr;
     bool forward_via_cb_if_registered();
@@ -72,6 +83,10 @@ private:
 private:
     // Calculate fps, but note that this might not give the exact/correct value in some case(s)
     FPSCalculator m_estimate_fps_calculator{};
+    const bool m_report_picture_fps;
+    FPSCalculator m_rtp_picture_rate{};
+    std::optional<uint32_t> m_last_picture_timestamp;
+    uint32_t m_last_picture_ssrc{};
 #ifdef OPENHD_USE_LIB_UVGRTP
 private:
     uvgrtp::context m_ctx;

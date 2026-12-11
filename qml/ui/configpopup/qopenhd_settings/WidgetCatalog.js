@@ -76,6 +76,14 @@ var widgets = [
     "developer": false
   },
   {
+    "key": "show_video_latency_widget",
+    "title": "Video FPS & Latency",
+    "description": "Live frame rates and video pipeline timings",
+    "category": "link",
+    "advanced": true,
+    "developer": false
+  },
+  {
     "key": "show_artosyn_debug_widget",
     "title": "Artosyn Debug Widget",
     "description": "Artosyn Debug Widget",

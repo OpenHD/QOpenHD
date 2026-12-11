@@ -18,6 +18,32 @@ ApplicationWindow {
     id: applicationWindow
     visible: true
 
+    CameraResolutionRebootDialog {
+        id: cameraResolutionRebootDialog
+    }
+
+    Connections {
+        target: _airCameraSettingsModel
+        function onCameraResolutionRebootConfirmationRequested() {
+            cameraResolutionRebootDialog.prompt(_airCameraSettingsModel)
+        }
+    }
+
+    Connections {
+        target: _airCameraSettingsModel2
+        function onCameraResolutionRebootConfirmationRequested() {
+            cameraResolutionRebootDialog.prompt(_airCameraSettingsModel2)
+        }
+    }
+
+    Connections {
+        target: _ohdSystemAir
+        function onIs_aliveChanged() {
+            if (!_ohdSystemAir.is_alive && cameraResolutionRebootDialog.visible)
+                cameraResolutionRebootDialog.reject()
+        }
+    }
+
     readonly property bool recordingSdAirConnected: _ohdSystemAir.is_alive &&
         [25, 27, 28, 29].indexOf(_ohdSystemAir.ohd_platform_type) !== -1 &&
         !_qopenhd.debugMenuPreview

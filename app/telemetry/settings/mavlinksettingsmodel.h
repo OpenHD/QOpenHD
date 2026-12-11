@@ -74,6 +74,7 @@ public:
     Q_INVOKABLE QString request_backup_restore(QString id, QVariant value);
 signals:
     void parameterWriteFinished(QString id, bool success);
+    void cameraResolutionRebootConfirmationRequested();
 public:
 
     enum Roles {
@@ -137,10 +138,19 @@ private:
     static std::string set_param_result_as_string(const SetParamResult& res);
     SetParamResult try_set_param_int_impl(const QString param_id,int value);
     SetParamResult try_set_param_string_impl(const QString param_id,QString value);
+    bool requires_camera_resolution_reboot(const QString& value);
+    void send_param_string_async(const QString& param_id,const QString& value,bool log_result);
+    struct PendingCameraResolution {
+        QString value;
+        QString previous;
+        bool log_result;
+    };
+    std::optional<PendingCameraResolution> m_pending_camera_resolution;
 public:
     Q_INVOKABLE void try_set_param_int_async(const QString param_id,int value,bool log_result=false);
     Q_INVOKABLE void try_set_param_string_async(const QString param_id,QString value,bool log_result=false);
     Q_INVOKABLE bool system_is_alive();
+    Q_INVOKABLE void finish_camera_resolution_reboot_confirmation(bool accepted);
 public:
     struct ParamIntEnum{
         bool valid;

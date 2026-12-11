@@ -66,6 +66,7 @@ https://github.com/OpenHD
         <file>ui/widgets/GndTemperatureTXC.qml</file>
         <file>ui/widgets/VideoBitrateWidgetGeneric.qml</file>
         <file>ui/widgets/VideoPipelineDebugWidget.qml</file>
+        <file>ui/widgets/VideoLatencyWidget.qml</file>
         <file>ui/widgets/LinkUpRSSIWidget.qml</file>
         <file>ui/widgets/SOCStatusWidgetGround.qml</file>
         <file>ui/widgets/SOCStatusWidgetAir.qml</file>
@@ -148,6 +149,7 @@ https://github.com/OpenHD
         <file>ui/configpopup/openhd_settings/AirSettingsLayout.js</file>
         <file>ui/configpopup/AdvancedTabBar.qml</file>
         <file>ui/configpopup/AdvancedDialog.qml</file>
+        <file>ui/configpopup/CameraResolutionRebootDialog.qml</file>
         <file>ui/configpopup/dev/SimulationPopup.qml</file>
         <file>ui/configpopup/MenuTypography.js</file>
         <file>ui/configpopup/AdvancedDialogButton.qml</file>

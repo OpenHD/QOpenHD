@@ -20,6 +20,7 @@
 // Dirty
 #include "../models/openhd_core/camera.hpp"
 #include "../models/aohdsystem.h"
+#include "../models/camerastreammodel.h"
 #include "../util/WorkaroundMessageBox.h"
 
 namespace {
@@ -341,10 +342,51 @@ void MavlinkSettingsModel::try_set_param_int_async(const QString param_id, int v
         imp_cb(XParam::SetParamResult{});
 }
 
+bool MavlinkSettingsModel::requires_camera_resolution_reboot(const QString& value)
+{
+    if(m_sys_id != OHD_SYS_ID_AIR ||
+       (m_comp_id != OHD_COMP_ID_AIR_CAMERA_PRIMARY && m_comp_id != OHD_COMP_ID_AIR_CAMERA_SECONDARY) ||
+       AOHDSystem::instanceAir().ohd_platform_type() != X_PLATFORM_TYPE_ROCKCHIP_RK3566_RADXA_ZERO3W ||
+       value.section('@', 1, 1).toInt() != 120){
+        return false;
+    }
+    const auto camera_type = param_int_exists("CAMERA_TYPE")
+        ? get_cached_int("CAMERA_TYPE")
+        : CameraStreamModel::instance(m_comp_id == OHD_COMP_ID_AIR_CAMERA_SECONDARY ? 1 : 0).camera_type();
+    return camera_type == X_CAM_TYPE_ROCK_3_IMX708 &&
+           get_cached_string("RESOLUTION_FPS").section('@', 1, 1).toInt() != 120;
+}
+
 void MavlinkSettingsModel::try_set_param_string_async(const QString param_id,QString value,bool log_result)
 {
     if (m_simulation) { emit parameterWriteFinished(param_id, setSimulationValue(param_id, value)); return; }
     if (QOpenHD::instance().debugMenuPreview()) { emit parameterWriteFinished(param_id, false); return; }
+    if(!m_is_currently_busy && param_id == "RESOLUTION_FPS" && requires_camera_resolution_reboot(value)){
+        if(m_pending_camera_resolution) return;
+        m_pending_camera_resolution = PendingCameraResolution{value, get_cached_string(param_id), log_result};
+        emit cameraResolutionRebootConfirmationRequested();
+        return;
+    }
+    send_param_string_async(param_id,value,log_result);
+}
+
+void MavlinkSettingsModel::finish_camera_resolution_reboot_confirmation(bool accepted)
+{
+    if(!m_pending_camera_resolution) return;
+    const auto request = *m_pending_camera_resolution;
+    m_pending_camera_resolution.reset();
+    const QString id = QStringLiteral("RESOLUTION_FPS");
+    if(!accepted || !system_is_alive() || !has_params_fetched() ||
+       QOpenHD::instance().debugMenuPreview() ||
+       get_cached_string(id) != request.previous || !requires_camera_resolution_reboot(request.value)){
+        emit parameterWriteFinished(id, false);
+        return;
+    }
+    send_param_string_async(id, request.value, request.log_result);
+}
+
+void MavlinkSettingsModel::send_param_string_async(const QString& param_id,const QString& value,bool log_result)
+{
     if(m_is_currently_busy){
         qDebug()<<"BUSY";
         finalize_update_param(param_id,value.toStdString(),false,log_result);

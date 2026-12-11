@@ -1,6 +1,7 @@
 #include "rtpreceiver.h"
 
 #include <qdebug.h>
+#include <QDateTime>
 
 #include "common/StringHelper.hpp"
 #include "common/openhd-util.hpp"
@@ -18,8 +19,8 @@ void rtp_receive_hook(void *arg, uvgrtp::frame::rtp_frame *frame){
 }
 #endif
 
-RTPReceiver::RTPReceiver(const int port,const std::string ip,bool is_h265,bool feed_incomplete_frames):
-    is_h265(is_h265)
+RTPReceiver::RTPReceiver(const int port,const std::string ip,bool is_h265,bool feed_incomplete_frames,bool report_picture_fps,bool use_picture_markers):
+    is_h265(is_h265), m_use_picture_markers(use_picture_markers), m_report_picture_fps(report_picture_fps)
 {
     if(ip!=std::string(QOpenHDVideoHelper::kDefault_udp_rtp_input_ip_address)){
         qWarning()<<"Using non-default dev_stream0_udp_rtp_input_ip_address";
@@ -163,6 +164,17 @@ void RTPReceiver::queue_data(const uint8_t* nalu_data,const std::size_t nalu_dat
             const auto fps_as_string=StringHelper::to_string_with_precision(fps,2)+"fps";
             DecodingStatistcs::instance().set_estimate_rtp_fps({fps_as_string.c_str()});
         }
+        if(m_use_picture_markers){
+            if(nalu.get_nal_unit_type() != 1 && nalu.get_nal_unit_type() != 5) return;
+            constexpr size_t max_picture_bytes = 4 * NALU::NALU_MAXLEN;
+            if(nalu_data_len > max_picture_bytes - m_picture_data.size()){
+                m_picture_damaged = true;
+            }
+            if(!m_picture_damaged && !m_picture_complete){
+                m_picture_data.insert(m_picture_data.end(), nalu_data, nalu_data + nalu_data_len);
+            }
+            return;
+        }
         //qDebug()<<"Queue size:"<<m_data_queue.size_approx();
         if(m_new_nalu_cb){
             // Use the cb approach
@@ -198,6 +210,57 @@ void RTPReceiver::uvgrtp_rtp_receive_hook(void *arg, uvgrtp::frame::rtp_frame *f
 
 void RTPReceiver::udp_raw_data_callback(const uint8_t *payload, const std::size_t payloadSize)
 {
+    const bool video_packet = payloadSize >= 12 && (payload[0] >> 6) == 2 &&
+                              (payload[1] & 0x7f) == RTP_PAYLOAD_TYPE_GENERIC;
+    if(m_use_picture_markers && !video_packet) return;
+    const auto read_u32 = [](const uint8_t* bytes) {
+        return (uint32_t(bytes[0]) << 24) | (uint32_t(bytes[1]) << 16) |
+               (uint32_t(bytes[2]) << 8) | uint32_t(bytes[3]);
+    };
+    const auto timestamp = video_packet ? read_u32(payload + 4) : 0;
+    const auto ssrc = video_packet ? read_u32(payload + 8) : 0;
+    const bool marker = video_packet && (payload[1] & 0x80);
+    if(m_use_picture_markers){
+        const auto sequence = static_cast<uint16_t>((uint16_t(payload[2]) << 8) | payload[3]);
+        const auto now = std::chrono::steady_clock::now();
+        const bool same_source = m_packet_sequence && ssrc == m_packet_ssrc &&
+                                 now - m_last_packet_at < std::chrono::milliseconds(250);
+        if(!same_source) m_rtp_decoder->reset();
+        if(same_source && static_cast<int16_t>(sequence - *m_packet_sequence) <= 0) return;
+        if(!same_source || timestamp != m_packet_timestamp){
+            m_picture_complete = false;
+            m_picture_damaged = false;
+            m_picture_data.clear();
+            m_picture_start = now;
+        }
+        if(same_source && sequence != static_cast<uint16_t>(*m_packet_sequence + 1)){
+            m_picture_damaged = true;
+        }
+        m_last_packet_at = now;
+        m_packet_sequence = sequence;
+        m_packet_ssrc = ssrc;
+        m_packet_timestamp = timestamp;
+    }
+
+    // The marker closes a picture, including pictures sent as multiple slices.
+    if (m_report_picture_fps && marker) {
+        const auto elapsed = m_rtp_picture_rate.time_since_last_recalculation();
+        if (ssrc != m_last_picture_ssrc || elapsed > std::chrono::seconds(5)) {
+            m_last_picture_ssrc = ssrc;
+            m_last_picture_timestamp.reset();
+            m_rtp_picture_rate = FPSCalculator{};
+        }
+        const auto delta = timestamp - m_last_picture_timestamp.value_or(timestamp);
+        if (!m_last_picture_timestamp || (delta != 0 && delta < 0x80000000u)) {
+            m_last_picture_timestamp = timestamp;
+            m_rtp_picture_rate.on_new_frame();
+        }
+        if (m_rtp_picture_rate.time_since_last_recalculation() >= std::chrono::seconds(1)) {
+            auto& stats = DecodingStatistcs::instance();
+            stats.set_rtp_picture_fps(m_rtp_picture_rate.recalculate_fps_and_clear());
+            stats.set_rtp_picture_sample_ms(QDateTime::currentMSecsSinceEpoch());
+        }
+    }
     //qDebug()<<"Got UDP data "<<payloadSize;
     m_rtp_bitrate.addBytes(payloadSize,[](std::string bitrate){
         DecodingStatistcs::instance().set_rtp_measured_bitrate(bitrate.c_str());
@@ -208,6 +271,20 @@ void RTPReceiver::udp_raw_data_callback(const uint8_t *payload, const std::size_
     }else{
         m_rtp_decoder->parseRTPH264toNALU(payload,payloadSize);
     }
+    if(m_use_picture_markers && marker) finish_marked_picture();
+}
+
+void RTPReceiver::finish_marked_picture()
+{
+    if(!m_picture_complete && !m_picture_damaged && !m_picture_data.empty()){
+        auto picture = std::make_shared<NALUBuffer>(m_picture_data.data(), m_picture_data.size(),
+                                                   false, m_picture_start);
+        if(!m_data_queue.try_enqueue(std::move(picture))){
+            DecodingStatistcs::instance().set_n_decoder_dropped_frames(++n_dropped_frames);
+        }
+        m_picture_complete = true;
+    }
+    m_picture_data.clear();
 }
 
 void RTPReceiver::nalu_data_callback(const std::chrono::steady_clock::time_point creation_time,const uint8_t *nalu_data, const int nalu_data_size)

@@ -58,12 +58,15 @@ void TextureRenderer::paint(QQuickWindow *window,int rotation_degree)
        window->beginExternalCommands();
    }
    bool clear_primary_texture = false;
-   AVFrame* new_frame = take_next_decoded_frame(true, clear_primary_texture);
+   std::chrono::steady_clock::time_point enqueued;
+   AVFrame* new_frame = take_next_decoded_frame(true, clear_primary_texture, &enqueued);
    if (clear_primary_texture) {
        gl_video_renderer->clean_video_textures_gl();
        DecodingStatistcs::instance().set_n_renderer_dropped_frames(-1);
        DecodingStatistcs::instance().set_n_rendered_frames(-1);
        DecodingStatistcs::instance().set_decode_and_render_time("-1");
+       DecodingStatistcs::instance().set_render_queue_and_upload_time("?");
+       m_display_stats.queue_and_upload.reset();
    }
    //glClear(GL_COLOR_BUFFER_BIT |GL_DEPTH_BUFFER_BIT| GL_STENCIL_BUFFER_BIT);
    if(new_frame!= nullptr){
@@ -71,6 +74,7 @@ void TextureRenderer::paint(QQuickWindow *window,int rotation_degree)
      const auto frame_pts=new_frame->pts;
      // update the texture with this frame
      gl_video_renderer->update_texture_gl(new_frame);
+     m_display_stats.queue_and_upload.add(std::chrono::steady_clock::now() - enqueued);
      m_display_stats.n_frames_rendered++;
      DecodingStatistcs::instance().set_n_rendered_frames(m_display_stats.n_frames_rendered);
      const auto now_us=getTimeUs();
@@ -78,6 +82,9 @@ void TextureRenderer::paint(QQuickWindow *window,int rotation_degree)
      m_display_stats.decode_and_render.add(std::chrono::microseconds(delay_us));
      if(m_display_stats.decode_and_render.time_since_last_log()>std::chrono::seconds(3)){
          DecodingStatistcs::instance().set_decode_and_render_time(m_display_stats.decode_and_render.getAvgReadable().c_str());
+         DecodingStatistcs::instance().set_render_queue_and_upload_time(
+             m_display_stats.queue_and_upload.getAvgReadable().c_str());
+         m_display_stats.queue_and_upload.reset();
          m_display_stats.decode_and_render.set_last_log();
          m_display_stats.decode_and_render.reset();
      }
@@ -156,7 +163,7 @@ int TextureRenderer::queue_new_frame_for_display(AVFrame* src_frame, bool primar
             DecodingStatistcs::instance().set_n_renderer_dropped_frames(++m_display_stats.n_frames_dropped);
         }
     }
-    frames.push_back(std::move(frame));
+    frames.push_back({std::move(frame), std::chrono::steady_clock::now()});
     return 0;
 }
 
@@ -169,7 +176,8 @@ void TextureRenderer::clear_video_texture(bool primaryStream)
     (primaryStream ? primary_texture_needs_clear : secondary_texture_needs_clear) = true;
 }
 
-AVFrame* TextureRenderer::take_next_decoded_frame(bool primaryStream, bool& clear_texture)
+AVFrame* TextureRenderer::take_next_decoded_frame(bool primaryStream, bool& clear_texture,
+                                                std::chrono::steady_clock::time_point* enqueued)
 {
     auto& mutex = primaryStream ? primary_frames_mutex : secondary_frames_mutex;
     auto& frames = primaryStream ? primary_frames : secondary_frames;
@@ -179,7 +187,15 @@ AVFrame* TextureRenderer::take_next_decoded_frame(bool primaryStream, bool& clea
     pending_clear = false;
     if (frames.empty()) return nullptr;
 
-    auto frame = std::move(frames.front());
-    frames.pop_front();
-    return frame.release();
+    // Present the newest decoded frame when multiple frames arrive between
+    // display refreshes. The decoder has already consumed their references.
+    auto frame = std::move(frames.back());
+    const auto skipped = frames.size() - 1;
+    frames.clear();
+    if (primaryStream && skipped > 0) {
+        m_display_stats.n_frames_dropped += static_cast<int>(skipped);
+        DecodingStatistcs::instance().set_n_renderer_dropped_frames(m_display_stats.n_frames_dropped);
+    }
+    if (enqueued) *enqueued = frame.enqueued;
+    return frame.frame.release();
 }

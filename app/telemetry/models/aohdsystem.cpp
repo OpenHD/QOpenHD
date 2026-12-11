@@ -288,6 +288,18 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
             else break;
             consumed=true;
         }break;
+        case MAVLINK_MSG_ID_DEBUG_VECT:{
+            if(!m_is_air) break;
+            if(msg.compid!=OHD_COMP_ID_AIR_CAMERA_PRIMARY &&
+               msg.compid!=OHD_COMP_ID_AIR_CAMERA_SECONDARY) break;
+            mavlink_debug_vect_t latency{};
+            mavlink_msg_debug_vect_decode(&msg,&latency);
+            const std::string name(latency.name, strnlen(latency.name, sizeof(latency.name)));
+            if(name!="OHD_LAT") break;
+            const int index=msg.compid==OHD_COMP_ID_AIR_CAMERA_SECONDARY ? 1 : 0;
+            CameraStreamModel::instance(index).update_air_video_latency(latency);
+            consumed=true;
+        }break;
         case MAVLINK_MSG_ID_OPENHD_CAMERA_STATUS_AIR:{
             mavlink_openhd_camera_status_air_t parsedMsg;
             mavlink_msg_openhd_camera_status_air_decode(&msg,&parsedMsg);
@@ -354,7 +366,8 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
              mavlink_msg_statustext_decode(&msg,&parsedMsg);
              auto tmp=Telemetryutil::statustext_convert(parsedMsg);
              if(m_is_air){
-                if(!CameraStreamModel::process_openhd_pipeline_debug_message(tmp.message)){
+                if(!CameraStreamModel::process_openhd_video_latency_message(tmp.message) &&
+                   !CameraStreamModel::process_openhd_pipeline_debug_message(tmp.message)){
                     LogMessagesModel::instanceOHDAir().addLogMessage("OHD[A]",tmp.message.c_str(),tmp.level);
                 }
              }else{

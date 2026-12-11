@@ -21,6 +21,7 @@ class DecodingStatistcs : public QObject
     // If we do sw decode & opengl display, we drop already decoded frame(s) if a new
     // (already decoded) frame arrives before we have displayed the previous one
     L_RO_PROP(QString, decode_and_render_time, set_decode_and_render_time, "?")
+    L_RO_PROP(QString, render_queue_and_upload_time, set_render_queue_and_upload_time, "?")
     L_RO_PROP(int, n_renderer_dropped_frames, set_n_renderer_dropped_frames, -1)
     L_RO_PROP(int, n_rendered_frames, set_n_rendered_frames, -1)
     L_RO_PROP(int, udp_rx_bitrate, set_udp_rx_bitrate, -1)
@@ -33,6 +34,8 @@ class DecodingStatistcs : public QObject
     // In QOpenHD (rtp udp receiver) measured bitrate
     L_RO_PROP(QString, rtp_measured_bitrate, set_rtp_measured_bitrate, "-1")
     L_RO_PROP(QString, estimate_rtp_fps, set_estimate_rtp_fps, "-1")
+    L_RO_PROP(double, rtp_picture_fps, set_rtp_picture_fps, -1.0)
+    L_RO_PROP(double, rtp_picture_sample_ms, set_rtp_picture_sample_ms, 0.0)
     L_RO_PROP(QString, estimate_keyframe_interval, set_estimate_keyframe_interval, "N/A")
     // Not link related - n frame(s) we had to drop since the decoder cannot keep up with
     // the data stream that is provided to it
