@@ -154,12 +154,14 @@ FocusScope {
                                                 WidgetToggle {id:toggle;objectName:"widgetToggle_"+card.entry.key;Layout.preferredWidth:42;Layout.preferredHeight:32;checked:settings[card.entry.key];onToggled:root.changeWidget(card.entry,checked);Accessible.name:card.entry.title}
                                             }
 
-                                            AdvancedActionButton {
-                                                objectName: "customizeMessageHud"
-                                                Layout.fillWidth: true
-                                                visible: card.entry.key === "show_message_hud" && !!root.alertWidget
-                                                text: qsTr("Customize widget")
-                                                onClicked: root.alertWidget.openWidgetSettings()
+                                            Repeater {
+                                                model: card.entry.key === "show_message_hud" && root.alertWidget ? 1 : 0
+                                                AdvancedActionButton {
+                                                    objectName: "customizeMessageHud"
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Customize widget")
+                                                    onClicked: root.alertWidget.openWidgetSettings()
+                                                }
                                             }
                                         }
                                     }

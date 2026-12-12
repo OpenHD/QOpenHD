@@ -149,6 +149,7 @@ https://github.com/OpenHD
         <file>ui/configpopup/settings-logo-light.png</file>
         <file>ui/configpopup/AdvancedTabButton.qml</file>
         <file>ui/configpopup/openhd_settings/AirSettingsPanel.qml</file>
+        <file>ui/configpopup/openhd_settings/GroundSettingsPanel.qml</file>
         <file>ui/configpopup/openhd_settings/AirSettingRow.qml</file>
         <file>ui/configpopup/openhd_settings/AirSettingsLayout.js</file>
         <file>ui/configpopup/AdvancedTabBar.qml</file>

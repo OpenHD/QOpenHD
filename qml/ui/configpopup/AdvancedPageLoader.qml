@@ -19,7 +19,8 @@ Loader {
     // Navigation can arrive before asynchronous page creation finishes.
     function invokeWhenReady(method) {
         if (item && status === Loader.Ready) {
-            if (typeof item[method] === "function") item[method]()
+            if (method === "gainFocus") focusLoadedItem()
+            else if (typeof item[method] === "function") item[method]()
         } else {
             pendingMethod = method
         }
@@ -27,6 +28,10 @@ Loader {
 
     onSelectedChanged: if (!selected) pendingMethod = ""
     onVisibleChanged: if (!visible) pendingMethod = ""
+
+    function focusLoadedItem() {
+        if (typeof item.gainFocus === "function") item.gainFocus()
+    }
 
     function gainFocus() {
         invokeWhenReady("gainFocus")

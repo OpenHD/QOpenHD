@@ -266,15 +266,33 @@ function belongsInAir(id, advanced) {
  return dedicatedPage(id).length === 0
 }
 
-// The parent tab uses the same content test without instantiating its page.
-function availableParameterIds(model, advanced, developer, preview) {
- var ids = model.param_ids().slice()
- var reviewed = Object.keys(reviewDecisions).concat(advanced ? knownAirIds : []).concat(developer ? developerParameters : [])
- for(var i=0;i<reviewed.length;i++) {
-  var id=reviewed[i]
-  if(ids.indexOf(id)<0 && (model.param_int_exists(id) || model.param_string_exists(id))) ids.push(id)
+// Some settings are queryable by ID before they appear in param_ids().
+function matchingParameterIds(model, candidates, firstOnly, accepts) {
+ var ids = model.param_ids()
+ var result = []
+ var reported = new Set(ids)
+ for (var i = 0; i < ids.length; ++i) {
+  if (accepts(ids[i])) {
+   result.push(ids[i])
+   if (firstOnly) return result
+  }
  }
- return ids.filter(function(id) {
+ for (var j = 0; j < candidates.length; ++j) {
+  var id = candidates[j]
+  if (reported.has(id)) continue
+  reported.add(id)
+  if ((model.param_int_exists(id) || model.param_string_exists(id)) && accepts(id)) {
+   result.push(id)
+   if (firstOnly) return result
+  }
+ }
+ return result
+}
+
+// The parent tab uses the same content test without instantiating its page.
+function availableParameterIds(model, advanced, developer, preview, firstOnly) {
+ var reviewed = Object.keys(reviewDecisions).concat(advanced ? knownAirIds : []).concat(developer ? developerParameters : [])
+ return matchingParameterIds(model, reviewed, firstOnly, function(id) {
   if (typeof model.get_ui_metadata === "function" && model.get_ui_metadata(id).cameraOnly === true) return false
   if (!belongsInAir(id, advanced || (developer && isEthernetParameter(id))) || (preview && !isAirParameter(id) && !isEthernetParameter(id)) || !visibleInMode(id, advanced, developer)) return false
   var section = sectionFor(id)
@@ -287,14 +305,9 @@ function availableParameterIds(model, advanced, developer, preview) {
 }
 
 // Ground shares Air's cards and ownership rules, without flight-controller or camera controls.
-function availableGroundParameterIds(model, advanced, developer, preview) {
- var ids = model.param_ids().slice()
+function availableGroundParameterIds(model, advanced, developer, preview, firstOnly) {
  var candidates = knownAirIds.concat(["SYS_RUN_MODE","SYS_DISP_ACT","SYS_DISP_FORCE","SYS_DISP_MODE"])
- for(var i=0;i<candidates.length;i++) {
-  var id=candidates[i]
-  if(ids.indexOf(id)<0 && (model.param_int_exists(id) || model.param_string_exists(id))) ids.push(id)
- }
- return ids.filter(function(id) {
+ return matchingParameterIds(model, candidates, firstOnly, function(id) {
   if(id.indexOf("FC_")===0 || id==="SYS_DEBUG" || ["SIYI_ACTIVE","TOPOTEK_ACTIVE","CAM_CTRL_ACTIVE","SYS_PLATFORM","BOARD_TYPE","CONFIG_BOOT_AIR"].indexOf(id)>=0) return false
   var meta=typeof model.get_ui_metadata === "function" ? model.get_ui_metadata(id) : {}
   if(meta.cameraOnly===true || isHardwareDiagnostic(id) || belongsToExtras(id) || hiddenSetting(id)) return false

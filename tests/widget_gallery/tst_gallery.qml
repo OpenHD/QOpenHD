@@ -29,6 +29,7 @@ Item {
         property bool show_link_overview_widget: false
         property bool show_link_overview_widget_bottom: false
         property bool show_video_pipeline_debug_widget: false
+        property bool show_video_latency_widget: false
         property bool show_artosyn_debug_widget: false
         property bool show_flight_mode: false
         property bool show_imu_temp: false
@@ -100,7 +101,7 @@ Item {
             settings.message_hud_minimal = false
         }
         function test_inventory_and_developer_gate(){
-            compare(Catalog.widgets.length,58)
+            compare(Catalog.widgets.length,59)
             compare(gallery.category,"flight")
             compare(gallery.sections.length,1)
             compare(visual(gallery,"widgetCategory_all"),null)
@@ -109,14 +110,14 @@ Item {
             compare(gallery.availableWidgets.length,55)
             compare(gallery.matches("developer").length,0)
             settings_form.showDeveloperSettings=true
-            compare(gallery.availableWidgets.length,58)
+            compare(gallery.availableWidgets.length,59)
             compare(gallery.matches("developer").length,2)
         }
         function test_video_debug_advanced_gate_and_toggle(){
             function videoEntries(){return gallery.availableWidgets.filter(function(w){return w.key==="show_video_pipeline_debug_widget"})}
             compare(videoEntries().length,0)
             settings_form.showAdvancedSettings=true
-            compare(gallery.availableWidgets.length,56)
+            compare(gallery.availableWidgets.length,57)
             compare(gallery.matches("developer").length,0)
             compare(videoEntries().length,1)
             gallery.category="link"

@@ -87,69 +87,76 @@ FocusScope {
                     id: left; width: root.columnWidth; spacing: 12
                     Loader {width:parent.width; active:root.advanced && root.playback; sourceComponent:decoderSection; height:item ? item.implicitHeight : 0; visible:active}
                 }
-                Column {
-                    id:right; width:root.columnWidth; spacing:12
-                    x:root.twoColumns ? left.width+12 : 0; y:root.twoColumns ? 0 : left.height+12
-                    VideoSettingsGroup {
-                        objectName:"videoNetworkGroup"; width:parent.width; height:implicitHeight; visible:root.developer && root.playback
-                        title:qsTr("Network Input (Developer)"); subtitle:qsTr("UDP ports and input sources"); icon:"\uf519"; collapsible:true
-                        VideoSettingsRow {
-                            objectName:"videoPrimaryPortRow"; width:parent.width; height:implicitHeight; visible:true
-                            label:qsTr("Primary video UDP port"); hint:qsTr("Port for the incoming primary stream."); icon:""; controlWidth:210; minimumControlWidth:180
-                            VideoNumberControl { objectName:"videoPrimaryPort"; anchors.fill:parent; from:1; to:6900; value:settings.qopenhd_primary_video_rtp_input_port; onModified:function(value){root.commit("qopenhd_primary_video_rtp_input_port",value,false)} }
+                AdvancedPageLoader {
+                    id: right
+                    selected: root.developer
+                    asynchronous: false
+                    width: root.columnWidth
+                    x: root.twoColumns ? left.width + 12 : 0
+                    y: root.twoColumns ? 0 : left.height + 12
+                    sourceComponent: Column {
+                        spacing: 12
+                        VideoSettingsGroup {
+                            objectName:"videoNetworkGroup"; width:parent.width; height:implicitHeight; visible:root.developer && root.playback
+                            title:qsTr("Network Input (Developer)"); subtitle:qsTr("UDP ports and input sources"); icon:"\uf519"; collapsible:true
+                            VideoSettingsRow {
+                                objectName:"videoPrimaryPortRow"; width:parent.width; height:implicitHeight; visible:true
+                                label:qsTr("Primary video UDP port"); hint:qsTr("Port for the incoming primary stream."); icon:""; controlWidth:210; minimumControlWidth:180
+                                VideoNumberControl { objectName:"videoPrimaryPort"; anchors.fill:parent; from:1; to:6900; value:settings.qopenhd_primary_video_rtp_input_port; onModified:function(value){root.commit("qopenhd_primary_video_rtp_input_port",value,false)} }
+                            }
+                            VideoSettingsRow {
+                                objectName:"videoSecondaryPortRow"; width:parent.width; height:implicitHeight; visible:root.secondary
+                                label:qsTr("Secondary video UDP port"); hint:qsTr("Port for the incoming secondary stream."); icon:""; controlWidth:210; minimumControlWidth:180
+                                VideoNumberControl { objectName:"videoSecondaryPort"; anchors.fill:parent; from:1; to:6900; value:settings.qopenhd_secondary_video_rtp_input_port; onModified:function(value){root.commit("qopenhd_secondary_video_rtp_input_port",value,false)} }
+                            }
+                            VideoSettingsRow {
+                                objectName:"videoAndroidInputRow"; width:parent.width; height:implicitHeight; visible:root.secondary && root.android && root.androidVideo
+                                label:qsTr("Secondary input (Android)"); hint:qsTr("Choose the secondary video input source."); icon:""; controlWidth:210; minimumControlWidth:180
+                                CompactLinkComboBox { objectName:"videoAndroidInput"; anchors.fill:parent; model:[qsTr("UDP secondary port"),qsTr("UDP primary port"),qsTr("HTTP test clip")]; currentIndex:settings.dev_secondary_video_input_mode; onActivated:root.commit("dev_secondary_video_input_mode",currentIndex,false) }
+                            }
                         }
-                        VideoSettingsRow {
-                            objectName:"videoSecondaryPortRow"; width:parent.width; height:implicitHeight; visible:root.secondary
-                            label:qsTr("Secondary video UDP port"); hint:qsTr("Port for the incoming secondary stream."); icon:""; controlWidth:210; minimumControlWidth:180
-                            VideoNumberControl { objectName:"videoSecondaryPort"; anchors.fill:parent; from:1; to:6900; value:settings.qopenhd_secondary_video_rtp_input_port; onModified:function(value){root.commit("qopenhd_secondary_video_rtp_input_port",value,false)} }
+                        VideoSettingsGroup {
+                            objectName:"videoDiagnosticsGroup"; width:parent.width; height:implicitHeight; visible:root.developer && (root.testSupported || (root.android && root.playback))
+                            title:qsTr("Diagnostics & Testing (Developer)"); subtitle:qsTr("Test sources and debugging"); icon:"\uf0c3"; collapsible:true
+                            VideoSettingsRow {
+                                objectName:"videoTestModeRow"; width:parent.width; height:implicitHeight; visible:root.testSupported
+                                label:qsTr("Video test mode"); hint:qsTr("Use a test source instead of network video."); icon:""; controlWidth:210; minimumControlWidth:180
+                                CompactLinkComboBox { objectName:"videoTestMode"; anchors.fill:parent; model:[qsTr("Disabled"),qsTr("Raw video"),qsTr("Decode and encode")]; currentIndex:settings.dev_test_video_mode; onActivated:root.commit("dev_test_video_mode",currentIndex,false) }
+                            }
+                            VideoSettingsRow {
+                                objectName:"videoTestFpsRow"; width:parent.width; height:implicitHeight; visible:root.avcodec && !root.nativeVideo && settings.dev_test_video_mode !== 0
+                                label:qsTr("Limit FPS in test file"); hint:qsTr("Maximum playback rate; -1 disables the limit."); icon:""; controlWidth:210; minimumControlWidth:180
+                                VideoNumberControl { objectName:"videoTestFps"; anchors.fill:parent; from:-1; to:240; value:settings.dev_limit_fps_on_test_file; onModified:function(value){root.commit("dev_limit_fps_on_test_file",value,false)} }
+                            }
+                            VideoSettingsRow {
+                                objectName:"videoDisablePrimaryRow"; width:parent.width; height:implicitHeight; visible:root.android && root.playback
+                                label:qsTr("Disable primary video (Android)"); hint:qsTr("Stop primary rendering; restart required."); icon:""; controlWidth:46; minimumControlWidth:0
+                                WidgetToggle { objectName:"videoDisablePrimary"; anchors.fill:parent; checked:settings.dev_disable_primary_video; onToggled:root.commit("dev_disable_primary_video",checked,true) }
+                            }
                         }
-                        VideoSettingsRow {
-                            objectName:"videoAndroidInputRow"; width:parent.width; height:implicitHeight; visible:root.secondary && root.android && root.androidVideo
-                            label:qsTr("Secondary input (Android)"); hint:qsTr("Choose the secondary video input source."); icon:""; controlWidth:210; minimumControlWidth:180
-                            CompactLinkComboBox { objectName:"videoAndroidInput"; anchors.fill:parent; model:[qsTr("UDP secondary port"),qsTr("UDP primary port"),qsTr("HTTP test clip")]; currentIndex:settings.dev_secondary_video_input_mode; onActivated:root.commit("dev_secondary_video_input_mode",currentIndex,false) }
-                        }
-                    }
-                    VideoSettingsGroup {
-                        objectName:"videoDiagnosticsGroup"; width:parent.width; height:implicitHeight; visible:root.developer && (root.testSupported || (root.android && root.playback))
-                        title:qsTr("Diagnostics & Testing (Developer)"); subtitle:qsTr("Test sources and debugging"); icon:"\uf0c3"; collapsible:true
-                        VideoSettingsRow {
-                            objectName:"videoTestModeRow"; width:parent.width; height:implicitHeight; visible:root.testSupported
-                            label:qsTr("Video test mode"); hint:qsTr("Use a test source instead of network video."); icon:""; controlWidth:210; minimumControlWidth:180
-                            CompactLinkComboBox { objectName:"videoTestMode"; anchors.fill:parent; model:[qsTr("Disabled"),qsTr("Raw video"),qsTr("Decode and encode")]; currentIndex:settings.dev_test_video_mode; onActivated:root.commit("dev_test_video_mode",currentIndex,false) }
-                        }
-                        VideoSettingsRow {
-                            objectName:"videoTestFpsRow"; width:parent.width; height:implicitHeight; visible:root.avcodec && !root.nativeVideo && settings.dev_test_video_mode !== 0
-                            label:qsTr("Limit FPS in test file"); hint:qsTr("Maximum playback rate; -1 disables the limit."); icon:""; controlWidth:210; minimumControlWidth:180
-                            VideoNumberControl { objectName:"videoTestFps"; anchors.fill:parent; from:-1; to:240; value:settings.dev_limit_fps_on_test_file; onModified:function(value){root.commit("dev_limit_fps_on_test_file",value,false)} }
-                        }
-                        VideoSettingsRow {
-                            objectName:"videoDisablePrimaryRow"; width:parent.width; height:implicitHeight; visible:root.android && root.playback
-                            label:qsTr("Disable primary video (Android)"); hint:qsTr("Stop primary rendering; restart required."); icon:""; controlWidth:46; minimumControlWidth:0
-                            WidgetToggle { objectName:"videoDisablePrimary"; anchors.fill:parent; checked:settings.dev_disable_primary_video; onToggled:root.commit("dev_disable_primary_video",checked,true) }
-                        }
-                    }
-                    VideoSettingsGroup {
-                        objectName:"videoPlatformGroup"; width:parent.width; height:implicitHeight; visible:root.developer && root.platformOptions
-                        title:qsTr("Platform Options (Developer)"); subtitle:qsTr("Platform-specific decoder controls"); icon:"\uf0ad"; collapsible:true
-                        VideoSettingsRow {
-                            objectName:"videoParserRow"; width:parent.width; height:implicitHeight; visible:root.parserSupported
-                            label:qsTr("Low-latency RTP parser"); hint:qsTr("Use the direct RTP input path."); icon:""; controlWidth:46; minimumControlWidth:0
-                            WidgetToggle { objectName:"videoParser"; anchors.fill:parent; checked:settings.dev_use_low_latency_parser_when_possible; onToggled:root.commit("dev_use_low_latency_parser_when_possible",checked,false) }
-                        }
-                        VideoSettingsRow {
-                            objectName:"videoRpiDecodeRow"; width:parent.width; height:implicitHeight; visible:root.servicesSupported && root.rpi
-                            label:qsTr("Raspberry Pi decoding (OMX)"); hint:qsTr("Use the external Raspberry Pi decoder."); icon:""; controlWidth:46; minimumControlWidth:0
-                            WidgetToggle { objectName:"videoRpiDecode"; anchors.fill:parent; checked:settings.dev_rpi_use_external_omx_decode_service; onToggled:root.commit("dev_rpi_use_external_omx_decode_service",checked,false) }
-                        }
-                        VideoSettingsRow {
-                            objectName:"videoExternalDecodeRow"; width:parent.width; height:implicitHeight; visible:root.servicesSupported
-                            label:qsTr("External decoding service"); hint:qsTr("Decode outside QOpenHD using a Linux service."); icon:""; controlWidth:46; minimumControlWidth:0
-                            WidgetToggle { objectName:"videoExternalDecode"; anchors.fill:parent; checked:settings.dev_always_use_generic_external_decode_service; onToggled:root.commit("dev_always_use_generic_external_decode_service",checked,false) }
-                        }
-                        VideoSettingsRow {
-                            objectName:"videoKmsRow"; width:parent.width; height:implicitHeight; visible:root.servicesSupported && !root.rock && !settings.dev_rpi_use_external_omx_decode_service && !settings.dev_always_use_generic_external_decode_service
-                            label:qsTr("KMS DRM overlay renderer"); hint:qsTr("Requires restart; external decoding must be off."); icon:""; controlWidth:46; minimumControlWidth:0
-                            WidgetToggle { objectName:"videoKms"; anchors.fill:parent; checked:settings.enable_kms_renderer; onToggled:root.commit("enable_kms_renderer",checked,false) }
+                        VideoSettingsGroup {
+                            objectName:"videoPlatformGroup"; width:parent.width; height:implicitHeight; visible:root.developer && root.platformOptions
+                            title:qsTr("Platform Options (Developer)"); subtitle:qsTr("Platform-specific decoder controls"); icon:"\uf0ad"; collapsible:true
+                            VideoSettingsRow {
+                                objectName:"videoParserRow"; width:parent.width; height:implicitHeight; visible:root.parserSupported
+                                label:qsTr("Low-latency RTP parser"); hint:qsTr("Use the direct RTP input path."); icon:""; controlWidth:46; minimumControlWidth:0
+                                WidgetToggle { objectName:"videoParser"; anchors.fill:parent; checked:settings.dev_use_low_latency_parser_when_possible; onToggled:root.commit("dev_use_low_latency_parser_when_possible",checked,false) }
+                            }
+                            VideoSettingsRow {
+                                objectName:"videoRpiDecodeRow"; width:parent.width; height:implicitHeight; visible:root.servicesSupported && root.rpi
+                                label:qsTr("Raspberry Pi decoding (OMX)"); hint:qsTr("Use the external Raspberry Pi decoder."); icon:""; controlWidth:46; minimumControlWidth:0
+                                WidgetToggle { objectName:"videoRpiDecode"; anchors.fill:parent; checked:settings.dev_rpi_use_external_omx_decode_service; onToggled:root.commit("dev_rpi_use_external_omx_decode_service",checked,false) }
+                            }
+                            VideoSettingsRow {
+                                objectName:"videoExternalDecodeRow"; width:parent.width; height:implicitHeight; visible:root.servicesSupported
+                                label:qsTr("External decoding service"); hint:qsTr("Decode outside QOpenHD using a Linux service."); icon:""; controlWidth:46; minimumControlWidth:0
+                                WidgetToggle { objectName:"videoExternalDecode"; anchors.fill:parent; checked:settings.dev_always_use_generic_external_decode_service; onToggled:root.commit("dev_always_use_generic_external_decode_service",checked,false) }
+                            }
+                            VideoSettingsRow {
+                                objectName:"videoKmsRow"; width:parent.width; height:implicitHeight; visible:root.servicesSupported && !root.rock && !settings.dev_rpi_use_external_omx_decode_service && !settings.dev_always_use_generic_external_decode_service
+                                label:qsTr("KMS DRM overlay renderer"); hint:qsTr("Requires restart; external decoding must be off."); icon:""; controlWidth:46; minimumControlWidth:0
+                                WidgetToggle { objectName:"videoKms"; anchors.fill:parent; checked:settings.enable_kms_renderer; onToggled:root.commit("enable_kms_renderer",checked,false) }
+                            }
                         }
                     }
                 }

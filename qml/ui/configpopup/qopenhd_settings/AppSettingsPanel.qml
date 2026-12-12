@@ -146,14 +146,13 @@ Rectangle {
                 anchors.margins: 1
                 currentIndex: root.currentPage
 
-                AdvancedPageLoader { selected: root.currentPage === 0; sourceComponent: AppSettingsPageFrame { onBackRequested: root.leaveContent(); AppWidgetSettingsView { anchors.fill: parent } } }
-                AdvancedPageLoader { selected: root.currentPage === 1; sourceComponent: AppSettingsPageFrame { onBackRequested: root.leaveContent(); AppWidgetStyleSettingsView { anchors.fill: parent } } }
-                AdvancedPageLoader { selected: root.currentPage === 2; sourceComponent: AppSettingsPageFrame { onBackRequested: root.leaveContent(); AppGeneralSettingsView { anchors.fill: parent } } }
-                AdvancedPageLoader { selected: false; // Vehicle is intentionally unavailable; preserve the reserved page ID.
-                     sourceComponent: AppSettingsPageFrame { onBackRequested: root.leaveContent(); AppVehicleSettingsView { anchors.fill: parent } } }
-                AdvancedPageLoader { selected: root.currentPage === 4; sourceComponent: AppSettingsPageFrame { onBackRequested: root.leaveContent(); AppVideoSettingsView { anchors.fill: parent } } }
-                AdvancedPageLoader { selected: root.currentPage === 5; sourceComponent: AppSettingsPageFrame { onBackRequested: root.leaveContent(); AppMapSettingsView { anchors.fill: parent } } }
-                AdvancedPageLoader { selected: root.currentPage === 6 && settings_form.showDeveloperSettings; sourceComponent: AppSettingsPageFrame { onBackRequested: root.leaveContent(); AppDevSettingsView { anchors.fill: parent } } }
+                AppSettingsPageFrame { selected: root.currentPage === 0; source: "AppWidgetSettingsView.qml"; onBackRequested: root.leaveContent() }
+                AppSettingsPageFrame { selected: root.currentPage === 1; source: "AppWidgetStyleSettingsView.qml"; onBackRequested: root.leaveContent() }
+                AppSettingsPageFrame { selected: root.currentPage === 2; source: "AppGeneralSettingsView.qml"; onBackRequested: root.leaveContent() }
+                Item {} // Reserved Vehicle page ID.
+                AppSettingsPageFrame { selected: root.currentPage === 4; source: "AppVideoSettingsView.qml"; onBackRequested: root.leaveContent() }
+                AppSettingsPageFrame { selected: root.currentPage === 5; source: "AppMapSettingsView.qml"; onBackRequested: root.leaveContent() }
+                AppSettingsPageFrame { selected: root.currentPage === 6 && settings_form.showDeveloperSettings; source: "AppDevSettingsView.qml"; onBackRequested: root.leaveContent() }
             }
         }
 

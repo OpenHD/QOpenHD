@@ -43,13 +43,23 @@ FocusScope {
         if (id.indexOf("WIFI_HS_") === 0 || id === "WIFI_HOTSPOT_E") return wifiMode === 1
         return true
     }
+    // Keep catalog order first, then append firmware-specific IDs in report order.
+    readonly property var idsBySection: {
+        var groups = Object.create(null)
+        var ids = parameterIds || []
+        var present = new Set(ids)
+        AirLayout.sections.forEach(function(section) {
+            groups[section.id] = section.ids.filter(function(id) { return present.has(id) })
+        })
+        ids.forEach(function(id) {
+            var group = groups[AirLayout.sectionFor(id)]
+            if (group.indexOf(id) < 0) group.push(id)
+        })
+        return groups
+    }
     function idsForSection(id) {
-        if (!parameterIds) return []
-        var result = [], preferred = []
-        for(var i=0;i<AirLayout.sections.length;i++) if(AirLayout.sections[i].id === id) preferred = AirLayout.sections[i].ids
-        for(var j=0;j<preferred.length;j++) if(parameterIds.indexOf(preferred[j])>=0) result.push(preferred[j])
-        for(var k=0;k<parameterIds.length;k++) if(AirLayout.sectionFor(parameterIds[k]) === id && result.indexOf(parameterIds[k])<0) result.push(parameterIds[k])
-        return id === "wifi" ? result.filter(root.wifiParameterVisible) : result
+        var ids = idsBySection && idsBySection[id] || []
+        return id === "wifi" ? ids.filter(root.wifiParameterVisible) : ids
     }
     function sectionsForCategory(id) {
         var sections = AirLayout.sections.filter(function(section) { return section.categories.indexOf(id)>=0 && root.idsForSection(section.id).length>0 })
@@ -71,7 +81,8 @@ FocusScope {
             if (categories[i].id === activeCategory) return
         activeCategory = categories.length ? categories[0].id : ""
     }
-    onCategoriesChanged: ensureActiveCategory()
+    property bool completed: false
+    onCategoriesChanged: if (completed) ensureActiveCategory()
     function gainFocus() {
         resetScroll()
         ensureActiveCategory()
@@ -88,9 +99,13 @@ FocusScope {
         scroller.contentY = 0
     }
     onVisibleChanged: if(visible) refresh()
-    Component.onCompleted: refresh()
-    onAdvancedChanged: ensureActiveCategory()
-    onDeveloperChanged: ensureActiveCategory()
+    Component.onCompleted: {
+        completed = true
+        ensureActiveCategory()
+        refresh()
+    }
+    onAdvancedChanged: if (completed) ensureActiveCategory()
+    onDeveloperChanged: if (completed) ensureActiveCategory()
     Connections { target: root.systemModel; function onIs_aliveChanged() { if(root.visible) root.refresh() } }
     Timer { interval: 1200; repeat: true; running: root.visible && !root.preview && root.systemModel.is_alive && !root.settingsModel.has_params_fetched; onTriggered: root.refresh() }
     Keys.onEscapePressed: backRequested()
@@ -173,9 +188,10 @@ FocusScope {
                 id: sectionGrid
                 width: parent.width
                 columns: root.activeCategory === "peripherals" || root.activeCategory === "system" ? 1 : (width >= 640 ? 2 : 1)
-                readonly property bool stackControllerCards: root.activeCategory === "fc" && columns === 2 && root.sectionsForCategory("fc").length === 3
+                readonly property bool stackControllerCards: root.activeCategory === "fc" && columns === 2 && sectionRepeater.count === 3
                 columnSpacing: 10; rowSpacing: 10
                 Repeater {
+                    id: sectionRepeater
                     model: root.sectionsForCategory(root.activeCategory)
                     delegate: AdvancedCard {
                         id: sectionCard
@@ -188,7 +204,7 @@ FocusScope {
                         objectName: "airSection_" + section.id
                         Layout.columnSpan: sectionCard.collapsible ? sectionGrid.columns : 1
                         Layout.column: sectionCard.collapsible ? 0 : sectionGrid.stackControllerCards ? (index === 0 ? 0 : 1) : index % sectionGrid.columns
-                        Layout.row: sectionCard.collapsible ? Math.ceil((root.sectionsForCategory(root.activeCategory).length - 1) / sectionGrid.columns) : sectionGrid.stackControllerCards ? Math.max(0, index - 1) : Math.floor(index / sectionGrid.columns)
+                        Layout.row: sectionCard.collapsible ? Math.ceil((sectionRepeater.count - 1) / sectionGrid.columns) : sectionGrid.stackControllerCards ? Math.max(0, index - 1) : Math.floor(index / sectionGrid.columns)
                         Layout.rowSpan: sectionGrid.stackControllerCards && index === 0 ? 2 : 1
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignTop
@@ -270,7 +286,7 @@ FocusScope {
                 Text {
                     Layout.fillWidth: true
                     Layout.columnSpan: sectionGrid.columns
-                    visible: root.sectionsForCategory(root.activeCategory).length === 0
+                    visible: sectionRepeater.count === 0
                     text: root.preview ? qsTr("No matching settings in this preview.") : !root.systemModel.is_alive ? (root.groundMode ? qsTr("Ground disconnected") : qsTr("Air disconnected")) : root.settingsModel.has_params_fetched ? qsTr("No settings reported for this category.") : qsTr("Loading settings...")
                     color: settings_form.secondaryText; font.family: Typography.family; font.pixelSize: Typography.body; wrapMode: Text.Wrap
                     padding: 16

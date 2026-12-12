@@ -217,22 +217,36 @@ Rectangle {
     }
     function microhardActive() { if (simulatedSystem) return hasReportedUsage(4); return hasReportedUsage(4) || _ohdSystemGround.microhard_enabled > 0 || _ohdSystemAir.microhard_enabled > 0 }
 
+    readonly property var cardSources: ({
+        wifi: "WifiBroadcastLinkCard.qml",
+        ethernet: "SimulatedLinkCard.qml",
+        uart: "SimulatedLinkCard.qml",
+        microhard: "MicrohardLinkCard.qml",
+        artosyn: "ArtosynLinkCard.qml",
+        mlrs: "MLRSLinkCard.qml",
+        fleetcontrol: "FleetControlLinkCard.qml"
+    })
+
     function rebuildLinks() {
+        var kinds = []
+        if (_qopenhd.debugMenuPreview) {
+            kinds = ["wifi", "ethernet", "uart", "microhard", "artosyn", "mlrs", "fleetcontrol"].filter(linkVisible)
+        } else {
+            if (wifiActive()) kinds.push("wifi")
+            if (ethernetActive()) kinds.push("ethernet")
+            if (developer && uartActive()) kinds.push("uart")
+            if (developer && microhardActive()) kinds.push("microhard")
+            if (developer && artosynActive()) kinds.push("artosyn")
+            if (developer && (_mlrsController.alive || hasReportedUsage(7))) kinds.push("mlrs")
+            if (fleetConfigured) kinds.push("fleetcontrol")
+        }
+        // Parameter value updates usually leave the active transports unchanged.
+        if (kinds.length === activeLinks.count && kinds.every(function(kind, index) {
+            return activeLinks.get(index).kind === kind
+        })) return
         expandedCardIndex = -1
         activeLinks.clear()
-        if (_qopenhd.debugMenuPreview) {
-            var kinds = ["wifi", "ethernet", "uart", "microhard", "artosyn", "mlrs", "fleetcontrol"]
-            for (var debugIndex = 0; debugIndex < kinds.length; ++debugIndex)
-                if (linkVisible(kinds[debugIndex])) activeLinks.append({kind: kinds[debugIndex]})
-            return
-        }
-        if (wifiActive()) activeLinks.append({kind: "wifi"})
-        if (ethernetActive()) activeLinks.append({kind: "ethernet"})
-        if (developer && (uartActive())) activeLinks.append({kind: "uart"})
-        if (developer && (microhardActive())) activeLinks.append({kind: "microhard"})
-        if (developer && (artosynActive())) activeLinks.append({kind: "artosyn"})
-        if (developer && (_mlrsController.alive || hasReportedUsage(7))) activeLinks.append({kind: "mlrs"})
-        if (fleetConfigured) activeLinks.append({kind: "fleetcontrol"})
+        for (var i = 0; i < kinds.length; ++i) activeLinks.append({kind: kinds[i]})
     }
     Connections {
         target: _qopenhd
@@ -452,13 +466,9 @@ Rectangle {
                         Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                         Loader {
                             id: loader; anchors.fill: parent
-                            sourceComponent: kind === "wifi" ? wifiCard
-                                             : (kind === "ethernet" ? ethernetCard
-                                             : (kind === "uart" ? uartCard
-                                             : (kind === "microhard" ? microhardCard
-                                             : (kind === "artosyn" ? artosynCard
-                                             : (kind === "fleetcontrol" ? fleetControlCard : mlrsCard)))))
+                            source: root.cardSources[kind]
                             onLoaded: {
+                                if (kind === "ethernet" || kind === "uart") item.linkKind = kind
                                 item.host = root
                                 item.cardIndex = index
                                 item.keyboardSelected = Qt.binding(function() { return cell.activeFocus })
@@ -520,14 +530,6 @@ Rectangle {
         linkUsages: root.visibleReportedUsage
     }
     onVisibleChanged: if (!visible) allocationPopup.close()
-
-    Component { id: wifiCard; WifiBroadcastLinkCard {} }
-    Component { id: ethernetCard; SimulatedLinkCard { linkKind: "ethernet" } }
-    Component { id: uartCard; SimulatedLinkCard { linkKind: "uart" } }
-    Component { id: microhardCard; MicrohardLinkCard {} }
-    Component { id: artosynCard; ArtosynLinkCard {} }
-    Component { id: mlrsCard; MLRSLinkCard {} }
-    Component { id: fleetControlCard; FleetControlLinkCard {} }
 
     PopupScanChannels { id: scanPopup }
     PopupAnalyzeChannels { id: analyzePopup }

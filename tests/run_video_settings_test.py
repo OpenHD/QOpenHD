@@ -7,7 +7,7 @@ flags={'QOPENHD_IS_MOBILE':'mobile','QOPENHD_ENABLE_VIDEO_VIA_AVCODEC':'avcodec'
 menu=ROOT/'qml/ui/configpopup'
 with tempfile.TemporaryDirectory(prefix='qopenhd-video-settings-') as temp:
     folder=Path(temp);pages=folder/'pages';pages.mkdir()
-    files=[menu/'MenuTypography.js',menu/'AdvancedActionButton.qml',ROOT/'qml/ui/elements/DarkComboBox.qml',menu/'openhd_settings/CompactLinkComboBox.qml']
+    files=[menu/'AdvancedPageLoader.qml',menu/'MenuTypography.js',menu/'AdvancedActionButton.qml',ROOT/'qml/ui/elements/DarkComboBox.qml',menu/'openhd_settings/CompactLinkComboBox.qml']
     files += [menu/'qopenhd_settings'/name for name in ['AppVideoSettingsView.qml','VideoSettingsRow.qml','VideoSettingsGroup.qml','VideoNumberControl.qml','MapSettingRow.qml','MapSettingsCard.qml','MapValueSlider.qml','WidgetToggle.qml']]
     for path in files:
         content=path.read_text(encoding='utf-8')

@@ -5,7 +5,6 @@ import QtQuick.Layouts 1.12
 
 import OpenHD 1.0
 import ".."
-import "../features"
 import "AirSettingsLayout.js" as AirLayout
 import "CameraSettingsLayout.js" as CameraLayout
 
@@ -29,23 +28,28 @@ Rectangle {
         ListElement { title: qsTr("EXTRAS"); icon: "\uf067" }
     }
 
-    readonly property var availablePages: {
-        _airCameraSettingsModel.update_count
-        _airCameraSettingsModel2.update_count
+    readonly property var availablePages: [true, primaryCameraAvailable || secondaryCameraAvailable,
+                                           true, airAvailable, groundAvailable, true]
+    readonly property bool primaryCameraAvailable: cameraAvailable(_airCameraSettingsModel)
+    readonly property bool secondaryCameraAvailable: cameraAvailable(_airCameraSettingsModel2)
+    function cameraAvailable(model) {
+        model.update_count
+        var advanced = settings_form.showAdvancedSettings
+        var platform = _ohdSystemAir.ohd_platform_type
+        var licensed = typeof _fleetControlLte !== "undefined" && _fleetControlLte && _fleetControlLte.npuLicensed
+        return model.param_ids().some(function(id) {
+            return CameraLayout.visibleInMode(id, advanced, model, platform, licensed)
+        })
+    }
+    readonly property bool airAvailable: {
         _ohdSystemAirSettingsModel.update_count
+        return AirLayout.availableParameterIds(_ohdSystemAirSettingsModel, settings_form.showAdvancedSettings,
+            settings_form.showDeveloperSettings === true, _qopenhd.debugMenuPreview, true).length > 0
+    }
+    readonly property bool groundAvailable: {
         _ohdSystemGroundSettings.update_count
-        var npuLicensed = typeof _fleetControlLte !== "undefined" && _fleetControlLte.npuLicensed
-        var cameraIds = CameraLayout.availableParameterIds(_airCameraSettingsModel, settings_form.showAdvancedSettings, _ohdSystemAir.ohd_platform_type, npuLicensed)
-            .concat(CameraLayout.availableParameterIds(_airCameraSettingsModel2, settings_form.showAdvancedSettings, _ohdSystemAir.ohd_platform_type, npuLicensed))
-        var airIds = AirLayout.availableParameterIds(_ohdSystemAirSettingsModel,
-            settings_form.showAdvancedSettings, settings_form.showDeveloperSettings === true,
-            _qopenhd.debugMenuPreview)
-        // Link, Storage and Extras include local actions/status. Camera, Air
-        // and Ground need actual parameters, including preview fixture data.
-        return [true, cameraIds.length > 0, true, airIds.length > 0,
-                AirLayout.availableGroundParameterIds(_ohdSystemGroundSettings,
-                    settings_form.showAdvancedSettings, settings_form.showDeveloperSettings === true,
-                    _qopenhd.debugMenuPreview).length > 0, true]
+        return AirLayout.availableGroundParameterIds(_ohdSystemGroundSettings, settings_form.showAdvancedSettings,
+            settings_form.showDeveloperSettings === true, _qopenhd.debugMenuPreview, true).length > 0
     }
     function tabIsAvailable(index) {
         return index >= 0 && index < availablePages.length && availablePages[index]
@@ -97,6 +101,11 @@ Rectangle {
     function gainFocus() {
         if (!tabIsAvailable(currentPage)) currentPage = firstAvailableTab(0, 1)
         focusTab(currentPage)
+    }
+
+    Connections {
+        target: settingsStack.children[root.currentPage] ? settingsStack.children[root.currentPage].item : null
+        function onBackRequested() { root.focusTab(root.currentPage) }
     }
 
     function focusCurrentPage() {
@@ -188,38 +197,12 @@ Rectangle {
                 anchors.margins: 1
                 currentIndex: root.currentPage
 
-                AdvancedPageLoader { id: linkPage; selected: root.currentPage === 0; sourceComponent:
-                    LinkQuickPanel { id: quickPanel; onBackRequested: root.focusTab(0) }
-                }
-                AdvancedPageLoader { selected: root.currentPage === 1; sourceComponent:
-                    CameraDualPanel {
-                        id: cameraDualPanel
-                        onBackRequested: root.focusTab(1)
-                    }
-                }
-                AdvancedPageLoader { selected: root.currentPage === 2; sourceComponent:
-                    StorageSettingsPanel { id: storagePanel; onBackRequested: root.focusTab(2) }
-                }
-                AdvancedPageLoader { selected: root.currentPage === 3; sourceComponent:
-                    AirSettingsPanel {
-                        id: airPanel
-                        onBackRequested: root.focusTab(3)
-                    }
-                }
-                AdvancedPageLoader { selected: root.currentPage === 4; sourceComponent:
-                    AirSettingsPanel {
-                        id: groundPanel
-                        groundMode: true
-                        activeCategory: "system"
-                        onBackRequested: root.focusTab(4)
-                    }
-                }
-                AdvancedPageLoader { selected: root.currentPage === 5; sourceComponent:
-                    FeatureSettingsPanel {
-                        id: extrasPanel
-                        onBackRequested: root.focusTab(5)
-                    }
-                }
+                AdvancedPageLoader { id: linkPage; selected: root.currentPage === 0; source: "LinkQuickPanel.qml" }
+                AdvancedPageLoader { selected: root.currentPage === 1; source: "CameraDualPanel.qml" }
+                AdvancedPageLoader { selected: root.currentPage === 2; source: "StorageSettingsPanel.qml" }
+                AdvancedPageLoader { selected: root.currentPage === 3; source: "AirSettingsPanel.qml" }
+                AdvancedPageLoader { selected: root.currentPage === 4; source: "GroundSettingsPanel.qml" }
+                AdvancedPageLoader { selected: root.currentPage === 5; source: "../features/FeatureSettingsPanel.qml" }
             }
         }
 
