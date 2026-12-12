@@ -76,7 +76,8 @@ static MonitorModeLinkBitfield parse_monitor_link_bitfield(uint8_t bitfield){
 }
 
 static std::string ohd_version_as_string(uint8_t major, uint8_t minor,
-                                         uint8_t patch, uint8_t release_type) {
+                                         uint8_t patch, uint8_t release_type,
+                                         uint8_t release_number) {
     std::stringstream ss;
     ss << (int)major << "." << (int)minor << "." << (int)patch;
     if (release_type == 0) {
@@ -85,6 +86,9 @@ static std::string ohd_version_as_string(uint8_t major, uint8_t minor,
         ss << "-beta";  // testers only
     } else if (release_type == 2) {
         ss << "-alpha";  // internal only
+    } else if (release_type == 4) {
+        ss << "-rc";
+        if (release_number) ss << int(release_number);
     } else {
         ss << "-unknown";
     }
@@ -195,7 +199,7 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
         case MAVLINK_MSG_ID_OPENHD_VERSION_MESSAGE:{
             mavlink_openhd_version_message_t parsedMsg;
             mavlink_msg_openhd_version_message_decode(&msg,&parsedMsg);
-            set_openhd_version(ohd_version_as_string(parsedMsg.major,parsedMsg.minor,parsedMsg.patch,parsedMsg.release_type).c_str());
+            set_openhd_version(ohd_version_as_string(parsedMsg.major,parsedMsg.minor,parsedMsg.patch,parsedMsg.release_type,parsedMsg.dummy).c_str());
             consumed=true;
         }break;
         case MAVLINK_MSG_ID_OPENHD_CORE_STATUS:{

@@ -104,7 +104,7 @@ fi
 
 # Year first and UTC to the second, so newer builds always sort higher for
 # dpkg/apt. QOPENHD_PACKAGE_VERSION lets CI set it.
-VERSION="${QOPENHD_PACKAGE_VERSION:-3.0-alpha-$(date -u +%Y%m%d%H%M%S)-${VER2}}"
+VERSION="${QOPENHD_PACKAGE_VERSION:-3.0-rc1-$(date -u +%Y%m%d%H%M%S)-${VER2}}"
 
 ls -a ${TMPDIR}/usr/local/bin
 echo "going into packaging stage"
