@@ -5903,6 +5903,16 @@
       "type": "runtime"
     },
     {
+      "description": "Release of the OpenHD image this unit runs (for example 3.0.0-rc1), from /usr/share/openhd/image-release. Missing when OpenHD was not installed from a release image.",
+      "group": "General",
+      "hidden": false,
+      "id": "IMAGE_RELEASE",
+      "label": "Image release",
+      "readOnly": true,
+      "requiresReboot": false,
+      "type": "runtime"
+    },
+    {
       "description": "Optional interface override to use for hotspot mode (empty = auto). Changing this reconfigures the hotspot when WiFi mode is set to HOTSPOT.",
       "group": "General",
       "hidden": false,
