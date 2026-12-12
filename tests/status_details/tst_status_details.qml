@@ -324,6 +324,21 @@ Item {
    params.imageRelease="3.0.0-rc2";params.update_count++
    tryCompare(row,"m_right_text","3.0.0-rc2 (OpenHD 3.0.0-rc1)")
    compare(findChild(menu,"airVersion").m_right_text,"3.0.0-rc2 (OpenHD 3.0.0-rc1)")
+   // A unit that went away may come back as another: no release until fresh settings
+   air.is_alive=false;air.is_alive=true
+   tryCompare(row,"m_right_text","3.0.0-rc1")
+   params.update_count++
+   tryCompare(row,"m_right_text","3.0.0-rc2 (OpenHD 3.0.0-rc1)")
+   // On a narrow card the value takes a second line instead of losing the version
+   var version=air.openhd_version
+   air.openhd_version="3.0.0-beta4-20261211-2a751eda"
+   params.imageRelease="3.0.0-dev.12345";params.update_count++
+   scene.width=744;wait(150)
+   var value=findChild(row,"statusRowValue")
+   compare(value.text,"3.0.0-dev.12345 (OpenHD 3.0.0-beta4-20261211-2a751eda)")
+   compare(value.lineCount,2)
+   verify(!value.truncated)
+   air.openhd_version=version
    params.imageRelease="";params.update_count++
    tryCompare(row,"m_right_text","3.0.0-rc1")
   }

@@ -81,11 +81,17 @@ Column {
         return settings_primary_link_is_artosyn(_ohdSystemAirSettingsModel, m_air_settings_update_count);
     }
 
+    // Settings cached before the unit last went away may belong to another unit:
+    // the release is shown again only once its settings were fetched anew.
+    property bool m_release_stale: false
+    onM_is_aliveChanged: if (!m_is_alive) m_release_stale = true
+    onM_ground_settings_update_countChanged: if (m_is_ground) m_release_stale = false
+    onM_air_settings_update_countChanged: if (!m_is_ground) m_release_stale = false
     // Release of the image the unit runs (3.0.0-rc1), offered by OpenHD as a read-only setting
     function imageRelease(){
         var model = m_is_ground ? _ohdSystemGroundSettings : _ohdSystemAirSettingsModel
         var unused = m_is_ground ? m_ground_settings_update_count : m_air_settings_update_count
-        if(!m_is_alive || !model.has_params_fetched || !model.param_string_exists("IMAGE_RELEASE")) return ""
+        if(!m_is_alive || m_release_stale || !model.has_params_fetched || !model.param_string_exists("IMAGE_RELEASE")) return ""
         return model.get_cached_string("IMAGE_RELEASE")
     }
     readonly property bool healthKnown: health.known
