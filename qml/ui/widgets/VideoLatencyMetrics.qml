@@ -95,13 +95,13 @@ QtObject {
         {label: qsTr("Ground"), stages: groundStages, total: groundTotalMs, held: groundHeld}
     ]
 
-    // Camera number, flags, stages 1–9, radio, uncertainty, camera FPS, and display Hz.
+    // Camera number, flags, stages 1–9, radio, uncertainty, and two reserved fields.
     // Keep this layout in sync with LanPlatformDiscovery.
-    function snapshot(displayHz) {
+    function snapshot() {
         var flags = (airHeld ? 1 : 0) | (groundHeld ? 2 : 0) | (airStages[2].estimated ? 4 : 0) |
                     (captureFromFrameStart ? 16 : 0)
         var sample = [secondary ? 2 : 1, flags, -1, -1, -1, -1, -1, -1, -1, -1, -1, radioMs, -1,
-                      encoderFps, displayHz]
+                      -1, -1]
         airStages.concat(groundStages).forEach(function(value) {
             sample[value.key === 10 ? 2 : value.key + 1] = value.ms
         })
@@ -134,9 +134,7 @@ QtObject {
             airHeld: (flags & 1) !== 0,
             groundHeld: (flags & 2) !== 0,
             radioHeld: (flags & 8) !== 0,
-            clockUncertainty: radio >= 0 ? sample[12] : -1,
-            cameraFps: available && sample.length >= 15 ? sample[13] : -1,
-            displayHz: available && sample.length >= 15 ? sample[14] : -1
+            clockUncertainty: radio >= 0 ? sample[12] : -1
         }
     }
 

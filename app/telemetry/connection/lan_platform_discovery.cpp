@@ -17,7 +17,7 @@ const QByteArray latencyPrefixV1("QOHDLAT1 ");
 const QByteArray latencyPrefixV2("QOHDLAT2 ");
 const QByteArray latencyPrefixV3("QOHDLAT3 ");
 
-// Camera, flags, stages 1–9, optional radio timing/uncertainty, then camera FPS and display Hz.
+// Camera, flags, stages 1–9, optional radio timing/uncertainty, then two reserved fields.
 // Stage values are milliseconds. -1 denotes a measurement that is unavailable.
 bool validSample(const QJsonArray& sample)
 {

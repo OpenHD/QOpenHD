@@ -26,7 +26,7 @@ Flickable {
             objectName: "localVideoLatency"
             width: body.width
             title: qsTr("This display")
-            sample: latencyMetrics.snapshot(_mavlinkTelemetry.video_latency_display_hz)
+            sample: latencyMetrics.snapshot()
             metrics: latencyMetrics
             detailColumns: panel.width >= 504 ? 2 : 1
         }

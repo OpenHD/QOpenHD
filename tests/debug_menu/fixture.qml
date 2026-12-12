@@ -16,7 +16,6 @@ Item {
   property int pings:0
   property var ground_latency_stations:[]
   property double video_latency_clock_ms:Date.now()
-  property double video_latency_display_hz:120
   function ping_all_systems(){pings++}
  }
  QtObject {id:settings;property bool qopenhd_switch_primary_secondary:false}
@@ -92,9 +91,7 @@ Item {
    var local=findChild(view,"localVideoLatency")
    compare(findChild(local,"latencyTrackedTotal").text,"24.0 ms")
    verify(!local.partial)
-   verify(findChild(local,"latencyModeledAdditions").visible)
-   fuzzyCompare(local.frameWaitMs,1000/120,0.0001)
-   fuzzyCompare(local.scanoutMs,1000/240,0.0001)
+   verify(!findChild(local,"latencyModeledAdditions"))
    var bar=findChild(local,"latencyCombinedBar")
    verify(bar.visible)
    compare(bar.segments[bar.segments.length-1].end,24)

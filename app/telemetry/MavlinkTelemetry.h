@@ -74,7 +74,6 @@ public:
     L_RO_PROP(QVariantList,lan_platforms,set_lan_platforms,QVariantList{});
     L_RO_PROP(QVariantList,ground_latency_stations,set_ground_latency_stations,QVariantList{});
     L_RO_PROP(double,video_latency_clock_ms,set_video_latency_clock_ms,0.0);
-    L_RO_PROP(double,video_latency_display_hz,set_video_latency_display_hz,0.0);
 
 
 private:

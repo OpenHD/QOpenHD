@@ -2,7 +2,6 @@
 #include <algorithm>
 
 #include <QDateTime>
-#include <QScreen>
 #include <QLoggingCategory>
 #include <QRegularExpression>
 Q_LOGGING_CATEGORY(mavlinkRoutingLog, "qopenhd.mavlink.unhandled.routing", QtWarningMsg)
@@ -49,9 +48,6 @@ MavlinkTelemetry::MavlinkTelemetry(QObject *parent):QObject(parent)
     auto latencyClock = new QTimer(this);
     connect(latencyClock, &QTimer::timeout, this, [this] {
         const double now = QDateTime::currentMSecsSinceEpoch();
-        const auto* window = QGuiApplication::focusWindow();
-        const auto* screen = window ? window->screen() : QGuiApplication::primaryScreen();
-        set_video_latency_display_hz(screen ? screen->refreshRate() : 0.0);
         set_video_latency_clock_ms(now);
         publish_ground_latency(now);
     });
@@ -158,9 +154,7 @@ void MavlinkTelemetry::publish_ground_latency(double now)
     m_lan_platform_discovery->sendGroundLatency({
         cameraIndex + 1, flags, capture, encode, handoff, combinedTx, fec, parse,
         combinedDecode >= 0 ? -1.0 : decode, combinedDecode >= 0 ? -1.0 : render,
-        combinedDecode, link, toMs(camera.wb_video_clock_uncertainty_us()),
-        camera.encoder_fps_sample_ms() > 0 ? camera.curr_video_measured_encoder_fps_int() : -1,
-        video_latency_display_hz()
+        combinedDecode, link, toMs(camera.wb_video_clock_uncertainty_us()), -1, -1
     });
 }
 
