@@ -11,17 +11,23 @@ AdvancedPage {
  onBackRequested:settings_form.side_bar_regain_focus()
  ColumnLayout {
      anchors.fill:parent;spacing:10
-     AdvancedTabBar {
-         id:debugTabs;objectName:"debugTabs";Layout.fillWidth:true;spacing:6
-         AdvancedTabButton {objectName:"debugMavlinkTab";text:qsTr("MAVLINK");iconText:"\uf1e6"}
-         AdvancedTabButton {objectName:"debugAirTab";text:qsTr("AIR");iconText:"\uf1d8"}
-         AdvancedTabButton {objectName:"debugGroundTab";text:qsTr("GROUND");iconText:"\uf519"}
+     Item {
+         Layout.fillWidth: true
+         implicitHeight: debugTabs.implicitHeight
+         AdvancedTabBar {
+             id:debugTabs;objectName:"debugTabs";width:parent.width;spacing:6
+             AdvancedTabButton {objectName:"debugMavlinkTab";text:qsTr("MAVLINK");iconText:"\uf1e6"}
+             AdvancedTabButton {objectName:"debugAirTab";text:qsTr("AIR");iconText:"\uf1d8"}
+             AdvancedTabButton {objectName:"debugGroundTab";text:qsTr("GROUND");iconText:"\uf519"}
+             AdvancedTabButton {objectName:"debugLatencyTab";text:qsTr("LATENCY");iconText:"\uf017"}
+         }
      }
      StackLayout {
          Layout.fillWidth:true;Layout.fillHeight:true;currentIndex:debugTabs.currentIndex
          AdvancedPageLoader {objectName:"debugMavlinkPage";selected:root.visible&&debugTabs.currentIndex===0;source:"MavlinkMessagesView.qml"}
          HardwareDiagnosticsPanel {objectName:"debugAirPage";settingsModel:_ohdSystemAirSettingsModel;systemModel:_ohdSystemAir}
          HardwareDiagnosticsPanel {objectName:"debugGroundPage";settingsModel:_ohdSystemGroundSettings;systemModel:_ohdSystemGround}
+         AdvancedPageLoader {objectName:"debugLatencyPage";selected:root.visible&&debugTabs.currentIndex===3;source:"VideoLatencyPanel.qml"}
      }
  }
 }

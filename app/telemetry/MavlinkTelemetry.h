@@ -72,12 +72,16 @@ public:
     //
     L_RO_PROP(QString,telemetry_connection_status,set_telemetry_connection_status,"N/A");
     L_RO_PROP(QVariantList,lan_platforms,set_lan_platforms,QVariantList{});
+    L_RO_PROP(QVariantList,ground_latency_stations,set_ground_latency_stations,QVariantList{});
+    L_RO_PROP(double,video_latency_clock_ms,set_video_latency_clock_ms,0.0);
+
 
 private:
     // Called every time we get a mavlink message (from any system).
     void process_mavlink_message(const mavlink_message_t& msg, uint64_t generation,
                                  int64_t received_us = 0);
     void publish_connection_status(QString status);
+    void publish_ground_latency(double now);
     std::atomic<uint64_t> m_receive_generation{0};
     int64_t m_diagnostic_max_delivery_ms = 0;
     uint64_t m_diagnostic_card_messages[2]{};

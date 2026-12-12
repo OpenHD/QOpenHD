@@ -32,6 +32,7 @@ public:
 
     // Returns true if the last received message is not older than X seconds
     bool threadsafe_is_alive();
+    bool has_local_peer();
 
     bool is_looping();
     void stop_looping_if();

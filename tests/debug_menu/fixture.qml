@@ -1,7 +1,7 @@
 import QtQuick 2.12
 import QtQuick.Controls 2.12
 import QtTest 1.2
-import "../../qml/ui/configpopup/features" as Pages
+import "../../qml/ui/configpopup/dev" as Pages
 Item {
  id:scene;width:1200;height:720
  FontLoader {source:"../../qml/osdfonts/Archivo-Regular.ttf"}
@@ -11,7 +11,35 @@ Item {
  QtObject {id:_messageBoxInstance;function set_text_and_show(message){}}
  QtObject {id:_ohdSystemAir;property bool is_alive:true;property string ohd_platform_type_as_string:"RPI 4"}
  QtObject {id:_ohdSystemGround;property bool is_alive:true;property string ohd_platform_type_as_string:"ROCK 5A"}
- QtObject {id:_mavlinkTelemetry;property int pings:0;function ping_all_systems(){pings++}}
+ QtObject {
+  id:_mavlinkTelemetry
+  property int pings:0
+  property var ground_latency_stations:[]
+  property double video_latency_clock_ms:Date.now()
+  function ping_all_systems(){pings++}
+ }
+ QtObject {id:settings;property bool qopenhd_switch_primary_secondary:false}
+ QtObject {
+  id:_cameraStreamModelPrimary
+  property double encoder_fps_sample_ms:0
+  property double air_fec_sample_ms:0
+  property double air_latency_sample_ms:Date.now()
+  property int air_capture_avg_us:2000
+  property int air_encode_avg_us:4000
+  property int air_handoff_avg_us:1000
+  property double ground_fec_sample_ms:0
+ }
+ property var _cameraStreamModelSecondary:_cameraStreamModelPrimary
+ QtObject {
+  id:_decodingStatistics
+  property double rtp_picture_sample_ms:Date.now()
+  property double video_timing_sample_ms:Date.now()
+  property double rtp_picture_fps:60
+  property string parse_and_enqueue_time:"1 ms"
+  property string decode_time:"3 ms"
+  property string render_queue_and_upload_time:"4 ms"
+  property string decode_and_render_time:"?"
+ }
  ListModel {id:_mavlinkMessageStatsModel;property bool enabled:false;function setEnabled(value){enabled=value}function decodeMessageDetails(index){return {messageName:"HEARTBEAT",messageId:0,fieldCount:0,fields:[]}}}
  Component {
   id:paramModel
@@ -44,8 +72,40 @@ Item {
    findChild(page,"debugTabs").currentIndex=0;findChild(loader.item,"mavlinkPingButton").clicked();verify(_mavlinkTelemetry.pings>0)
    findChild(loader.item,"mavlinkCaptureButton").clicked();page.visible=false;compare(_mavlinkMessageStatsModel.enabled,false)
   }
+  function test_latency_bars_keep_station_samples_separate(){
+   var tabs=findChild(page,"debugTabs")
+   var loader=findChild(page,"debugLatencyPage")
+   _mavlinkTelemetry.ground_latency_stations=[
+    {ip:"192.168.1.132",connected:true,fresh:true,sample:[1,0,2,4,1,-1,1,1,2,4,-1]},
+    {ip:"192.168.1.133",connected:true,fresh:false,sample:[2,0,2,-1,-1,6,1,2,-1,-1,9]},
+    {ip:"192.168.1.134",connected:true,fresh:false,sample:[]}
+   ]
+   tabs.currentIndex=3
+   tryCompare(loader,"status",Loader.Ready)
+   var view=loader.item
+   var local=findChild(view,"localVideoLatency")
+   compare(findChild(local,"latencyTrackedTotal").text,"15.0 ms")
+   verify(findChild(local,"latencyCombinedBar"))
+   verify(findChild(local,"latencySplitBar0"))
+   verify(findChild(local,"latencySplitBar1"))
+   var first=findChild(view,"groundVideoLatency_192.168.1.132")
+   var second=findChild(view,"groundVideoLatency_192.168.1.133")
+   var empty=findChild(view,"groundVideoLatency_192.168.1.134")
+   compare(first.totalMs,15)
+   compare(second.totalMs,20)
+   verify(!first.held)
+   verify(second.held)
+   compare(second.groundMs,12)
+   compare(second.stages.radio.ms,-1)
+   compare(empty.totalMs,-1)
+   tryVerify(function() {
+    return local.height > 100 && first.y >= local.y + local.height &&
+     second.y >= first.y + first.height && view.contentHeight >= empty.y + empty.height
+   })
+   _mavlinkTelemetry.ground_latency_stations=[]
+  }
   function test_hardware_sources_and_ownership(){
-   var tabs=findChild(page,"debugTabs");compare(tabs.count,3);tabs.currentIndex=1
+   var tabs=findChild(page,"debugTabs");compare(tabs.count,4);tabs.currentIndex=1
    var air=findChild(page,"debugAirPage"),ground=findChild(page,"debugGroundPage")
    compare(air.parameterIds.join(","),"AR1_S_SNR,DEV_TEST");compare(ground.parameterIds.join(","),"WFB_LINK_EN,WIFI_CARD0")
    var row=findChild(air,"hardwareDiagnostic_DEV_TEST");verify(row!==null);row.commitChoice(1);compare(_ohdSystemAirSettingsModel.lastId,"DEV_TEST");compare(_ohdSystemGroundSettings.writes,0)

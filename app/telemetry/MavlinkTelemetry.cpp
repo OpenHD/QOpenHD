@@ -1,5 +1,9 @@
 #include "util/uisimulator.h"
+#include <algorithm>
+
+#include <QDateTime>
 #include <QLoggingCategory>
+#include <QRegularExpression>
 Q_LOGGING_CATEGORY(mavlinkRoutingLog, "qopenhd.mavlink.unhandled.routing", QtWarningMsg)
 
 #include "MavlinkTelemetry.h"
@@ -7,6 +11,8 @@ Q_LOGGING_CATEGORY(mavlinkRoutingLog, "qopenhd.mavlink.unhandled.routing", QtWar
 #include "adsb/adsbvehiclemanager.h"
 
 #include "models/aohdsystem.h"
+#include "models/camerastreammodel.h"
+#include "videostreaming/vscommon/decodingstatistcs.h"
 #include "models/fcmavlinksystem.h"
 
 #include "settings/mavlinksettingsmodel.h"
@@ -37,6 +43,15 @@ MavlinkTelemetry::MavlinkTelemetry(QObject *parent):QObject(parent)
         m_diagnostic_max_delivery_ms = 0;
     });
     diagnostics->start(5000);
+
+    // Native video can present without driving Qt Quick's animation timers.
+    auto latencyClock = new QTimer(this);
+    connect(latencyClock, &QTimer::timeout, this, [this] {
+        const double now = QDateTime::currentMSecsSinceEpoch();
+        set_video_latency_clock_ms(now);
+        publish_ground_latency(now);
+    });
+    latencyClock->start(1000);
 }
 
 void MavlinkTelemetry::start()
@@ -56,7 +71,8 @@ void MavlinkTelemetry::start()
     m_udp_connection=std::make_unique<UDPConnection>(udp_ip,OHD_GROUND_CLIENT_UDP_PORT_OUT,cb_udp);
     m_udp_connection->start_looping();
     m_lan_platform_discovery = std::make_unique<LanPlatformDiscovery>(
-        [this](const QVariantList& platforms) { set_lan_platforms(platforms); });
+        [this](const QVariantList& platforms) { set_lan_platforms(platforms); },
+        [this](const QVariantList& stations) { set_ground_latency_stations(stations); });
     auto cb_tcp=[this, generation](mavlink_message_t msg){
         process_mavlink_message(msg, generation);
     };
@@ -69,11 +85,78 @@ void MavlinkTelemetry::start()
     m_heartbeat_thread=std::make_unique<std::thread>(&MavlinkTelemetry::send_heartbeat_loop,this);
 }
 
+namespace {
+double averageTimingMs(const QString& text)
+{
+    static const QRegularExpression average(
+        QStringLiteral(R"((?:avg\s*[:=]?\s*|^\s*)(\d+(?:[.,]\d+)?)\s*(ns|us|µs|μs|ms|s)\b)"),
+        QRegularExpression::CaseInsensitiveOption);
+    const auto match = average.match(text);
+    if (!match.hasMatch()) return -1;
+
+    const auto value = match.captured(1).replace(',', '.').toDouble();
+    const auto unit = match.captured(2).toLower();
+    if (unit == QStringLiteral("ns")) return value / 1000000;
+    if (unit == QStringLiteral("s")) return value * 1000;
+    if (unit == QStringLiteral("ms")) return value;
+    return value / 1000;
+}
+}
+
+void MavlinkTelemetry::publish_ground_latency(double now)
+{
+    if (!m_lan_platform_discovery || !m_udp_connection || UiSimulator::isActive() ||
+        QOpenHD::instance().debugMenuPreview() || !AOHDSystem::instanceGround().is_alive() ||
+        !m_udp_connection->has_local_peer()) {
+        return;
+    }
+
+    const int cameraIndex = QSettings().value("qopenhd_switch_primary_secondary", false).toBool() ? 1 : 0;
+    const auto& camera = CameraStreamModel::instance(cameraIndex);
+    const auto& decoder = DecodingStatistcs::instance();
+    const auto fresh = [now](double sample) { return sample > 0 && now - sample < 3500; };
+    const auto toMs = [](int microseconds) { return microseconds >= 0 ? microseconds / 1000.0 : -1.0; };
+
+    const bool airSeen = camera.air_latency_sample_ms() > 0;
+    const double capture = airSeen ? toMs(camera.air_capture_avg_us()) : -1.0;
+    const double encode = airSeen ? toMs(camera.air_encode_avg_us()) : -1.0;
+    const double tx = camera.air_fec_sample_ms() > 0 ? toMs(camera.tx_handoff_avg_us()) : -1.0;
+    const double encoderHandoff = airSeen ? toMs(camera.air_handoff_avg_us()) : -1.0;
+    const double estimatedHandoff = encode >= 0 && tx >= encode ? tx - encode : -1.0;
+    const double combinedTx = encode < 0 ? tx : -1.0;
+    const double handoff = combinedTx >= 0 ? -1.0 : std::max(encoderHandoff, estimatedHandoff);
+
+    const double fec = camera.ground_fec_sample_ms() > 0 ?
+        averageTimingMs(camera.curr_fec_decode_time_avg_min_max()) : -1.0;
+    const bool videoSeen = decoder.rtp_picture_sample_ms() > 0 || decoder.video_timing_sample_ms() > 0;
+    const double parse = videoSeen ? averageTimingMs(decoder.parse_and_enqueue_time()) : -1.0;
+    const double decode = videoSeen ? averageTimingMs(decoder.decode_time()) : -1.0;
+    const double render = videoSeen ? averageTimingMs(decoder.render_queue_and_upload_time()) : -1.0;
+    const double combinedDecode = videoSeen && (decode < 0 || render < 0) ?
+        averageTimingMs(decoder.decode_and_render_time()) : -1.0;
+
+    const bool airHeld = !AOHDSystem::instanceAir().is_alive() ||
+                         (airSeen && !fresh(camera.air_latency_sample_ms())) ||
+                         (tx >= 0 && !fresh(camera.air_fec_sample_ms()));
+    const double videoSample = decoder.video_timing_sample_ms() > 0 ?
+        decoder.video_timing_sample_ms() : decoder.rtp_picture_sample_ms();
+    const bool groundHeld = (fec >= 0 && !fresh(camera.ground_fec_sample_ms())) ||
+                           (videoSeen && !fresh(videoSample));
+    const bool estimated = handoff >= 0 && estimatedHandoff > encoderHandoff;
+    const int flags = (airHeld ? 1 : 0) | (groundHeld ? 2 : 0) | (estimated ? 4 : 0);
+    // Keep the stage order in sync with VideoLatencyMetrics.qml.
+    m_lan_platform_discovery->sendGroundLatency({
+        cameraIndex + 1, flags, capture, encode, handoff, combinedTx, fec, parse,
+        combinedDecode >= 0 ? -1.0 : decode, combinedDecode >= 0 ? -1.0 : render, combinedDecode
+    });
+}
+
 void MavlinkTelemetry::terminate()
 {
     ++m_receive_generation; // Discard deliveries queued by a retired connection.
     m_lan_platform_discovery.reset();
     set_lan_platforms({});
+    set_ground_latency_stations({});
     // first stop any incoming telemetry
     if(m_heartbeat_thread){
         m_heartbeat_thread_run=false;

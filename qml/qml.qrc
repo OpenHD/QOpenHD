@@ -67,6 +67,10 @@ https://github.com/OpenHD
         <file>ui/widgets/VideoBitrateWidgetGeneric.qml</file>
         <file>ui/widgets/VideoPipelineDebugWidget.qml</file>
         <file>ui/widgets/VideoLatencyWidget.qml</file>
+        <file>ui/widgets/VideoLatencyMetrics.qml</file>
+        <file>ui/configpopup/dev/VideoLatencyPanel.qml</file>
+        <file>ui/configpopup/dev/VideoLatencyCard.qml</file>
+        <file>ui/configpopup/dev/VideoLatencyBar.qml</file>
         <file>ui/widgets/LinkUpRSSIWidget.qml</file>
         <file>ui/widgets/SOCStatusWidgetGround.qml</file>
         <file>ui/widgets/SOCStatusWidgetAir.qml</file>

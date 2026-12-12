@@ -22,110 +22,36 @@ BaseWidget {
     widgetActionHeight: 295
 
     readonly property bool secondary: settings.qopenhd_switch_primary_secondary
-    readonly property var camera: secondary ? _cameraStreamModelSecondary : _cameraStreamModelPrimary
-    readonly property var decoder: _decodingStatistics
-    readonly property bool airLive: _ohdSystemAir.is_alive
-    readonly property bool groundLive: _ohdSystemGround.is_alive
-    readonly property string unavailable: qsTr("N/A")
-    property double sampleTime: 0
+    property alias sampleTime: metrics.sampleTime
     property int renderedCount: -1
     property double renderFps: -1
     property double renderedAt: 0
-    readonly property real encoderFps: camera.encoder_fps_sample_ms > 0
-                                      && camera.curr_video_measured_encoder_fps_int > 0
-                                      ? camera.curr_video_measured_encoder_fps_int : -1
-    readonly property real rxFps: decoder.rtp_picture_sample_ms > 0 ? decoder.rtp_picture_fps : -1
-    readonly property bool localVideoSeen: rxFps >= 0 || renderedAt > 0
-    readonly property real txMs: camera.air_fec_sample_ms > 0 && camera.tx_handoff_avg_us >= 0
-                                ? camera.tx_handoff_avg_us / 1000 : -1
-    readonly property bool airTimingSeen: camera.air_latency_sample_ms > 0
-    readonly property real airCaptureMs: airTimingSeen && camera.air_capture_avg_us >= 0
-                                         ? camera.air_capture_avg_us / 1000 : -1
-    readonly property real airEncodeMs: airTimingSeen && camera.air_encode_avg_us >= 0
-                                        ? camera.air_encode_avg_us / 1000 : -1
-    readonly property real airHandoffMs: airTimingSeen && camera.air_handoff_avg_us >= 0
-                                         ? camera.air_handoff_avg_us / 1000 : -1
-    readonly property var airStages: {
-        var encode = widgetGalleryPreview ? 5.2 : airEncodeMs
-        var tx = widgetGalleryPreview ? 8.3 : txMs
-        var radioHandoff = encode >= 0 && tx >= encode ? tx - encode : -1
-        var combinedTx = tx >= 0 && encode < 0
-        return [
-            {label: qsTr("Capture"), color: "#f1d371", ms: widgetGalleryPreview ? 2.4 : airCaptureMs},
-            {label: qsTr("Encode"), color: "#f5ad5d", ms: encode},
-            {label: combinedTx ? qsTr("Encode + TX") : qsTr("Handoff"), color: "#ec8567",
-             ms: combinedTx ? tx : Math.max(radioHandoff, airHandoffMs),
-             estimated: !combinedTx && radioHandoff >= 0 && radioHandoff > airHandoffMs}
-        ]
-    }
-    readonly property var groundStages: {
-        var rx = camera.ground_fec_sample_ms > 0
-                ? averageMs(camera.curr_fec_decode_time_avg_min_max) : -1
-        var parse = localVideoSeen ? averageMs(decoder.parse_and_enqueue_time) : -1
-        var decode = localVideoSeen ? averageMs(decoder.decode_time) : -1
-        var render = localVideoSeen ? averageMs(decoder.render_queue_and_upload_time) : -1
-        var combined = localVideoSeen ? averageMs(decoder.decode_and_render_time) : -1
-        var stages = [
-            {label: qsTr("RX FEC"), color: "#55cba9", ms: widgetGalleryPreview ? 0.4 : rx},
-            {label: qsTr("RTP queue"), color: "#63b6fc", ms: widgetGalleryPreview ? 1.2 : parse}
-        ]
-        if (!widgetGalleryPreview && (decode < 0 || render < 0) && combined >= 0) {
-            stages.push({label: qsTr("Decode + render"), color: "#a99afa", ms: combined})
-        } else {
-            stages.push({label: qsTr("Decode"), color: "#a99afa", ms: widgetGalleryPreview ? 4.5 : decode})
-            stages.push({label: qsTr("Render"), color: "#f589b4", ms: widgetGalleryPreview ? 2.1 : render})
-        }
-        return stages
-    }
-    readonly property real airTotalMs: totalMs(airStages)
-    readonly property real groundTotalMs: totalMs(groundStages)
-    readonly property real trackedTotalMs: airTotalMs < 0 && groundTotalMs < 0
-                                           ? -1 : Math.max(0, airTotalMs) + Math.max(0, groundTotalMs)
-    readonly property real barScaleMs: Math.max(airTotalMs, groundTotalMs, 0)
-    readonly property bool airHeld: !widgetGalleryPreview && airTotalMs >= 0 &&
-                                    (!airLive || (airTimingSeen && !fresh(camera.air_latency_sample_ms)) ||
-                                     (txMs >= 0 && !fresh(camera.air_fec_sample_ms)))
-    readonly property bool groundHeld: !widgetGalleryPreview && groundTotalMs >= 0 &&
-        ((groundStages[0].ms >= 0 && (!groundLive || !fresh(camera.ground_fec_sample_ms))) ||
-         (groundStages.slice(1).some(function(stage) { return stage.ms >= 0 }) &&
-          !(decoder.video_timing_sample_ms > 0 ? fresh(decoder.video_timing_sample_ms)
-             : fresh(decoder.rtp_picture_sample_ms) || fresh(renderedAt))))
-    readonly property var sections: [
-        {label: qsTr("Air"), stages: airStages, total: airTotalMs, held: airHeld},
-        {label: qsTr("Ground"), stages: groundStages, total: groundTotalMs, held: groundHeld}
-    ]
+    readonly property alias camera: metrics.camera
+    readonly property alias decoder: metrics.decoder
+    readonly property alias unavailable: metrics.unavailable
+    readonly property alias encoderFps: metrics.encoderFps
+    readonly property alias rxFps: metrics.rxFps
+    readonly property alias txMs: metrics.txMs
+    readonly property alias airEncodeMs: metrics.airEncodeMs
+    readonly property alias airStages: metrics.airStages
+    readonly property alias groundStages: metrics.groundStages
+    readonly property alias airTotalMs: metrics.airTotalMs
+    readonly property alias groundTotalMs: metrics.groundTotalMs
+    readonly property alias trackedTotalMs: metrics.trackedTotalMs
+    readonly property alias barScaleMs: metrics.barScaleMs
+    readonly property alias airHeld: metrics.airHeld
+    readonly property alias groundHeld: metrics.groundHeld
+    readonly property alias sections: metrics.sections
 
-    function totalMs(stages) {
-        var total = -1
-        for (var i = 0; i < stages.length; ++i) {
-            if (stages[i].ms >= 0)
-                total = Math.max(total, 0) + stages[i].ms
-        }
-        return total
+    VideoLatencyMetrics {
+        id: metrics
+        secondary: widget.secondary
+        widgetGalleryPreview: widget.widgetGalleryPreview
+        renderedAt: widget.renderedAt
     }
 
-    function averageMs(text) {
-        var value = String(text).trim()
-        var match = value.match(/avg\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*(ns|us|µs|μs|ms|s)\b/i)
-                 || value.match(/^(\d+(?:[.,]\d+)?)\s*(ns|us|µs|μs|ms|s)$/i)
-        if (!match)
-            return -1
-        var scale = {ns: 0.000001, us: 0.001, "µs": 0.001, "μs": 0.001, ms: 1, s: 1000}
-        var ms = Number(match[1].replace(",", ".")) * scale[match[2].toLowerCase()]
-        return isFinite(ms) ? ms : -1
-    }
-
-    function formatMs(ms) {
-        if (ms < 0)
-            return unavailable
-        if (ms > 0 && ms < 0.01)
-            return qsTr("<0.01 ms")
-        return qsTr("%1 ms").arg(ms.toFixed(ms < 1 ? 2 : 1))
-    }
-
-    function fresh(timestamp) {
-        return timestamp > 0 && sampleTime - timestamp < 3500
-    }
+    function averageMs(text) { return metrics.averageMs(text) }
+    function formatMs(ms) { return metrics.formatMs(ms) }
 
     function fps(value) {
         return value >= 0 ? Number(value).toFixed(1) : unavailable
