@@ -295,9 +295,9 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
             mavlink_debug_vect_t latency{};
             mavlink_msg_debug_vect_decode(&msg,&latency);
             const std::string name(latency.name, strnlen(latency.name, sizeof(latency.name)));
-            if(name!="OHD_LAT") break;
+            if(name!="OHD_LAT" && name!="OHD_SOF") break;
             const int index=msg.compid==OHD_COMP_ID_AIR_CAMERA_SECONDARY ? 1 : 0;
-            CameraStreamModel::instance(index).update_air_video_latency(latency);
+            CameraStreamModel::instance(index).update_air_video_latency(latency, name=="OHD_SOF");
             consumed=true;
         }break;
         case MAVLINK_MSG_ID_OPENHD_CAMERA_STATUS_AIR:{

@@ -26,9 +26,10 @@ QtObject {
                                          ? camera.air_handoff_avg_us / 1000 : -1
     readonly property real radioMs: camera.wb_video_latency_us >= 0
                                    ? camera.wb_video_latency_us / 1000 : -1
+    readonly property bool captureFromFrameStart: camera.air_capture_from_frame_start === true
     readonly property var stageDescriptions: [
         [qsTr("WiFiBroadcast transit"), "#80c2d6"],
-        [qsTr("Capture"), "#f1d371"],
+        [qsTr("Capture buffer age"), "#f1d371"],
         [qsTr("Encode"), "#f5ad5d"],
         [qsTr("Handoff"), "#ec8567"],
         [qsTr("Encode + TX"), "#ec8567"],
@@ -36,7 +37,8 @@ QtObject {
         [qsTr("RTP queue"), "#63b6fc"],
         [qsTr("Decode"), "#a99afa"],
         [qsTr("Render"), "#f589b4"],
-        [qsTr("Decode + render"), "#a99afa"]
+        [qsTr("Decode + render"), "#a99afa"],
+        [qsTr("CSI / ISP capture"), "#f1d371"]
     ]
 
     function stage(key, ms, estimated) {
@@ -50,7 +52,7 @@ QtObject {
         var radioHandoff = encode >= 0 && tx >= encode ? tx - encode : -1
         var combinedTx = tx >= 0 && encode < 0
         return [
-            stage(1, widgetGalleryPreview ? 2.4 : airCaptureMs),
+            stage(captureFromFrameStart ? 10 : 1, widgetGalleryPreview ? 2.4 : airCaptureMs),
             stage(2, encode),
             stage(combinedTx ? 4 : 3, combinedTx ? tx : Math.max(radioHandoff, airHandoffMs),
                   !combinedTx && radioHandoff >= 0 && radioHandoff > airHandoffMs)
@@ -93,12 +95,16 @@ QtObject {
         {label: qsTr("Ground"), stages: groundStages, total: groundTotalMs, held: groundHeld}
     ]
 
-    // Camera number, held/estimated flags, stages 1–9, radio, and clock uncertainty.
+    // Camera number, flags, stages 1–9, radio, uncertainty, camera FPS, and display Hz.
     // Keep this layout in sync with LanPlatformDiscovery.
-    function snapshot() {
-        var flags = (airHeld ? 1 : 0) | (groundHeld ? 2 : 0) | (airStages[2].estimated ? 4 : 0)
-        var sample = [secondary ? 2 : 1, flags, -1, -1, -1, -1, -1, -1, -1, -1, -1, radioMs, -1]
-        airStages.concat(groundStages).forEach(function(value) { sample[value.key + 1] = value.ms })
+    function snapshot(displayHz) {
+        var flags = (airHeld ? 1 : 0) | (groundHeld ? 2 : 0) | (airStages[2].estimated ? 4 : 0) |
+                    (captureFromFrameStart ? 16 : 0)
+        var sample = [secondary ? 2 : 1, flags, -1, -1, -1, -1, -1, -1, -1, -1, -1, radioMs, -1,
+                      encoderFps, displayHz]
+        airStages.concat(groundStages).forEach(function(value) {
+            sample[value.key === 10 ? 2 : value.key + 1] = value.ms
+        })
         if (radioMs >= 0) {
             sample[1] = (flags & ~4) | (fresh(camera.wb_video_latency_sample_ms) ? 0 : 8)
             sample[4] = airHandoffMs
@@ -110,7 +116,7 @@ QtObject {
 
     function stagesFromSnapshot(sample) {
         var available = sample && sample.length >= 11
-        var radio = available && sample.length === 13 ? sample[11] : -1
+        var radio = available && sample.length >= 13 ? sample[11] : -1
         function read(key) { return available ? sample[key + 1] : -1 }
         var flags = available ? sample[1] : 0
         var handoff = read(4) >= 0 ? 4 : 3
@@ -121,13 +127,16 @@ QtObject {
         else
             ground.push(stage(7, read(7)), stage(8, read(8)))
         return {
-            air: [stage(1, read(1)), stage(2, read(2)), stage(handoff, read(handoff), (flags & 4) !== 0)],
+            air: [stage((flags & 16) !== 0 ? 10 : 1, read(1)), stage(2, read(2)),
+                  stage(handoff, read(handoff), (flags & 4) !== 0)],
             radio: stage(0, radio, radio >= 0),
             ground: ground,
             airHeld: (flags & 1) !== 0,
             groundHeld: (flags & 2) !== 0,
             radioHeld: (flags & 8) !== 0,
-            clockUncertainty: radio >= 0 ? sample[12] : -1
+            clockUncertainty: radio >= 0 ? sample[12] : -1,
+            cameraFps: available && sample.length >= 15 ? sample[13] : -1,
+            displayHz: available && sample.length >= 15 ? sample[14] : -1
         }
     }
 

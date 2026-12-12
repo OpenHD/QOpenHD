@@ -262,25 +262,30 @@ void CameraStreamModel::update_mavlink_openhd_camera_status_air(const mavlink_op
     set_camera_status(msg.cam_status);
 }
 
-void CameraStreamModel::set_air_video_latency(int capture_us, int encode_us, int handoff_us)
+void CameraStreamModel::set_air_video_latency(int capture_us, int encode_us, int handoff_us,
+                                               bool from_frame_start)
 {
+    set_air_capture_from_frame_start(from_frame_start);
     set_air_capture_avg_us(capture_us);
     set_air_encode_avg_us(encode_us);
     set_air_handoff_avg_us(handoff_us);
     set_air_latency_sample_ms(QDateTime::currentMSecsSinceEpoch());
 }
 
-void CameraStreamModel::update_air_video_latency(const mavlink_debug_vect_t& latency)
+void CameraStreamModel::update_air_video_latency(const mavlink_debug_vect_t& latency, bool from_frame_start)
 {
     // OHD_LAT carries microseconds in x (capture), y (encode) and z (handoff).
     // Older senders leave z at zero.
     constexpr float max_latency_us=10'000'000;
-    if(latency.time_usec==0 || latency.time_usec==m_last_air_latency_time_us ||
+    const bool duplicate = latency.time_usec == m_last_air_latency_time_us &&
+                           (!from_frame_start || air_capture_from_frame_start());
+    if(latency.time_usec==0 || duplicate ||
        !(latency.x>=-1 && latency.x<=max_latency_us &&
          latency.y>=0 && latency.y<=max_latency_us)) return;
     m_last_air_latency_time_us=latency.time_usec;
     const int handoff_us=latency.z>0 && latency.z<=max_latency_us ? static_cast<int>(latency.z) : -1;
-    set_air_video_latency(static_cast<int>(latency.x),static_cast<int>(latency.y),handoff_us);
+    set_air_video_latency(static_cast<int>(latency.x), static_cast<int>(latency.y),
+                          handoff_us, from_frame_start);
 }
 
 bool CameraStreamModel::process_openhd_video_latency_message(const std::string& message)

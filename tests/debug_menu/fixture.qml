@@ -16,15 +16,18 @@ Item {
   property int pings:0
   property var ground_latency_stations:[]
   property double video_latency_clock_ms:Date.now()
+  property double video_latency_display_hz:120
   function ping_all_systems(){pings++}
  }
  QtObject {id:settings;property bool qopenhd_switch_primary_secondary:false}
  QtObject {
   id:_cameraStreamModelPrimary
-  property double encoder_fps_sample_ms:0
+  property double encoder_fps_sample_ms:Date.now()
+  property int curr_video_measured_encoder_fps_int:60
   property double air_fec_sample_ms:0
   property double air_latency_sample_ms:Date.now()
   property int air_capture_avg_us:2000
+  property bool air_capture_from_frame_start:true
   property int air_encode_avg_us:4000
   property int air_handoff_avg_us:1000
   property double ground_fec_sample_ms:0
@@ -87,7 +90,11 @@ Item {
    tryCompare(loader,"status",Loader.Ready)
    var view=loader.item
    var local=findChild(view,"localVideoLatency")
-   compare(findChild(local,"latencyTrackedTotal").text,"≈24.0 ms")
+   compare(findChild(local,"latencyTrackedTotal").text,"24.0 ms")
+   verify(!local.partial)
+   verify(findChild(local,"latencyModeledAdditions").visible)
+   fuzzyCompare(local.frameWaitMs,1000/120,0.0001)
+   fuzzyCompare(local.scanoutMs,1000/240,0.0001)
    var bar=findChild(local,"latencyCombinedBar")
    verify(bar.visible)
    compare(bar.segments[bar.segments.length-1].end,24)
@@ -97,6 +104,7 @@ Item {
    var empty=findChild(view,"groundVideoLatency_192.168.1.134")
    compare(first.totalMs,15)
    compare(second.totalMs,27)
+   verify(second.partial)
    verify(!first.held)
    verify(second.held)
    compare(second.metrics.totalMs(second.stages.ground),11)

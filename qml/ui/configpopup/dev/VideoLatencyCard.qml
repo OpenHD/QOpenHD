@@ -14,13 +14,16 @@ AdvancedCard {
     property int detailColumns: 1
 
     readonly property var stages: metrics.stagesFromSnapshot(sample)
-    readonly property var combinedStages: stages.air.concat([stages.radio], stages.ground)
-    readonly property real totalMs: metrics.totalMs(combinedStages)
+    readonly property var measuredStages: stages.air.concat([stages.radio], stages.ground)
+    readonly property real frameWaitMs: stages.cameraFps > 0 ? 500 / stages.cameraFps : -1
+    readonly property real scanoutMs: stages.displayHz > 0 ? 500 / stages.displayHz : -1
+    readonly property real totalMs: metrics.totalMs(measuredStages)
     readonly property bool lastKnown: totalMs >= 0 &&
         (held || stages.airHeld || stages.radioHeld || stages.groundHeld)
-    readonly property bool partial: totalMs >= 0 && combinedStages.some(function(stage) {
-        return stage.ms < 0 && stage.key !== 5
-    })
+    readonly property bool partial: totalMs >= 0 &&
+        (stages.air[0].key !== 10 || measuredStages.some(function(stage) {
+            return stage.ms < 0 && stage.key !== 5
+        }))
 
     height: body.implicitHeight + 2 * contentMargin
     contentMargin: 14
@@ -50,14 +53,23 @@ AdvancedCard {
                     font.family: Typography.family
                     font.pixelSize: Typography.body
                     wrapMode: Text.Wrap
-                    text: card.connectionText || (card.lastKnown ? qsTr("Last known") :
-                          card.partial ? qsTr("Measured subtotal") : qsTr("Video latency"))
+                    text: card.partial ? qsTr("Measured subtotal")
+                          : qsTr("Measured from camera frame start")
+                }
+                Text {
+                    Layout.fillWidth: true
+                    visible: text.length > 0
+                    color: settings_form.secondaryText
+                    font.family: Typography.family
+                    font.pixelSize: Typography.body
+                    wrapMode: Text.Wrap
+                    text: card.connectionText || (card.lastKnown ? qsTr("Last known") : "")
                 }
             }
             Text {
                 objectName: "latencyTrackedTotal"
                 text: card.totalMs < 0 ? card.metrics.unavailable
-                      : (card.stages.radio.ms >= 0 ? "≈" : "") + card.metrics.formatMs(card.totalMs)
+                      : card.metrics.formatMs(card.totalMs)
                 color: settings_form.primaryText
                 font.family: Typography.family
                 font.pixelSize: Math.max(26, Typography.body + 9)
@@ -69,7 +81,7 @@ AdvancedCard {
             objectName: "latencyCombinedBar"
             visible: card.totalMs > 0
             Layout.fillWidth: true
-            stages: card.combinedStages
+            stages: card.measuredStages
             scaleMs: card.totalMs
         }
 
@@ -80,7 +92,7 @@ AdvancedCard {
             columnSpacing: 22
             rowSpacing: 5
             Repeater {
-                model: card.combinedStages
+                model: card.measuredStages
                 delegate: RowLayout {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 200
@@ -110,6 +122,23 @@ AdvancedCard {
                               : card.metrics.formatMs(modelData.ms)
                     }
                 }
+            }
+        }
+        Text {
+            objectName: "latencyModeledAdditions"
+            visible: card.totalMs >= 0 && (card.frameWaitMs >= 0 || card.scanoutMs >= 0)
+            Layout.fillWidth: true
+            color: settings_form.secondaryText
+            font.family: Typography.family
+            font.pixelSize: Typography.body
+            wrapMode: Text.Wrap
+            text: {
+                var additions = []
+                if (card.frameWaitMs >= 0)
+                    additions.push(qsTr("%1 average wait for a camera frame").arg(card.metrics.formatMs(card.frameWaitMs)))
+                if (card.scanoutMs >= 0)
+                    additions.push(qsTr("%1 to screen center at the current refresh rate").arg(card.metrics.formatMs(card.scanoutMs)))
+                return qsTr("Estimated additions outside the measured total · %1").arg(additions.join(" · "))
             }
         }
     }

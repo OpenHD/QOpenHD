@@ -2,6 +2,7 @@
 #include <algorithm>
 
 #include <QDateTime>
+#include <QScreen>
 #include <QLoggingCategory>
 #include <QRegularExpression>
 Q_LOGGING_CATEGORY(mavlinkRoutingLog, "qopenhd.mavlink.unhandled.routing", QtWarningMsg)
@@ -48,6 +49,9 @@ MavlinkTelemetry::MavlinkTelemetry(QObject *parent):QObject(parent)
     auto latencyClock = new QTimer(this);
     connect(latencyClock, &QTimer::timeout, this, [this] {
         const double now = QDateTime::currentMSecsSinceEpoch();
+        const auto* window = QGuiApplication::focusWindow();
+        const auto* screen = window ? window->screen() : QGuiApplication::primaryScreen();
+        set_video_latency_display_hz(screen ? screen->refreshRate() : 0.0);
         set_video_latency_clock_ms(now);
         publish_ground_latency(now);
     });
@@ -148,12 +152,15 @@ void MavlinkTelemetry::publish_ground_latency(double now)
     const bool estimated = link < 0 && handoff >= 0 && estimatedHandoff > encoderHandoff;
     const bool linkHeld = link >= 0 && !fresh(camera.wb_video_latency_sample_ms());
     const int flags = (airHeld ? 1 : 0) | (groundHeld ? 2 : 0) | (estimated ? 4 : 0) |
-                      (linkHeld ? 8 : 0);
+                      (linkHeld ? 8 : 0) |
+                      (camera.air_capture_from_frame_start() ? 16 : 0);
     // Keep the stage order in sync with VideoLatencyMetrics.qml.
     m_lan_platform_discovery->sendGroundLatency({
         cameraIndex + 1, flags, capture, encode, handoff, combinedTx, fec, parse,
         combinedDecode >= 0 ? -1.0 : decode, combinedDecode >= 0 ? -1.0 : render,
-        combinedDecode, link, toMs(camera.wb_video_clock_uncertainty_us())
+        combinedDecode, link, toMs(camera.wb_video_clock_uncertainty_us()),
+        camera.encoder_fps_sample_ms() > 0 ? camera.curr_video_measured_encoder_fps_int() : -1,
+        video_latency_display_hz()
     });
 }
 

@@ -15,17 +15,18 @@ constexpr qint64 retainTimingMs = 60000;
 constexpr int maxDatagramBytes = 384;
 const QByteArray latencyPrefixV1("QOHDLAT1 ");
 const QByteArray latencyPrefixV2("QOHDLAT2 ");
+const QByteArray latencyPrefixV3("QOHDLAT3 ");
 
-// Camera, flags, stages 1–9, then optional radio timing and clock uncertainty.
+// Camera, flags, stages 1–9, optional radio timing/uncertainty, then camera FPS and display Hz.
 // Stage values are milliseconds. -1 denotes a measurement that is unavailable.
 bool validSample(const QJsonArray& sample)
 {
-    if ((sample.size() != 11 && sample.size() != 13) ||
+    if ((sample.size() != 11 && sample.size() != 13 && sample.size() != 15) ||
         (sample[0].toDouble() != 1 && sample[0].toDouble() != 2)) {
         return false;
     }
     const double flags = sample[1].toDouble(-1);
-    const int maxFlags = sample.size() == 13 ? 15 : 7;
+    const int maxFlags = sample.size() == 15 ? 31 : (sample.size() == 13 ? 15 : 7);
     if (flags < 0 || flags > maxFlags || flags != static_cast<int>(flags)) return false;
     for (int i = 2; i < sample.size(); ++i) {
         const double value = sample[i].toDouble(-2);
@@ -58,14 +59,21 @@ void LanPlatformDiscovery::sendGroundLatency(const QVariantList& sample)
     if (!m_clock.isValid()) return;
     const auto values = QJsonArray::fromVariantList(sample);
     if (!validSample(values)) return;
-    auto legacy = values;
-    if (values.size() == 13) {
-        legacy.removeLast();
-        legacy.removeLast();
-        legacy[1] = legacy[1].toInt() & 7;
+    auto v2 = values;
+    if (v2.size() == 15) {
+        v2.removeLast();
+        v2.removeLast();
+        v2[1] = v2[1].toInt() & 15;
     }
-    const auto legacyPayload = latencyPrefixV1 + QJsonDocument(legacy).toJson(QJsonDocument::Compact);
-    const auto payload = latencyPrefixV2 + QJsonDocument(values).toJson(QJsonDocument::Compact);
+    auto v1 = v2;
+    if (v1.size() == 13) {
+        v1.removeLast();
+        v1.removeLast();
+        v1[1] = v1[1].toInt() & 7;
+    }
+    const auto payloadV1 = latencyPrefixV1 + QJsonDocument(v1).toJson(QJsonDocument::Compact);
+    const auto payloadV2 = latencyPrefixV2 + QJsonDocument(v2).toJson(QJsonDocument::Compact);
+    const auto payloadV3 = latencyPrefixV3 + QJsonDocument(values).toJson(QJsonDocument::Compact);
     for (const auto& interface : QNetworkInterface::allInterfaces()) {
         const auto flags = interface.flags();
         if (!flags.testFlag(QNetworkInterface::IsUp) ||
@@ -77,14 +85,19 @@ void LanPlatformDiscovery::sendGroundLatency(const QVariantList& sample)
             if (address.ip().protocol() != QAbstractSocket::IPv4Protocol || address.broadcast().isNull()) {
                 continue;
             }
-            QNetworkDatagram datagram(legacyPayload, address.broadcast(), discoveryPort);
+            QNetworkDatagram datagram(payloadV1, address.broadcast(), discoveryPort);
             datagram.setSender(address.ip(), discoveryPort);
             datagram.setInterfaceIndex(interface.index());
-            m_socket.writeDatagram(datagram);
-            if (values.size() == 13) {
-                datagram.setData(payload);
+            if (values.size() == 15) {
+                datagram.setData(payloadV3);
                 m_socket.writeDatagram(datagram);
             }
+            if (v2.size() == 13) {
+                datagram.setData(payloadV2);
+                m_socket.writeDatagram(datagram);
+            }
+            datagram.setData(payloadV1);
+            m_socket.writeDatagram(datagram);
         }
     }
 }
@@ -104,11 +117,15 @@ void LanPlatformDiscovery::receiveAnnouncements()
         }
         const auto ip = sender.toString();
         if (payload.startsWith(latencyPrefixV1)) {
-            latencyChanged |= receiveLatency(ip, payload.mid(latencyPrefixV1.size()), 11);
+            latencyChanged |= receiveLatency(ip, payload.mid(latencyPrefixV1.size()), 1);
             continue;
         }
         if (payload.startsWith(latencyPrefixV2)) {
-            latencyChanged |= receiveLatency(ip, payload.mid(latencyPrefixV2.size()), 13);
+            latencyChanged |= receiveLatency(ip, payload.mid(latencyPrefixV2.size()), 2);
+            continue;
+        }
+        if (payload.startsWith(latencyPrefixV3)) {
+            latencyChanged |= receiveLatency(ip, payload.mid(latencyPrefixV3.size()), 3);
             continue;
         }
         const auto fields = payload.split(':');
@@ -135,7 +152,7 @@ void LanPlatformDiscovery::receiveAnnouncements()
     if (platformsChanged || latencyChanged) publishLatency();
 }
 
-bool LanPlatformDiscovery::receiveLatency(const QString& ip, const QByteArray& payload, int fields)
+bool LanPlatformDiscovery::receiveLatency(const QString& ip, const QByteArray& payload, int version)
 {
     auto platform = m_platforms.find(ip);
     const auto now = m_clock.elapsed();
@@ -143,12 +160,14 @@ bool LanPlatformDiscovery::receiveLatency(const QString& ip, const QByteArray& p
         now - platform->lastSeen >= expiryMs) {
         return false;
     }
-    if (fields < platform->latency.size() && now - platform->lastLatency < timingFreshMs) {
+    if (version < platform->latencyVersion && now - platform->lastLatency < timingFreshMs) {
         return false;
     }
     const auto sample = QJsonDocument::fromJson(payload).array();
+    const int fields = 9 + 2 * version;
     if (sample.size() != fields || !validSample(sample)) return false;
     platform->latency = sample.toVariantList();
+    platform->latencyVersion = version;
     platform->lastLatency = now;
     return true;
 }
