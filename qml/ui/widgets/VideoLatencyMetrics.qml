@@ -24,6 +24,8 @@ QtObject {
                                         ? camera.air_encode_avg_us / 1000 : -1
     readonly property real airHandoffMs: airTimingSeen && camera.air_handoff_avg_us >= 0
                                          ? camera.air_handoff_avg_us / 1000 : -1
+    readonly property real radioMs: camera.wb_video_latency_us >= 0
+                                   ? camera.wb_video_latency_us / 1000 : -1
     readonly property var stageDescriptions: [
         [qsTr("WiFiBroadcast transit"), "#80c2d6"],
         [qsTr("Capture"), "#f1d371"],
@@ -91,31 +93,41 @@ QtObject {
         {label: qsTr("Ground"), stages: groundStages, total: groundTotalMs, held: groundHeld}
     ]
 
-    // Camera number, held/estimated flags, then stages 1–9 in milliseconds.
+    // Camera number, held/estimated flags, stages 1–9, radio, and clock uncertainty.
     // Keep this layout in sync with LanPlatformDiscovery.
     function snapshot() {
         var flags = (airHeld ? 1 : 0) | (groundHeld ? 2 : 0) | (airStages[2].estimated ? 4 : 0)
-        var sample = [secondary ? 2 : 1, flags, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+        var sample = [secondary ? 2 : 1, flags, -1, -1, -1, -1, -1, -1, -1, -1, -1, radioMs, -1]
         airStages.concat(groundStages).forEach(function(value) { sample[value.key + 1] = value.ms })
+        if (radioMs >= 0) {
+            sample[1] = (flags & ~4) | (fresh(camera.wb_video_latency_sample_ms) ? 0 : 8)
+            sample[4] = airHandoffMs
+            sample[5] = -1
+            sample[12] = camera.wb_video_clock_uncertainty_us / 1000
+        }
         return sample
     }
 
     function stagesFromSnapshot(sample) {
-        var available = sample && sample.length === 11
+        var available = sample && sample.length >= 11
+        var radio = available && sample.length === 13 ? sample[11] : -1
         function read(key) { return available ? sample[key + 1] : -1 }
         var flags = available ? sample[1] : 0
         var handoff = read(4) >= 0 ? 4 : 3
-        var ground = [stage(5, read(5)), stage(6, read(6))]
+        var ground = radio < 0 ? [stage(5, read(5)), stage(6, read(6))]
+                               : [stage(6, read(6))]
         if (read(9) >= 0)
             ground.push(stage(9, read(9)))
         else
             ground.push(stage(7, read(7)), stage(8, read(8)))
         return {
             air: [stage(1, read(1)), stage(2, read(2)), stage(handoff, read(handoff), (flags & 4) !== 0)],
-            radio: stage(0, -1),
+            radio: stage(0, radio, radio >= 0),
             ground: ground,
             airHeld: (flags & 1) !== 0,
-            groundHeld: (flags & 2) !== 0
+            groundHeld: (flags & 2) !== 0,
+            radioHeld: (flags & 8) !== 0,
+            clockUncertainty: radio >= 0 ? sample[12] : -1
         }
     }
 

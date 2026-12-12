@@ -77,6 +77,9 @@ public:
     L_RO_PROP(int,air_encode_avg_us,set_air_encode_avg_us,-1)
     L_RO_PROP(int,air_handoff_avg_us,set_air_handoff_avg_us,-1)
     L_RO_PROP(double,air_latency_sample_ms,set_air_latency_sample_ms,0.0)
+    L_RO_PROP(int,wb_video_latency_us,set_wb_video_latency_us,-1)
+    L_RO_PROP(int,wb_video_clock_uncertainty_us,set_wb_video_clock_uncertainty_us,-1)
+    L_RO_PROP(double,wb_video_latency_sample_ms,set_wb_video_latency_sample_ms,0.0)
     L_RO_PROP(double,ground_fec_sample_ms,set_ground_fec_sample_ms,0.0)
     // Used to show the user a visual indication that the set and measured encoder bitrate are far apart
     // 0 - all okay, 1= bitrate is too low (yellow), 2= bitrate is too high (red)
@@ -124,6 +127,7 @@ public:
     void update_mavlink_openhd_camera_status_air(const mavlink_openhd_camera_status_air_t & msg);
     void update_air_video_latency(const mavlink_debug_vect_t& latency);
     static bool process_openhd_video_latency_message(const std::string& message);
+    static bool process_wb_video_latency(const std::string& message);
     static bool process_openhd_pipeline_debug_message(const std::string& message);
 private:
     void set_air_video_latency(int capture_us, int encode_us, int handoff_us);

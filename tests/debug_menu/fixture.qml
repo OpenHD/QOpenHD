@@ -28,6 +28,9 @@ Item {
   property int air_encode_avg_us:4000
   property int air_handoff_avg_us:1000
   property double ground_fec_sample_ms:0
+  property int wb_video_latency_us:9000
+  property int wb_video_clock_uncertainty_us:1000
+  property double wb_video_latency_sample_ms:Date.now()
  }
  property var _cameraStreamModelSecondary:_cameraStreamModelPrimary
  QtObject {
@@ -77,27 +80,30 @@ Item {
    var loader=findChild(page,"debugLatencyPage")
    _mavlinkTelemetry.ground_latency_stations=[
     {ip:"192.168.1.132",connected:true,fresh:true,sample:[1,0,2,4,1,-1,1,1,2,4,-1]},
-    {ip:"192.168.1.133",connected:true,fresh:false,sample:[2,0,2,-1,-1,6,1,2,-1,-1,9]},
+    {ip:"192.168.1.133",connected:true,fresh:false,sample:[2,0,2,-1,6,-1,1,2,-1,-1,9,8,2]},
     {ip:"192.168.1.134",connected:true,fresh:false,sample:[]}
    ]
    tabs.currentIndex=3
    tryCompare(loader,"status",Loader.Ready)
    var view=loader.item
    var local=findChild(view,"localVideoLatency")
-   compare(findChild(local,"latencyTrackedTotal").text,"15.0 ms")
-   verify(findChild(local,"latencyCombinedBar"))
-   verify(findChild(local,"latencySplitBar0"))
-   verify(findChild(local,"latencySplitBar1"))
+   compare(findChild(local,"latencyTrackedTotal").text,"≈24.0 ms")
+   var bar=findChild(local,"latencyCombinedBar")
+   verify(bar.visible)
+   compare(bar.segments[bar.segments.length-1].end,24)
+   verify(!findChild(local,"latencySplitBar0"))
    var first=findChild(view,"groundVideoLatency_192.168.1.132")
    var second=findChild(view,"groundVideoLatency_192.168.1.133")
    var empty=findChild(view,"groundVideoLatency_192.168.1.134")
    compare(first.totalMs,15)
-   compare(second.totalMs,20)
+   compare(second.totalMs,27)
    verify(!first.held)
    verify(second.held)
-   compare(second.groundMs,12)
-   compare(second.stages.radio.ms,-1)
+   compare(second.metrics.totalMs(second.stages.ground),11)
+   compare(second.stages.radio.ms,8)
+   compare(second.stages.clockUncertainty,2)
    compare(empty.totalMs,-1)
+   verify(!findChild(empty,"latencyCombinedBar").visible)
    tryVerify(function() {
     return local.height > 100 && first.y >= local.y + local.height &&
      second.y >= first.y + first.height && view.contentHeight >= empty.y + empty.height

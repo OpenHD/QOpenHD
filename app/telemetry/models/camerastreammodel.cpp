@@ -297,6 +297,24 @@ bool CameraStreamModel::process_openhd_video_latency_message(const std::string& 
     return true;
 }
 
+bool CameraStreamModel::process_wb_video_latency(const std::string& message)
+{
+    if (message.rfind("OHDRF", 0) != 0) return false;
+    static const std::regex pattern(R"(^OHDRF([01]) ([0-9]{1,7}) ([0-9]{1,5})$)");
+    std::smatch match;
+    if (std::regex_match(message, match, pattern)) {
+        const int latency = std::stoi(match[2].str());
+        const int uncertainty = std::stoi(match[3].str());
+        if (latency <= 2000000 && uncertainty <= 15000) {
+            auto& camera = instance(std::stoi(match[1].str()));
+            camera.set_wb_video_latency_us(latency);
+            camera.set_wb_video_clock_uncertainty_us(uncertainty);
+            camera.set_wb_video_latency_sample_ms(QDateTime::currentMSecsSinceEpoch());
+        }
+    }
+    return true;
+}
+
 bool CameraStreamModel::process_openhd_pipeline_debug_message(const std::string& message)
 {
     static const std::regex pipeline_chunk_regex(R"(^OHDPIPE([01]) ([0-9]+)/([0-9]+) (.*)$)");

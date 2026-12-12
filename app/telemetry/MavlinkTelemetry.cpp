@@ -123,8 +123,11 @@ void MavlinkTelemetry::publish_ground_latency(double now)
     const double tx = camera.air_fec_sample_ms() > 0 ? toMs(camera.tx_handoff_avg_us()) : -1.0;
     const double encoderHandoff = airSeen ? toMs(camera.air_handoff_avg_us()) : -1.0;
     const double estimatedHandoff = encode >= 0 && tx >= encode ? tx - encode : -1.0;
-    const double combinedTx = encode < 0 ? tx : -1.0;
-    const double handoff = combinedTx >= 0 ? -1.0 : std::max(encoderHandoff, estimatedHandoff);
+    const double link = toMs(camera.wb_video_latency_us());
+    const double combinedTx = encode < 0 && link < 0 ? tx : -1.0;
+    // The transport measurement already includes the TX queue and FEC.
+    const double handoff = link >= 0 ? encoderHandoff :
+        (combinedTx >= 0 ? -1.0 : std::max(encoderHandoff, estimatedHandoff));
 
     const double fec = camera.ground_fec_sample_ms() > 0 ?
         averageTimingMs(camera.curr_fec_decode_time_avg_min_max()) : -1.0;
@@ -142,12 +145,15 @@ void MavlinkTelemetry::publish_ground_latency(double now)
         decoder.video_timing_sample_ms() : decoder.rtp_picture_sample_ms();
     const bool groundHeld = (fec >= 0 && !fresh(camera.ground_fec_sample_ms())) ||
                            (videoSeen && !fresh(videoSample));
-    const bool estimated = handoff >= 0 && estimatedHandoff > encoderHandoff;
-    const int flags = (airHeld ? 1 : 0) | (groundHeld ? 2 : 0) | (estimated ? 4 : 0);
+    const bool estimated = link < 0 && handoff >= 0 && estimatedHandoff > encoderHandoff;
+    const bool linkHeld = link >= 0 && !fresh(camera.wb_video_latency_sample_ms());
+    const int flags = (airHeld ? 1 : 0) | (groundHeld ? 2 : 0) | (estimated ? 4 : 0) |
+                      (linkHeld ? 8 : 0);
     // Keep the stage order in sync with VideoLatencyMetrics.qml.
     m_lan_platform_discovery->sendGroundLatency({
         cameraIndex + 1, flags, capture, encode, handoff, combinedTx, fec, parse,
-        combinedDecode >= 0 ? -1.0 : decode, combinedDecode >= 0 ? -1.0 : render, combinedDecode
+        combinedDecode >= 0 ? -1.0 : decode, combinedDecode >= 0 ? -1.0 : render,
+        combinedDecode, link, toMs(camera.wb_video_clock_uncertainty_us())
     });
 }
 

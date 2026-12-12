@@ -370,7 +370,7 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
                    !CameraStreamModel::process_openhd_pipeline_debug_message(tmp.message)){
                     LogMessagesModel::instanceOHDAir().addLogMessage("OHD[A]",tmp.message.c_str(),tmp.level);
                 }
-             }else{
+             }else if(!CameraStreamModel::process_wb_video_latency(tmp.message)){
                 LogMessagesModel::instanceGround().addLogMessage("OHD[G]",tmp.message.c_str(),tmp.level);
              }
              // Notify user in HUD of external device connect / disconnect events

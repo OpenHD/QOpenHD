@@ -25,7 +25,7 @@ private:
     void expireAnnouncements();
     void publish();
     void publishLatency();
-    bool receiveLatency(const QString& ip, const QByteArray& payload);
+    bool receiveLatency(const QString& ip, const QByteArray& payload, int fields);
 
     std::function<void(const QVariantList&)> m_onChanged;
     std::function<void(const QVariantList&)> m_onLatencyChanged;
