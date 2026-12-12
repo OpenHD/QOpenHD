@@ -63,6 +63,7 @@ Item {
         id: _decodingStatistics
         property double rtp_picture_fps: 57
         property double rtp_picture_sample_ms: 0
+        property double video_timing_sample_ms: 0
         property int n_rendered_frames: 0
         property string parse_and_enqueue_time: "1 ms"
         property string decode_time: "2 ms"
@@ -124,10 +125,12 @@ Item {
             compare(widget.airStages[2].ms, 0.5)
             verify(!widget.airStages[2].estimated)
             widget.sampleTime = now + 4000
-            compare(widget.airTotalMs, -1)
+            compare(widget.airTotalMs, 7.5)
+            verify(widget.airHeld)
             compare(widget.groundTotalMs, -1)
-            compare(widget.trackedTotalMs, -1)
+            compare(widget.trackedTotalMs, 7.5)
             _cameraStreamModelPrimary.air_latency_sample_ms = 0
+            _cameraStreamModelPrimary.air_fec_sample_ms = 0
             _cameraStreamModelPrimary.air_handoff_avg_us = -1
             _cameraStreamModelPrimary.tx_handoff_avg_us = 6000
         }
@@ -146,11 +149,12 @@ Item {
             compare(widget.encoderFps, 29)
             compare(widget.renderFps, -1)
             widget.sampleTime = now + 4000
-            compare(widget.encoderFps, -1)
-            compare(widget.rxFps, -1)
+            compare(widget.encoderFps, 29)
+            compare(widget.rxFps, 57)
             compare(widget.txMs, -1)
             compare(widget.airTotalMs, -1)
-            compare(widget.groundTotalMs, -1)
+            compare(widget.groundTotalMs, 5)
+            verify(widget.groundHeld)
         }
 
         function test_milliseconds_and_nonoverlapping_stages() {
@@ -187,6 +191,15 @@ Item {
             compare(widget.groundStages.length, 3)
             compare(widget.groundStages[2].ms, 4)
             compare(widget.groundTotalMs, 6)
+            _decodingStatistics.video_timing_sample_ms = now
+            widget.sampleTime = now + 5000
+            _decodingStatistics.rtp_picture_sample_ms = now + 5000
+            verify(widget.groundHeld)
+            compare(widget.groundTotalMs, 6)
+            _cameraStreamModelPrimary.ground_fec_sample_ms = now + 5000
+            _decodingStatistics.video_timing_sample_ms = now + 5000
+            verify(!widget.groundHeld)
+            _decodingStatistics.video_timing_sample_ms = 0
         }
     }
 }

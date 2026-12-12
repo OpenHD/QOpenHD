@@ -31,19 +31,19 @@ BaseWidget {
     property int renderedCount: -1
     property double renderFps: -1
     property double renderedAt: 0
-    readonly property real encoderFps: airLive && fresh(camera.encoder_fps_sample_ms)
+    readonly property real encoderFps: camera.encoder_fps_sample_ms > 0
                                       && camera.curr_video_measured_encoder_fps_int > 0
                                       ? camera.curr_video_measured_encoder_fps_int : -1
-    readonly property real rxFps: fresh(decoder.rtp_picture_sample_ms) ? decoder.rtp_picture_fps : -1
-    readonly property bool localVideoLive: rxFps >= 0 || fresh(renderedAt)
-    readonly property real txMs: airLive && fresh(camera.air_fec_sample_ms) && camera.tx_handoff_avg_us >= 0
+    readonly property real rxFps: decoder.rtp_picture_sample_ms > 0 ? decoder.rtp_picture_fps : -1
+    readonly property bool localVideoSeen: rxFps >= 0 || renderedAt > 0
+    readonly property real txMs: camera.air_fec_sample_ms > 0 && camera.tx_handoff_avg_us >= 0
                                 ? camera.tx_handoff_avg_us / 1000 : -1
-    readonly property bool airTimingFresh: airLive && fresh(camera.air_latency_sample_ms)
-    readonly property real airCaptureMs: airTimingFresh && camera.air_capture_avg_us >= 0
+    readonly property bool airTimingSeen: camera.air_latency_sample_ms > 0
+    readonly property real airCaptureMs: airTimingSeen && camera.air_capture_avg_us >= 0
                                          ? camera.air_capture_avg_us / 1000 : -1
-    readonly property real airEncodeMs: airTimingFresh && camera.air_encode_avg_us >= 0
+    readonly property real airEncodeMs: airTimingSeen && camera.air_encode_avg_us >= 0
                                         ? camera.air_encode_avg_us / 1000 : -1
-    readonly property real airHandoffMs: airTimingFresh && camera.air_handoff_avg_us >= 0
+    readonly property real airHandoffMs: airTimingSeen && camera.air_handoff_avg_us >= 0
                                          ? camera.air_handoff_avg_us / 1000 : -1
     readonly property var airStages: {
         var encode = widgetGalleryPreview ? 5.2 : airEncodeMs
@@ -59,12 +59,12 @@ BaseWidget {
         ]
     }
     readonly property var groundStages: {
-        var rx = groundLive && fresh(camera.ground_fec_sample_ms)
+        var rx = camera.ground_fec_sample_ms > 0
                 ? averageMs(camera.curr_fec_decode_time_avg_min_max) : -1
-        var parse = localVideoLive ? averageMs(decoder.parse_and_enqueue_time) : -1
-        var decode = localVideoLive ? averageMs(decoder.decode_time) : -1
-        var render = localVideoLive ? averageMs(decoder.render_queue_and_upload_time) : -1
-        var combined = localVideoLive ? averageMs(decoder.decode_and_render_time) : -1
+        var parse = localVideoSeen ? averageMs(decoder.parse_and_enqueue_time) : -1
+        var decode = localVideoSeen ? averageMs(decoder.decode_time) : -1
+        var render = localVideoSeen ? averageMs(decoder.render_queue_and_upload_time) : -1
+        var combined = localVideoSeen ? averageMs(decoder.decode_and_render_time) : -1
         var stages = [
             {label: qsTr("RX FEC"), color: "#55cba9", ms: widgetGalleryPreview ? 0.4 : rx},
             {label: qsTr("RTP queue"), color: "#63b6fc", ms: widgetGalleryPreview ? 1.2 : parse}
@@ -82,9 +82,17 @@ BaseWidget {
     readonly property real trackedTotalMs: airTotalMs < 0 && groundTotalMs < 0
                                            ? -1 : Math.max(0, airTotalMs) + Math.max(0, groundTotalMs)
     readonly property real barScaleMs: Math.max(airTotalMs, groundTotalMs, 0)
+    readonly property bool airHeld: !widgetGalleryPreview && airTotalMs >= 0 &&
+                                    (!airLive || (airTimingSeen && !fresh(camera.air_latency_sample_ms)) ||
+                                     (txMs >= 0 && !fresh(camera.air_fec_sample_ms)))
+    readonly property bool groundHeld: !widgetGalleryPreview && groundTotalMs >= 0 &&
+        ((groundStages[0].ms >= 0 && (!groundLive || !fresh(camera.ground_fec_sample_ms))) ||
+         (groundStages.slice(1).some(function(stage) { return stage.ms >= 0 }) &&
+          !(decoder.video_timing_sample_ms > 0 ? fresh(decoder.video_timing_sample_ms)
+             : fresh(decoder.rtp_picture_sample_ms) || fresh(renderedAt))))
     readonly property var sections: [
-        {label: qsTr("Air"), stages: airStages, total: airTotalMs},
-        {label: qsTr("Ground"), stages: groundStages, total: groundTotalMs}
+        {label: qsTr("Air"), stages: airStages, total: airTotalMs, held: airHeld},
+        {label: qsTr("Ground"), stages: groundStages, total: groundTotalMs, held: groundHeld}
     ]
 
     function totalMs(stages) {
@@ -116,7 +124,7 @@ BaseWidget {
     }
 
     function fresh(timestamp) {
-        return timestamp > 0 && Math.abs(sampleTime - timestamp) < 3500
+        return timestamp > 0 && sampleTime - timestamp < 3500
     }
 
     function fps(value) {
@@ -137,13 +145,13 @@ BaseWidget {
             var now = Date.now()
             var elapsed = now - widget.sampleTime
             var count = widget.decoder.n_rendered_frames
-            widget.renderFps = count >= 0 && widget.renderedCount >= 0
-                            && count >= widget.renderedCount && elapsed > 0
-                             ? (count - widget.renderedCount) * 1000 / elapsed : -1
-            if (widget.renderFps > 0)
+            if (widget.renderedCount >= 0 && count > widget.renderedCount && elapsed > 0) {
+                widget.renderFps = (count - widget.renderedCount) * 1000 / elapsed
                 widget.renderedAt = now
-            else if (count < 0 || count < widget.renderedCount)
+            } else if (count < 0 || count < widget.renderedCount) {
+                widget.renderFps = -1
                 widget.renderedAt = 0
+            }
             widget.renderedCount = count
             widget.sampleTime = now
         }
@@ -236,7 +244,9 @@ BaseWidget {
                         Layout.fillWidth: true
                         Text {
                             Layout.fillWidth: true
-                            text: section.sectionData.label
+                            text: section.sectionData.held
+                                  ? qsTr("%1 · Last known").arg(section.sectionData.label)
+                                  : section.sectionData.label
                             color: "#d4e0ea"
                             font.bold: true
                             font.pixelSize: 11

@@ -36,6 +36,7 @@ class DecodingStatistcs : public QObject
     L_RO_PROP(QString, estimate_rtp_fps, set_estimate_rtp_fps, "-1")
     L_RO_PROP(double, rtp_picture_fps, set_rtp_picture_fps, -1.0)
     L_RO_PROP(double, rtp_picture_sample_ms, set_rtp_picture_sample_ms, 0.0)
+    L_RO_PROP(double, video_timing_sample_ms, set_video_timing_sample_ms, 0.0)
     L_RO_PROP(QString, estimate_keyframe_interval, set_estimate_keyframe_interval, "N/A")
     // Not link related - n frame(s) we had to drop since the decoder cannot keep up with
     // the data stream that is provided to it

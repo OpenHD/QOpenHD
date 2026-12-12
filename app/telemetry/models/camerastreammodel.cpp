@@ -199,12 +199,11 @@ void CameraStreamModel::update_mavlink_openhd_camera_status_air(const mavlink_op
     }
     set_curr_set_video_fps_int(msg.stream_fps);
     set_curr_set_video_fps(fps_to_qstring(msg.stream_fps));
-    set_encoder_fps_sample_ms(QDateTime::currentMSecsSinceEpoch());
     if(msg.dummy1 > 0){
+        set_encoder_fps_sample_ms(QDateTime::currentMSecsSinceEpoch());
         set_curr_video_measured_encoder_fps_int(msg.dummy1);
         set_curr_video_measured_encoder_fps(fps_to_qstring(msg.dummy1));
     }else{
-        set_curr_video_measured_encoder_fps_int(0);
         set_curr_video_measured_encoder_fps("N/A");
     }
     //qDebug()<<"X:"<<(int)msg.cam_type;
@@ -344,8 +343,10 @@ void CameraStreamModel::update_mavlink_openhd_stats_wb_video_air_fec_performance
         Telemetryutil::min_max_avg_to_string(msg.curr_fec_block_size_min,msg.curr_fec_block_size_max,msg.curr_fec_block_size_avg));
     set_curr_time_until_tx_min_max_avg(
         Telemetryutil::us_min_max_avg_to_string(msg.curr_tx_delay_min_us,msg.curr_tx_delay_max_us,msg.curr_tx_delay_avg_us));
-    set_tx_handoff_avg_us(msg.curr_tx_delay_max_us > 0 ? msg.curr_tx_delay_avg_us : -1);
-    set_air_fec_sample_ms(QDateTime::currentMSecsSinceEpoch());
+    if (msg.curr_tx_delay_max_us > 0) {
+        set_tx_handoff_avg_us(msg.curr_tx_delay_avg_us);
+        set_air_fec_sample_ms(QDateTime::currentMSecsSinceEpoch());
+    }
 }
 
 void CameraStreamModel::update_mavlink_openhd_stats_wb_video_ground(const mavlink_openhd_stats_wb_video_ground_t &msg)
@@ -364,6 +365,7 @@ void CameraStreamModel::update_mavlink_openhd_stats_wb_video_ground(const mavlin
 
 void CameraStreamModel::update_mavlink_openhd_stats_wb_video_ground_fec_performance(const mavlink_openhd_stats_wb_video_ground_fec_performance_t &msg)
 {
+    if (msg.curr_fec_decode_time_max_us == 0) return;
     set_curr_fec_decode_time_avg_min_max(
         Telemetryutil::us_min_max_avg_to_string(msg.curr_fec_decode_time_min_us,msg.curr_fec_decode_time_max_us,msg.curr_fec_decode_time_avg_us));
     set_ground_fec_sample_ms(QDateTime::currentMSecsSinceEpoch());

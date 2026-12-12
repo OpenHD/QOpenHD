@@ -106,9 +106,12 @@ void NxpVideoController::refresh() {
         const auto stage = [&timing](uint64_t total) {
             return timing.samples ? QString::number(total / (1000.0 * timing.samples), 'f', 3) + " ms" : QStringLiteral("?");
         };
-        stats.set_parse_and_enqueue_time(stage(timing.queueUs));
-        stats.set_decode_time(stage(timing.decodeUs));
-        stats.set_render_queue_and_upload_time(stage(timing.renderUs));
+        if (timing.samples) {
+            stats.set_parse_and_enqueue_time(stage(timing.queueUs));
+            stats.set_decode_time(stage(timing.decodeUs));
+            stats.set_render_queue_and_upload_time(stage(timing.renderUs));
+            stats.set_video_timing_sample_ms(QDateTime::currentMSecsSinceEpoch());
+        }
         if (qEnvironmentVariableIntValue("QOPENHD_NXP_VIDEO_STATS")) {
             const auto shown = presenter_->presented.load();
             qWarning() << "Native stats: decoded" << input_->decoded.load() << "input-dropped" << input_->dropped.load()
@@ -139,7 +142,12 @@ void NxpVideoController::refresh() {
     input_.reset();
     lastPictureCount_ = 0;
     lastRxSampleUs_ = 0;
-    DecodingStatistcs::instance().set_rtp_picture_sample_ms(0);
+    auto& stats = DecodingStatistcs::instance();
+    stats.set_rtp_picture_sample_ms(0);
+    stats.set_video_timing_sample_ms(0);
+    stats.set_parse_and_enqueue_time("?");
+    stats.set_decode_time("?");
+    stats.set_render_queue_and_upload_time("?");
     (void)presenter_->takeTiming();
 #ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
     recorder_->clearVideo();
