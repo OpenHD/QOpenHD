@@ -52,6 +52,7 @@ class FleetControlLte : public QObject {
   Q_INVOKABLE void saveStreams(const QString& craftId, bool mavlink,
                                bool video1, bool video2);
   Q_INVOKABLE void setTransmission(const QString& craftId, bool enabled);
+  void uploadSupportLogs(const QJsonObject& document);
 
   bool online() const { return m_online; }
   QVariantList settingsBackups() const { return m_settings_backups; }
@@ -80,13 +81,14 @@ class FleetControlLte : public QObject {
   void statusChanged();
   void npuLicensedChanged();
   void settingsBackupReady(QVariantMap document);
+  void supportLogsUploaded(const QJsonObject& response, const QString& error);
 
  private:
   using ReplyHandler =
       std::function<void(const QJsonObject&, int, const QString&)>;
 
   void request(const QByteArray& method, const QString& path,
-               const QJsonObject& body, ReplyHandler handler);
+               const QJsonObject& body, ReplyHandler handler, bool reportSessionChange = false);
   void setBusy(bool value);
   void setStatusText(const QString& value);
   void clearSession();

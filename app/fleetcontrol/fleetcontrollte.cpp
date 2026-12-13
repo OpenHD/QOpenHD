@@ -250,7 +250,7 @@ QString FleetControlLte::responseError(const QJsonObject& object,
 }
 
 void FleetControlLte::request(const QByteArray& method, const QString& path,
-                              const QJsonObject& body, ReplyHandler handler) {
+                              const QJsonObject& body, ReplyHandler handler, bool reportSessionChange) {
   QNetworkRequest networkRequest(QUrl(m_endpoint + path));
   networkRequest.setTransferTimeout(30000);
   networkRequest.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
@@ -264,8 +264,9 @@ void FleetControlLte::request(const QByteArray& method, const QString& path,
   else reply = m_network.sendCustomRequest(networkRequest, method, payload);
   const auto generation = m_session_generation;
   connect(reply, &QNetworkReply::finished, this,
-          [this, reply, generation, handler = std::move(handler)]() {
+          [this, reply, generation, handler = std::move(handler), reportSessionChange]() {
     if (generation != m_session_generation) {
+      if (reportSessionChange) handler({}, 401, tr("The FleetControl session changed."));
       reply->deleteLater();
       return;
     }
@@ -290,6 +291,21 @@ void FleetControlLte::request(const QByteArray& method, const QString& path,
     handler(object, status, error);
     reply->deleteLater();
   });
+}
+
+void FleetControlLte::uploadSupportLogs(const QJsonObject& document) {
+  request("POST", QStringLiteral("/api/support-logs"), document,
+          [this](const QJsonObject& response, int status, const QString& error) {
+    if (status == 201 && error.isEmpty()) {
+      emit supportLogsUploaded(response, {});
+    } else if (status == 0) {
+      emit supportLogsUploaded({}, tr("Could not reach OpenHD.tech. Switch to a network with internet access and retry this bundle."));
+    } else {
+      emit supportLogsUploaded({}, responseError(response,
+          status == 401 ? tr("Sign in to FleetControl and try again.")
+                        : tr("Could not upload the logs to OpenHD.tech. Try again.")));
+    }
+  }, true);
 }
 
 void FleetControlLte::login(const QString& username, const QString& password) {

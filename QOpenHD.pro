@@ -198,6 +198,7 @@ SOURCES += \
     app/adsb/qmlobjectlistmodel.cpp \
     app/logging/hudlogmessagesmodel.cpp \
     app/logging/logmessagesmodel.cpp \
+    app/logging/supportlogs.cpp \
     app/map/offlinemaptileprovider.cpp \
     app/map/offlinemapbuilder.cpp \
     app/fleetcontrol/fleetcontrollte.cpp \
@@ -224,6 +225,7 @@ HEADERS += \
     app/logging/hudlogmessagesmodel.h \
     app/logging/loghelper.h \
     app/logging/logmessagesmodel.h \
+    app/logging/supportlogs.h \
     app/map/offlinemaptileprovider.h \
     app/map/offlinemapbuilder.h \
     app/fleetcontrol/fleetcontrollte.h \

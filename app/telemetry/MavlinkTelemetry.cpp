@@ -7,6 +7,7 @@
 Q_LOGGING_CATEGORY(mavlinkRoutingLog, "qopenhd.mavlink.unhandled.routing", QtWarningMsg)
 
 #include "MavlinkTelemetry.h"
+#include "logging/supportlogs.h"
 #include "tutil/openhd_defines.hpp"
 #include "adsb/adsbvehiclemanager.h"
 
@@ -202,6 +203,13 @@ bool MavlinkTelemetry::has_active_tcp_connection() const
            (m_tcp_connection_custom && m_tcp_connection_custom->threadsafe_is_alive());
 }
 
+bool MavlinkTelemetry::is_direct_air_connection() const
+{
+    return AOHDSystem::instanceAir().is_alive() &&
+           !AOHDSystem::instanceGround().is_alive() &&
+           has_active_tcp_connection();
+}
+
 bool MavlinkTelemetry::sendMessage(mavlink_message_t msg){
     if (UiSimulator::isActive()) return false; // Never transmit simulator actions.
     const auto sys_id=QOpenHDMavlinkHelper::get_own_sys_id();
@@ -210,20 +218,21 @@ bool MavlinkTelemetry::sendMessage(mavlink_message_t msg){
         // probably a programming error, the message was not packed with the right sys id
         qDebug()<<"WARN Sending message with sys id:"<<msg.sysid<<" instead of"<<sys_id;
     }
-    if(msg.compid!=comp_id){
+    if (msg.compid != comp_id && !(msg.msgid == MAVLINK_MSG_ID_FILE_TRANSFER_PROTOCOL &&
+                                  msg.compid == SupportLogs::ClientComponent)) {
         // probably a programming error, the message was not packed with the right comp id
         qDebug()<<"WARN Sending message with comp id:"<<msg.compid<<" instead of"<<comp_id;
     }
     // Prefer udp
-    if(m_udp_connection->threadsafe_is_alive()){
+    if(m_udp_connection && m_udp_connection->threadsafe_is_alive()){
         m_udp_connection->send_message(msg);
         return true;
     }else{
-        if(m_tcp_connection_wifi_hs->threadsafe_is_alive()){
+        if(m_tcp_connection_wifi_hs && m_tcp_connection_wifi_hs->threadsafe_is_alive()){
             m_tcp_connection_wifi_hs->send_message(msg);
-        }else if(m_tcp_connection_eth_hs->threadsafe_is_alive()){
+        }else if(m_tcp_connection_eth_hs && m_tcp_connection_eth_hs->threadsafe_is_alive()){
             m_tcp_connection_eth_hs->send_message(msg);
-        }else if(m_tcp_connection_custom->threadsafe_is_alive()){
+        }else if(m_tcp_connection_custom && m_tcp_connection_custom->threadsafe_is_alive()){
             m_tcp_connection_custom->send_message(msg);
         }else{
             qDebug()<<"No connection currently alive";
@@ -280,6 +289,17 @@ void MavlinkTelemetry::process_mavlink_message(const mavlink_message_t& msg, uin
     //qDebug()<<"MavlinkTelemetry::onProcessMavlinkMessage"<<msg.msgid;
     const int source_sysid=msg.sysid;
     const int source_compid=msg.compid;
+    if (msg.msgid == MAVLINK_MSG_ID_FILE_TRANSFER_PROTOCOL &&
+        (source_sysid == OHD_SYS_ID_AIR || source_sysid == OHD_SYS_ID_GROUND) &&
+        source_compid == MAV_COMP_ID_ONBOARD_COMPUTER) {
+        mavlink_file_transfer_protocol_t ftp{};
+        mavlink_msg_file_transfer_protocol_decode(&msg, &ftp);
+        if (ftp.target_component == SupportLogs::ClientComponent) {
+            emit supportLogPacket(source_sysid, ftp.target_system, QByteArray(reinterpret_cast<const char*>(ftp.payload),
+                                                           sizeof(ftp.payload)));
+            return;
+        }
+    }
     if (msg.msgid == MAVLINK_MSG_ID_OPENHD_STATS_MONITOR_MODE_WIFI_CARD &&
         (source_sysid == OHD_SYS_ID_GROUND || source_sysid == OHD_SYS_ID_AIR))
         ++m_diagnostic_card_messages[source_sysid == OHD_SYS_ID_AIR ? 1 : 0];

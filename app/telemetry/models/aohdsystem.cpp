@@ -971,9 +971,7 @@ void AOHDSystem::autofech_params_if_apropriate()
         // AIR - auto fetch IF ;)
         if(!MavlinkSettingsModel::instanceGround().is_x_busy()){
             // Ground is currently not fetching params
-            const bool direct_air_tcp = m_is_alive &&
-                    !AOHDSystem::instanceGround().is_alive() &&
-                    MavlinkTelemetry::instance().has_active_tcp_connection();
+            const bool direct_air_tcp = MavlinkTelemetry::instance().is_direct_air_connection();
             if(m_curr_rx_last_packet_status_good || direct_air_tcp){
                 // Direct TCP reaches the air unit without a radio uplink.
                 if(!MavlinkSettingsModel::is_air_or_cam_param_busy()){

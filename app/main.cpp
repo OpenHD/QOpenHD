@@ -113,6 +113,7 @@ void attachConsole() {
 #endif
 
 #include "logging/logmessagesmodel.h"
+#include "logging/supportlogs.h"
 #include "logging/hudlogmessagesmodel.h"
 #include "util/qopenhd.h"
 #include "util/mousehelper.h"
@@ -553,10 +554,12 @@ int main(int argc, char *argv[]) {
     OfflineMapTileProvider offlineMapTiles;
     OfflineMapBuilder offlineMapBuilder;
     FleetControlLte fleetControlLte;
+    SupportLogs supportLogs(fleetControlLte);
     engine.rootContext()->setContextProperty("_qopenhd", &QOpenHD::instance());
     engine.rootContext()->setContextProperty("_offlineMapTiles", &offlineMapTiles);
     engine.rootContext()->setContextProperty("_offlineMapBuilder", &offlineMapBuilder);
     engine.rootContext()->setContextProperty("_fleetControlLte", &fleetControlLte);
+    engine.rootContext()->setContextProperty("_supportLogs", &supportLogs);
     QOpenHD::instance().setEngine(&engine);
     write_platform_context_properties(engine);
 

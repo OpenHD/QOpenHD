@@ -68,6 +68,7 @@ set(QOPENHD_SOURCE_FILES_LIST
     #
     app/logging/hudlogmessagesmodel.cpp
     app/logging/logmessagesmodel.cpp
+    app/logging/supportlogs.cpp
     #
     app/telemetry/MavlinkTelemetry.cpp
     app/telemetry/connection/lan_platform_discovery.cpp
