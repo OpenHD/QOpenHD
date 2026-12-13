@@ -37,6 +37,7 @@ BaseWidget {
 
         contentHeight: idBaseWidgetDefaultUiControlElements.height
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+        ScrollBar.horizontal.opacity: 0
         clip: true
 
         BaseWidgetDefaultUiControlElements{
@@ -73,6 +74,7 @@ BaseWidget {
     widgetActionComponent: ScrollView {
 
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+        ScrollBar.horizontal.opacity: 0
         ScrollBar.vertical.policy: ScrollBar.AlwaysOn
         ScrollBar.vertical.interactive: true
         clip: true

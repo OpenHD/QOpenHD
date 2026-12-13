@@ -240,7 +240,7 @@ Rectangle {
             keyNavigationWraps: true
             highlightMoveDuration: 120
             focus: true
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff; opacity: 0; interactive: false }
 
             delegate: ItemDelegate {
                 id: navDelegate

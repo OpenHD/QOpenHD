@@ -38,7 +38,7 @@ FocusScope {
                 clip: true
                 focus: true
                 keyNavigationWraps: false
-                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff; opacity: 0; interactive: false }
                 delegate: Rectangle {
                     width: channels.width
                     height: 38

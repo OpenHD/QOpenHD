@@ -594,7 +594,7 @@ FocusScope {
             flickableDirection: Flickable.HorizontalFlick
             boundsBehavior: Flickable.StopAtBounds
             clip: true
-            ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AlwaysOff }
+            ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AlwaysOff; opacity: 0; interactive: false }
 
             function ensureVisible(item) {
                 if (!item) return

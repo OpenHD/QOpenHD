@@ -142,7 +142,7 @@ PopupBigGeneric {
         contentHeight: Math.max(height, root.width >= 560 ? 410 : 550)
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.VerticalFlick
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff; opacity: 0; interactive: false }
 
         ColumnLayout {
             id: contentColumn

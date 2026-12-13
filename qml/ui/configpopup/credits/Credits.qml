@@ -94,7 +94,7 @@ AdvancedPage {
         contentHeight: creditContent.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff; opacity: 0; interactive: false }
 
         ColumnLayout {
             id: creditContent

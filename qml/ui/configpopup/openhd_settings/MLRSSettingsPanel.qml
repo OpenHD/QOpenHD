@@ -9,7 +9,9 @@ ScrollView {
     id: root
     clip: true
     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+    ScrollBar.horizontal.opacity: 0
     ScrollBar.vertical.policy: ScrollBar.AlwaysOff
+    ScrollBar.vertical.opacity: 0
     Material.theme: settings_form.darkMode ? Material.Dark : Material.Light
     Material.accent: settings_form.accentColor
     Material.foreground: settings_form.primaryText

@@ -581,6 +581,7 @@ Settings {
     property bool show_sidebar: true
     property real sidebar_popup_scale: 1.2
     property real sidebar_show_icon_scale: 1.0
+    property real sidebar_rail_button_scale: 1.25
     property string rc_keyboard_mappings: "{}"
 
     property int qopenhd_mavlink_connection_mode: 0;

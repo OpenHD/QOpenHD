@@ -74,7 +74,9 @@ FocusScope {
                 ScrollView {
                     Layout.fillWidth:true;Layout.fillHeight:true;clip:true;contentWidth:availableWidth
                     ScrollBar.vertical.policy:ScrollBar.AlwaysOff
+                    ScrollBar.vertical.opacity: 0
                     ScrollBar.horizontal.policy:ScrollBar.AlwaysOff
+                    ScrollBar.horizontal.opacity: 0
                     Column {
                         width:parent.width;spacing:5
                         Repeater {
@@ -118,7 +120,7 @@ FocusScope {
                 Layout.fillWidth:true;Layout.fillHeight:true;clip:true
                 contentWidth:width;contentHeight:sectionColumn.height
                 boundsBehavior:Flickable.StopAtBounds
-                ScrollBar.vertical:ScrollBar {policy:ScrollBar.AlwaysOff}
+                ScrollBar.vertical:ScrollBar {policy:ScrollBar.AlwaysOff; opacity: 0; interactive: false}
                 Column {
                     id:sectionColumn;width:gallery.width;spacing:16
                     Repeater {

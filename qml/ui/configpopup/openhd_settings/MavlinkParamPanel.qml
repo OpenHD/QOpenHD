@@ -358,8 +358,10 @@ Rectangle {
             height: parent.height - y
             clip: true
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.horizontal.opacity: 0
             // Always show the scroll bar (sometimes the interactive might not work) but allow interactive also
             ScrollBar.vertical.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical.opacity: 0
 
             ListView {
                 id: listView

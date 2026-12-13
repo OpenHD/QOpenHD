@@ -86,6 +86,7 @@ BaseWidget {
         anchors.fill: parent
         clip: true
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+        ScrollBar.horizontal.opacity: 0
         ScrollBar.vertical.policy: ScrollBar.AsNeeded
         contentWidth: availableWidth
         contentHeight: controls.implicitHeight + 28

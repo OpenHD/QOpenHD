@@ -291,9 +291,6 @@ Rectangle{
         spacing: 3
         visible: !choiceSelector.editingInteger
 
-        ScrollBar.vertical: ScrollBar {
-            policy: ScrollBar.AsNeeded
-        }
     }
 
     Column {

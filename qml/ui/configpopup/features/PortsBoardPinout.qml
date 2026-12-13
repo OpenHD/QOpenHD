@@ -332,6 +332,7 @@ MapSettingsCard {
                     width: 10
                     height: pinList.height
                     policy: pinList.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                    opacity: pinList.interactive ? 1 : 0
                 }
 
                 function revealRow(row, center) {

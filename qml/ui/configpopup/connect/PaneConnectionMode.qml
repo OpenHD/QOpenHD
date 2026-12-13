@@ -123,7 +123,7 @@ Rectangle {
         contentHeight: contentColumn.implicitHeight + 20
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.VerticalFlick
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff; opacity: 0; interactive: false }
 
         function ensureVisible(item) {
             var point = item.mapToItem(scroller.contentItem, 0, 0)

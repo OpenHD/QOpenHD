@@ -40,8 +40,9 @@ import "../elements"
 //
 Item {
     id: sidebar_stack_button
-    height: 52
-    width: 68
+    readonly property real buttonScale: sidebar.railButtonScale
+    height: Math.round(sidebar.railButtonHeight * buttonScale)
+    width: Math.round(sidebar.railButtonWidth * buttonScale)
     objectName: "sidebarCategory_" + override_tag
     readonly property bool selected: m_stack_index === override_index
 
@@ -63,9 +64,9 @@ Item {
 
     Rectangle {
         anchors.centerIn: parent
-        width: 54
-        height: 46
-        radius: 12
+        width: Math.round(54 * buttonScale)
+        height: Math.round(46 * buttonScale)
+        radius: 12 * buttonScale
         color: selected ? sidebar.highlightFill("#234f70", "#223647", 0.95)
             : (mouseArea.containsMouse ? sidebar.highlightFill("#223647", secondaryUiColor, 0.78) : "transparent")
         border.color: sidebar.highlightColor("#71d4ff")
@@ -75,8 +76,8 @@ Item {
     Rectangle {
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-        width: 4
-        height: 22
+        width: Math.round(4 * buttonScale)
+        height: Math.round(22 * buttonScale)
         radius: 2
         color: sidebar.highlightColor("#58ccff")
         visible: selected
@@ -85,7 +86,7 @@ Item {
     Text {
         anchors.centerIn: parent
         text: override_text
-        font.pixelSize: 24
+        font.pixelSize: Math.round(24 * buttonScale)
         font.family: "Font Awesome 5 Free"
         color: sidebar.textColor(selected ? "#d6f3ff" : "#bbcbd8")
     }

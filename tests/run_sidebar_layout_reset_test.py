@@ -134,6 +134,7 @@ Item {
         property bool show_sidebar: true
         property real sidebar_popup_scale: 1.2
         property real sidebar_show_icon_scale: 1.0
+        property real sidebar_rail_button_scale: 1.25
         property bool scan_passive_nexmon: false
         property int scan_channel_width_mhz: 20
         property color color_shape: "white"
@@ -308,7 +309,7 @@ Item {
             verify(bottom.x <= data.w)
             if (data.h < 390) verify(sidebar.sidebarScale < 1)
             // The complete panel + choice column must fit in logical viewport space.
-            verify((556 + 68 + 200) * sidebar.sidebarScale <= data.w)
+            verify(sidebar.popupLayoutWidth * sidebar.sidebarScale <= data.w)
             verify(sidebar.secondaryUiHeight * sidebar.sidebarScale <= data.h - 15)
             sidebar.close()
         }
@@ -451,6 +452,7 @@ Item {
             compare(sidebar.popupHighlightColor, EXPECT_RESTORED ? "#74cc8a" : "#71d4ff")
             compare(sidebar.popupControlColor, EXPECT_RESTORED ? "#8f4532" : "#285879")
             compare(sidebar.m_sidebar_icon_scale, EXPECT_RESTORED ? 1.5 : 1)
+            compare(sidebar.railButtonScale, EXPECT_RESTORED ? 1.7 : 1.25)
         }
         function test_sidebar_sizes_and_launcher() {
             hudOverlayGrid.width = 800; hudOverlayGrid.height = 480
@@ -461,15 +463,28 @@ Item {
             var popup = findChild(sidebar, "sidebarCustomizePopup")
             tryCompare(popup, "opened", true)
             var buttonSize = findChild(popup.contentItem, "sidebar_show_icon_scale")
+            var railSize = findChild(popup.contentItem, "sidebar_rail_button_scale")
+            var rail = findChild(sidebar, "sidebarRail")
+            var scan = findChild(sidebar, "sidebarCategory_scan")
+            compare(rail.width, 85)
+            compare(scan.height, 65)
+            railSize.value = 1.5
+            railSize.moved()
+            compare(rail.width, 102)
+            compare(scan.height, 78)
             var popupSize = findChild(popup.contentItem, "sidebar_popup_scale")
             buttonSize.value = 1.6
             buttonSize.moved()
-            compare(launcher.width, Math.round(32 * 1.6))
+            compare(launcher.width, Math.round(40 * 1.6))
             popupSize.value = 1.8
             popupSize.moved()
             fuzzyCompare(sidebar.sidebarScale, sidebar.automaticScale * 1.8, 0.0001)
             popup.close()
             tryCompare(popup, "visible", false)
+            sidebar.handover_joystick_control_to_button(6)
+            verify(rail.contentItem.contentY > 0)
+            compare(rail.ScrollBar.vertical.opacity, 0)
+            compare(rail.ScrollBar.horizontal.opacity, 0)
             sidebar.close()
             var iconPopup = findChild(sidebar, "sidebarIconResizePopup")
             mousePress(launcher)
@@ -483,6 +498,7 @@ Item {
             sidebar.close()
             settings.sidebar_popup_scale = 1.2
             settings.sidebar_show_icon_scale = 1
+            settings.sidebar_rail_button_scale = 1.25
         }
         function test_quick_style_has_no_sidebar_sizes() {
             hudOverlayGrid.width = 400; hudOverlayGrid.height = 280
@@ -500,6 +516,7 @@ Item {
             sidebar.popupHighlightColor = "#74cc8a"
             sidebar.popupControlColor = "#8f4532"
             settings.sidebar_show_icon_scale = 1.5
+            settings.sidebar_rail_button_scale = 1.7
         }
         function test_scan_sends_displayed_bandwidth() {
             sidebar.open_and_take_control(true)

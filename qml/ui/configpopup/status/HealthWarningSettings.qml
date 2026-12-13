@@ -51,6 +51,7 @@ AdvancedDialog {
         clip: true
         contentWidth: availableWidth
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+        ScrollBar.horizontal.opacity: 0
         ColumnLayout {
             id: warningColumn
             width: scroll.availableWidth
