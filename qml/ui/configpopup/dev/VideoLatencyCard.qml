@@ -51,7 +51,8 @@ AdvancedCard {
                     font.family: Typography.family
                     font.pixelSize: Typography.body
                     wrapMode: Text.Wrap
-                    text: card.partial ? qsTr("Measured subtotal")
+                    text: card.totalMs < 0 ? qsTr("Waiting for timing samples")
+                          : card.partial ? qsTr("Measured subtotal")
                           : qsTr("Measured from camera frame start")
                 }
                 Text {

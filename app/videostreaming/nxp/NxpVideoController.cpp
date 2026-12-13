@@ -103,6 +103,7 @@ void NxpVideoController::refresh() {
         stats.set_n_rendered_frames(presenter_->hasPresentationFeedback ? int(presenter_->presented.load()) : -1);
         stats.set_n_renderer_dropped_frames(int(presenter_->replaced.load()));
         const auto timing = presenter_->takeTiming();
+        const auto decodeTiming = input_->takeDecodeTiming();
         const auto stage = [&timing](uint64_t total) {
             return timing.samples ? QString::number(total / (1000.0 * timing.samples), 'f', 3) + " ms" : QStringLiteral("?");
         };
@@ -110,6 +111,16 @@ void NxpVideoController::refresh() {
             stats.set_parse_and_enqueue_time(stage(timing.queueUs));
             stats.set_decode_time(stage(timing.decodeUs));
             stats.set_render_queue_and_upload_time(stage(timing.renderUs));
+            stats.set_video_timing_sample_ms(QDateTime::currentMSecsSinceEpoch());
+        } else if (decodeTiming.samples) {
+            // Some compositors do not advertise usable presentation feedback.
+            // The input queue and decode timestamps are still measured locally.
+            const auto measuredStage = [&decodeTiming](uint64_t total) {
+                return QString::number(total / (1000.0 * decodeTiming.samples), 'f', 3) + " ms";
+            };
+            stats.set_parse_and_enqueue_time(measuredStage(decodeTiming.queueUs));
+            stats.set_decode_time(measuredStage(decodeTiming.decodeUs));
+            stats.set_render_queue_and_upload_time("?");
             stats.set_video_timing_sample_ms(QDateTime::currentMSecsSinceEpoch());
         }
         if (qEnvironmentVariableIntValue("QOPENHD_NXP_VIDEO_STATS")) {
