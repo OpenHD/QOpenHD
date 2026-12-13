@@ -21,6 +21,7 @@ AdvancedPage {
              AdvancedTabButton {objectName:"debugGroundTab";text:qsTr("GROUND");iconText:"\uf519"}
              AdvancedTabButton {objectName:"debugLatencyTab";text:qsTr("LATENCY");iconText:"\uf017"}
              AdvancedTabButton {objectName:"debugLogsTab";text:qsTr("LOGS");iconText:"\uf03a"}
+             AdvancedTabButton {objectName:"debugUsbTab";text:qsTr("USB");iconText:"\uf287"}
          }
      }
      StackLayout {
@@ -30,6 +31,7 @@ AdvancedPage {
          HardwareDiagnosticsPanel {objectName:"debugGroundPage";settingsModel:_ohdSystemGroundSettings;systemModel:_ohdSystemGround}
          AdvancedPageLoader {objectName:"debugLatencyPage";selected:root.visible&&debugTabs.currentIndex===3;source:"VideoLatencyPanel.qml"}
          AdvancedPageLoader {objectName:"debugLogsPage";selected:root.visible&&debugTabs.currentIndex===4;source:"../log/SupportLogsPanel.qml"}
+         AdvancedPageLoader {objectName:"debugUsbPage";selected:root.visible&&debugTabs.currentIndex===5;source:"UsbDiagnosticsPanel.qml"}
      }
  }
 }

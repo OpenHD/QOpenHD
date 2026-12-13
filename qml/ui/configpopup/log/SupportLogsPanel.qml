@@ -116,7 +116,7 @@ ColumnLayout {
             objectName: "collectSupportLogs"
             text: previewScroll.visible || _supportLogs.url.length > 0
                   ? qsTr("Collect again") : qsTr("Collect logs")
-            enabled: !_supportLogs.collecting && !_supportLogs.uploading
+            enabled: !_supportLogs.collecting && !_supportLogs.uploading && _supportLogs.collectingUsb !== true
             onClicked: _supportLogs.collect()
         }
         AdvancedDialogButton {

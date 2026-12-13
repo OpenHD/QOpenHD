@@ -326,6 +326,7 @@ https://github.com/OpenHD
         <file>ui/configpopup/log/SupportLogsPanel.qml</file>
         <file>ui/configpopup/dev/AppDeveloperStatsPanel.qml</file>
         <file>ui/configpopup/dev/MavlinkDebugPanel.qml</file>
+        <file>ui/configpopup/dev/UsbDiagnosticsPanel.qml</file>
         <file>ui/configpopup/dev/MavlinkMessagesView.qml</file>
         <file>ui/configpopup/dev/HardwareDiagnosticsPanel.qml</file>
         <file>ui/configpopup/credits/Credits.qml</file>

@@ -34,6 +34,8 @@ using LogJniObject = QJniObject;
 namespace {
 constexpr char logPath[] = "/openhd/support-log.txt";
 constexpr char detailedPath[] = "/openhd/support-log-v2";
+constexpr char usbPath[] = "/openhd/usb-diagnostics";
+constexpr quint32 usbWireLimit = 16 * 1024;
 constexpr int snapshotLimit = 24 * 1024;
 constexpr int detailedWireLimit = 96 * 1024;
 constexpr int detailedTextLimit = 1'500'000;
@@ -168,15 +170,34 @@ void SupportLogs::collect()
     m_expires.clear();
     m_document = {};
     m_requestId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    m_usbMode = false;
+    startCollection(detailedPath);
+}
+
+void SupportLogs::collectUsb()
+{
+    if (m_collecting || m_uploading) return;
+    m_usbMode = true;
+    startCollection(usbPath);
+}
+
+void SupportLogs::startCollection(const char* path)
+{
     m_clientSystem = QOpenHDMavlinkHelper::get_own_sys_id();
     m_directAir = MavlinkTelemetry::instance().is_direct_air_connection();
-    m_status = m_directAir ? tr("Collecting logs directly from Air…")
-                           : tr("Collecting logs from Air and Ground…");
+    if (m_usbMode) {
+        m_usbAir = tr("Requesting USB diagnostics…");
+        m_usbGround = m_directAir ? tr("Direct Air connection. No Ground unit on this connection.")
+                                 : m_usbAir;
+    } else {
+        m_status = m_directAir ? tr("Collecting logs directly from Air…")
+                               : tr("Collecting logs from Air and Ground…");
+    }
     m_collecting = true;
     for (auto& unit : m_units) {
         unit.client.success = false;
         unit.detailed = true;
-        if (unit.system == OHD_SYS_ID_AIR || !m_directAir) unit.client.start(detailedPath);
+        if (unit.system == OHD_SYS_ID_AIR || !m_directAir) unit.client.start(path);
     }
     m_elapsed.start();
     m_timer.start();
@@ -199,7 +220,7 @@ void SupportLogs::cancel()
 
 void SupportLogs::poll()
 {
-    if (m_elapsed.elapsed() >= unitTimeLimitMs) {
+    if (m_elapsed.elapsed() >= (m_usbMode ? 30'000 : unitTimeLimitMs)) {
         finishCollection();
         return;
     }
@@ -209,7 +230,7 @@ void SupportLogs::poll()
             mavlink_msg_file_transfer_protocol_pack(m_clientSystem, ClientComponent, &message,
                 0, unit.system, MAV_COMP_ID_ONBOARD_COMPUTER, payload->data());
             MavlinkTelemetry::instance().sendMessage(message);
-        } else if (unit.detailed && !unit.client.active && !unit.client.success &&
+        } else if (!m_usbMode && unit.detailed && !unit.client.active && !unit.client.success &&
                    (unit.system == OHD_SYS_ID_AIR || !m_directAir)) {
             unit.detailed = false;
             unit.client.start(logPath);
@@ -228,11 +249,12 @@ void SupportLogs::handlePacket(int system, int targetSystem, const QByteArray& b
         if (unit.system != system) continue;
         // The metadata client also checks sequence, opcode, offset and size.
         // Keep support snapshots small even when talking to a different firmware.
+        const auto limit = m_usbMode ? usbWireLimit : unit.detailed ? detailedWireLimit : snapshotLimit;
         if (payload[3] == 128 && payload[5] == 4 && payload[4] == 4 &&
-            openhd::settings::u32(payload.data() + 12) > (unit.detailed ? detailedWireLimit : snapshotLimit)) {
+            openhd::settings::u32(payload.data() + 12) > limit) {
             payload[3] = 129;
         }
-        if (unit.client.handle(payload) && unit.detailed && !unit.client.active &&
+        if (unit.client.handle(payload) && !m_usbMode && unit.detailed && !unit.client.active &&
             !unit.client.success && payload[5] == 4) {
             unit.detailed = false;
             unit.client.start(logPath);
@@ -245,6 +267,21 @@ void SupportLogs::finishCollection()
 {
     m_timer.stop();
     m_collecting = false;
+    if (m_usbMode) {
+        for (auto& unit : m_units) {
+            if (unit.system == OHD_SYS_ID_AIR || !m_directAir) {
+                auto& report = unit.system == OHD_SYS_ID_AIR ? m_usbAir : m_usbGround;
+                const auto bytes = QByteArray::fromStdString(unit.client.content);
+                report = unit.client.success && bytes.startsWith("OpenHD USB diagnostics\n")
+                    ? QString::fromUtf8(bytes.mid(sizeof("OpenHD USB diagnostics\n") - 1)).trimmed()
+                    : tr("USB diagnostics unavailable. Check the link and update the unit firmware.");
+            }
+            unit.client.active = false;
+            unit.client.content.clear();
+        }
+        emit changed();
+        return;
+    }
     const auto reportUnit = [](const Unit& unit, const LogMessagesModel& fallback, GroundMessages selection) {
         if (unit.client.success && !unit.client.content.empty()) {
             const auto bytes = QByteArray::fromStdString(unit.client.content);

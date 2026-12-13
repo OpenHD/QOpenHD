@@ -14,6 +14,9 @@ class FleetControlLte;
 
 class SupportLogs : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QString usbAir READ usbAir NOTIFY changed)
+    Q_PROPERTY(QString usbGround READ usbGround NOTIFY changed)
+    Q_PROPERTY(bool collectingUsb READ collectingUsb NOTIFY changed)
     Q_PROPERTY(bool collecting READ collecting NOTIFY changed)
     Q_PROPERTY(bool uploading READ uploading NOTIFY changed)
     Q_PROPERTY(bool canUpload READ canUpload NOTIFY changed)
@@ -31,12 +34,16 @@ public:
     static constexpr int ClientComponent = MAV_COMP_ID_USER1;
 
     Q_INVOKABLE void collect();
+    Q_INVOKABLE void collectUsb();
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void upload();
     Q_INVOKABLE void copyLink() const;
     Q_INVOKABLE void download();
 
-    bool collecting() const { return m_collecting; }
+    bool collecting() const { return m_collecting && !m_usbMode; }
+    bool collectingUsb() const { return m_collecting && m_usbMode; }
+    QString usbAir() const { return m_usbAir; }
+    QString usbGround() const { return m_usbGround; }
     bool uploading() const { return m_uploading; }
     bool canUpload() const;
     bool canDownload() const { return !m_collecting && !m_exportText.isEmpty(); }
@@ -58,6 +65,7 @@ private:
     void handlePacket(int system, int targetSystem, const QByteArray& payload);
     void poll();
     void finishCollection();
+    void startCollection(const char* path);
 
     FleetControlLte& m_fleetControl;
     std::array<Unit, 2> m_units;
@@ -66,6 +74,9 @@ private:
     bool m_collecting = false;
     bool m_uploading = false;
     bool m_directAir = false;
+    bool m_usbMode = false;
+    QString m_usbAir;
+    QString m_usbGround;
     int m_clientSystem = 255;
     QString m_status;
     QString m_preview;
