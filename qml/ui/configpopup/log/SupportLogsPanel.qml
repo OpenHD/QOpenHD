@@ -81,9 +81,7 @@ ColumnLayout {
     Label {
         Layout.fillWidth: true
         visible: previewScroll.visible
-        text: _fleetControlLte.authenticated
-              ? qsTr("Anyone with the link can download these logs for 24 hours. OpenHD support receives a notification.")
-              : qsTr("Sign in to FleetControl to upload this bundle.")
+        text: qsTr("Anyone with the link can download these logs for 24 hours. OpenHD support receives a notification.")
         wrapMode: Text.WordWrap
         textFormat: Text.PlainText
     }

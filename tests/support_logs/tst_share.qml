@@ -25,12 +25,11 @@ Item {
     ListModel { id: _logGround }
     ListModel { id: _logOpenhdAir }
     ListModel { id: _logFC }
-    QtObject { id: _fleetControlLte; property bool authenticated: false }
     QtObject {
         id: _supportLogs
         property bool collecting: false
         property bool uploading: false
-        readonly property bool canUpload: preview.length > 0 && _fleetControlLte.authenticated
+        readonly property bool canUpload: preview.length > 0
         readonly property bool canDownload: preview.length > 0 || url.length > 0
         property string status: ""
         property string preview: ""
@@ -67,14 +66,15 @@ Item {
             mouseClick(findChild(dialog, "collectSupportLogs"))
             var upload = findChild(dialog, "uploadSupportLogs")
             tryCompare(upload, "visible", true)
-            mouseClick(findChild(dialog, "downloadSupportLogs"))
+            var download = findChild(dialog, "downloadSupportLogs")
+            verify(waitForRendering(download))
+            mouseClick(download)
             compare(_supportLogs.downloaded, 1)
-            compare(upload.enabled, false)
-            _fleetControlLte.authenticated = true
             tryCompare(upload, "enabled", true)
             mouseClick(upload)
             var copy = findChild(dialog, "copySupportLink")
             tryCompare(copy, "visible", true)
+            verify(waitForRendering(copy))
             mouseClick(copy)
             compare(_supportLogs.copied, 1)
         }

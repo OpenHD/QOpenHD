@@ -86,7 +86,6 @@ SupportLogs::SupportLogs(FleetControlLte& fleetControl)
     connect(&m_timer, &QTimer::timeout, this, &SupportLogs::poll);
     connect(&MavlinkTelemetry::instance(), &MavlinkTelemetry::supportLogPacket,
             this, &SupportLogs::handlePacket);
-    connect(&m_fleetControl, &FleetControlLte::statusChanged, this, &SupportLogs::changed);
     connect(&m_fleetControl, &FleetControlLte::supportLogsUploaded, this,
             [this](const QJsonObject& response, const QString& error) {
         m_uploading = false;
@@ -112,7 +111,7 @@ SupportLogs::SupportLogs(FleetControlLte& fleetControl)
 
 bool SupportLogs::canUpload() const
 {
-    return !m_collecting && !m_uploading && !m_document.isEmpty() && m_fleetControl.authenticated();
+    return !m_collecting && !m_uploading && !m_document.isEmpty();
 }
 
 void SupportLogs::collect()
