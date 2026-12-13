@@ -26,6 +26,7 @@ class SupportLogs : public QObject {
 
 public:
     explicit SupportLogs(FleetControlLte& fleetControl);
+    static void recordAppMessage(QtMsgType type, const QString& text);
     // Keep sessions independent of component 190's settings metadata transfer.
     static constexpr int ClientComponent = MAV_COMP_ID_USER1;
 
@@ -52,6 +53,7 @@ private:
     struct Unit {
         int system;
         openhd::settings::MetadataFtpClient client;
+        bool detailed = false;
     };
     void handlePacket(int system, int targetSystem, const QByteArray& payload);
     void poll();

@@ -5,10 +5,13 @@
 #include <QDir>
 #include <QGuiApplication>
 #include <QLocale>
+#include <QMutex>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QUuid>
+#include <QtEndian>
+#include <deque>
 
 #ifdef Q_OS_ANDROID
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
@@ -30,8 +33,34 @@ using LogJniObject = QJniObject;
 
 namespace {
 constexpr char logPath[] = "/openhd/support-log.txt";
+constexpr char detailedPath[] = "/openhd/support-log-v2";
 constexpr int snapshotLimit = 24 * 1024;
-constexpr int unitTimeLimitMs = 30'000;
+constexpr int detailedWireLimit = 96 * 1024;
+constexpr int detailedTextLimit = 1'500'000;
+constexpr int appLogLimit = 64 * 1024;
+constexpr int unitTimeLimitMs = 90'000;
+
+struct AppLog {
+    QMutex mutex;
+    std::deque<QByteArray> lines;
+    int bytes = 0;
+};
+
+AppLog& appLog()
+{
+    static auto* log = new AppLog;
+    return *log;
+}
+
+QByteArray readAppLog()
+{
+    auto& log = appLog();
+    QMutexLocker lock(&log.mutex);
+    QByteArray result;
+    result.reserve(log.bytes);
+    for (const auto& entry : log.lines) result.append(entry);
+    return result;
+}
 
 QString redact(QString text)
 {
@@ -46,7 +75,7 @@ QString redact(QString text)
             character = QChar::ReplacementCharacter;
         }
     }
-    constexpr int maxUploadBytes = 32 * 1024;
+    constexpr int maxUploadBytes = detailedTextLimit;
     auto encoded = text.toUtf8();
     if (encoded.size() <= maxUploadBytes) return text;
     // Older entries are at the front. Trim at a line boundary when possible.
@@ -76,6 +105,21 @@ QString displayedMessages(const LogMessagesModel& model, GroundMessages selectio
     }
     return redact(QString::fromUtf8(text));
 }
+}
+
+void SupportLogs::recordAppMessage(QtMsgType type, const QString& text)
+{
+    const auto entry = QStringLiteral("%1 [%2] %3\n")
+        .arg(QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs))
+        .arg(static_cast<int>(type)).arg(text.left(1024)).toUtf8();
+    auto& log = appLog();
+    QMutexLocker lock(&log.mutex);
+    while (log.bytes + entry.size() > appLogLimit) {
+        log.bytes -= log.lines.front().size();
+        log.lines.pop_front();
+    }
+    log.bytes += entry.size();
+    log.lines.push_back(entry);
 }
 
 SupportLogs::SupportLogs(FleetControlLte& fleetControl)
@@ -131,7 +175,8 @@ void SupportLogs::collect()
     m_collecting = true;
     for (auto& unit : m_units) {
         unit.client.success = false;
-        if (unit.system == OHD_SYS_ID_AIR || !m_directAir) unit.client.start(logPath);
+        unit.detailed = true;
+        if (unit.system == OHD_SYS_ID_AIR || !m_directAir) unit.client.start(detailedPath);
     }
     m_elapsed.start();
     m_timer.start();
@@ -159,11 +204,15 @@ void SupportLogs::poll()
         return;
     }
     for (auto& unit : m_units) {
-        if (const auto payload = unit.client.poll()) {
+        if (const auto payload = unit.client.poll(unit.detailed ? 24 : 5)) {
             mavlink_message_t message{};
             mavlink_msg_file_transfer_protocol_pack(m_clientSystem, ClientComponent, &message,
                 0, unit.system, MAV_COMP_ID_ONBOARD_COMPUTER, payload->data());
             MavlinkTelemetry::instance().sendMessage(message);
+        } else if (unit.detailed && !unit.client.active && !unit.client.success &&
+                   (unit.system == OHD_SYS_ID_AIR || !m_directAir)) {
+            unit.detailed = false;
+            unit.client.start(logPath);
         }
     }
     if (!m_units[0].client.active && !m_units[1].client.active) finishCollection();
@@ -180,10 +229,14 @@ void SupportLogs::handlePacket(int system, int targetSystem, const QByteArray& b
         // The metadata client also checks sequence, opcode, offset and size.
         // Keep support snapshots small even when talking to a different firmware.
         if (payload[3] == 128 && payload[5] == 4 && payload[4] == 4 &&
-            openhd::settings::u32(payload.data() + 12) > snapshotLimit) {
+            openhd::settings::u32(payload.data() + 12) > (unit.detailed ? detailedWireLimit : snapshotLimit)) {
             payload[3] = 129;
         }
-        unit.client.handle(payload);
+        if (unit.client.handle(payload) && unit.detailed && !unit.client.active &&
+            !unit.client.success && payload[5] == 4) {
+            unit.detailed = false;
+            unit.client.start(logPath);
+        }
         return;
     }
 }
@@ -194,9 +247,19 @@ void SupportLogs::finishCollection()
     m_collecting = false;
     const auto reportUnit = [](const Unit& unit, const LogMessagesModel& fallback, GroundMessages selection) {
         if (unit.client.success && !unit.client.content.empty()) {
-            const auto text = QString::fromUtf8(unit.client.content.data(), static_cast<int>(unit.client.content.size()));
-            return QJsonObject{{QStringLiteral("source"), QStringLiteral("OpenHD")},
-                               {QStringLiteral("text"), redact(text)}};
+            const auto bytes = QByteArray::fromStdString(unit.client.content);
+            QByteArray text = bytes;
+            if (unit.detailed && !bytes.startsWith("OpenHD support diagnostics\n")) {
+                text.clear();
+                if (bytes.size() > 4 && qFromBigEndian<quint32>(bytes.constData()) <= detailedTextLimit) {
+                    text = qUncompress(bytes);
+                    if (text.size() > detailedTextLimit || !text.startsWith("OpenHD support diagnostics\n"))
+                        text.clear();
+                }
+            }
+            if (!text.isEmpty()) return QJsonObject{
+                {QStringLiteral("source"), unit.detailed ? QStringLiteral("OpenHD diagnostics") : QStringLiteral("OpenHD")},
+                {QStringLiteral("text"), redact(QString::fromUtf8(text))}};
         }
         const auto text = displayedMessages(fallback, selection);
         return QJsonObject{{QStringLiteral("source"), text.isEmpty() ? QStringLiteral("Unavailable")
@@ -210,14 +273,16 @@ void SupportLogs::finishCollection()
         : reportUnit(m_units[1], LogMessagesModel::instanceGround(), GroundMessages::FromUnit);
     const auto describe = [this](const QJsonObject& unit) {
         const auto source = unit.value(QStringLiteral("source")).toString();
-        if (source == QStringLiteral("OpenHD")) return tr("OpenHD snapshot");
+        if (source == QStringLiteral("OpenHD diagnostics")) return tr("System and OpenHD logs");
+        if (source == QStringLiteral("OpenHD")) return tr("OpenHD process log only");
         if (source == QStringLiteral("QOpenHD messages")) return tr("Messages received by QOpenHD");
         if (source == QStringLiteral("Direct Air")) return tr("No Ground unit on this connection");
         return tr("Unavailable");
     };
     const auto airText = air.value(QStringLiteral("text")).toString();
     const auto groundText = ground.value(QStringLiteral("text")).toString();
-    const auto appText = displayedMessages(LogMessagesModel::instanceGround(), GroundMessages::FromApp);
+    const auto appText = redact(QString::fromUtf8(readAppLog()) +
+        displayedMessages(LogMessagesModel::instanceGround(), GroundMessages::FromApp));
     for (auto& unit : m_units) {
         unit.client.active = false;
         unit.client.content.clear();
@@ -228,12 +293,18 @@ void SupportLogs::finishCollection()
         m_document = {{QStringLiteral("requestId"), m_requestId},
                       {QStringLiteral("air"), air}, {QStringLiteral("ground"), ground},
                       {QStringLiteral("qopenhd"), appText}};
-        m_preview = tr("Air · %1\n%2\nGround · %3\n%4\nQOpenHD\n%5")
-            .arg(describe(air), airText, describe(ground), groundText, appText);
-        m_exportText = m_preview;
+        const auto format = tr("Air · %1\n%2\nGround · %3\n%4\nQOpenHD\n%5");
+        m_exportText = format.arg(describe(air), airText, describe(ground), groundText, appText);
+        const auto excerpt = [this](const QString& text) {
+            constexpr int previewLimit = 8192;
+            if (text.size() <= previewLimit) return text;
+            return text.left(previewLimit) + tr("\n[Preview shortened. Download logs to review the full bundle.]\n");
+        };
+        m_preview = format.arg(describe(air), excerpt(airText), describe(ground), excerpt(groundText), excerpt(appText));
         m_status = tr("Review the logs before uploading.");
-        if (air.value(QStringLiteral("source")).toString() != QStringLiteral("OpenHD")) {
-            m_status = tr("Air snapshot unavailable. Reconnect and collect again for a full Air log, or review the partial bundle.");
+        if (air.value(QStringLiteral("source")).toString() != QStringLiteral("OpenHD diagnostics") ||
+            (!m_directAir && ground.value(QStringLiteral("source")).toString() != QStringLiteral("OpenHD diagnostics"))) {
+            m_status = tr("System logs are unavailable for one or more units. Review the partial bundle before sending.");
         } else if (m_directAir) {
             m_status = tr("Air logs collected directly. Review them before uploading.");
         }

@@ -84,9 +84,9 @@ class MetadataFtpClient {
     std::copy(path.begin(),path.end(),request.begin()+12); next();
     request[4]=uint8_t(path.size()+1);
   }
-  std::optional<FtpPayload> poll() {
+  std::optional<FtpPayload> poll(int openAttempts = 5) {
     if (!active || (attempts && Clock::now()-sent < std::chrono::milliseconds(500))) return std::nullopt;
-    if (++attempts>5) { active=false; return std::nullopt; }
+    if (++attempts > (request[3] == 4 ? openAttempts : 5)) { active=false; return std::nullopt; }
     sent=Clock::now(); return request;
   }
   bool handle(const FtpPayload& r) {
