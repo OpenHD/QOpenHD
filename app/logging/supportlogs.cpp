@@ -2,10 +2,25 @@
 
 #include <QClipboard>
 #include <QDateTime>
+#include <QDir>
 #include <QGuiApplication>
 #include <QLocale>
 #include <QRegularExpression>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QUuid>
+
+#ifdef Q_OS_ANDROID
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+#include <QAndroidJniObject>
+#include <QtAndroid>
+using LogJniObject = QAndroidJniObject;
+#else
+#include <QCoreApplication>
+#include <QJniObject>
+using LogJniObject = QJniObject;
+#endif
+#endif
 
 #include "fleetcontrol/fleetcontrollte.h"
 #include "logging/logmessagesmodel.h"
@@ -104,6 +119,7 @@ void SupportLogs::collect()
 {
     if (m_collecting || m_uploading) return;
     m_preview.clear();
+    m_exportText.clear();
     m_url.clear();
     m_qr.clear();
     m_expires.clear();
@@ -215,6 +231,7 @@ void SupportLogs::finishCollection()
                       {QStringLiteral("qopenhd"), appText}};
         m_preview = tr("Air · %1\n%2\nGround · %3\n%4\nQOpenHD\n%5")
             .arg(describe(air), airText, describe(ground), groundText, appText);
+        m_exportText = m_preview;
         m_status = tr("Review the logs before uploading.");
         if (air.value(QStringLiteral("source")).toString() != QStringLiteral("OpenHD")) {
             m_status = tr("Air snapshot unavailable. Reconnect and collect again for a full Air log, or review the partial bundle.");
@@ -237,4 +254,38 @@ void SupportLogs::upload()
 void SupportLogs::copyLink() const
 {
     if (!m_url.isEmpty()) QGuiApplication::clipboard()->setText(m_url);
+}
+
+void SupportLogs::download()
+{
+    if (!canDownload()) return;
+    const auto name = QStringLiteral("OpenHD-support-%1.txt")
+        .arg(m_requestId);
+#ifdef Q_OS_ANDROID
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    const auto context = QtAndroid::androidContext();
+#else
+    const auto context = QNativeInterface::QAndroidApplication::context();
+#endif
+    const auto filename = LogJniObject::fromString(name);
+    const auto log = LogJniObject::fromString(m_exportText);
+    if (LogJniObject::callStaticMethod<jboolean>(
+            "org/openhd/SupportLogDownload", "save",
+            "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Z",
+            context.object(), filename.object<jstring>(), log.object<jstring>())) {
+        m_status = tr("Saved %1 to Downloads.").arg(name);
+        emit changed();
+        return;
+    }
+#endif
+    auto directory = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    if (directory.isEmpty()) directory = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    const auto path = QDir(directory).filePath(name);
+    const auto data = m_exportText.toUtf8();
+    QSaveFile file(path);
+    const bool saved = !directory.isEmpty() && QDir().mkpath(directory) &&
+        file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
+    m_status = saved ? tr("Saved logs to %1").arg(QDir::toNativeSeparators(path))
+                     : tr("Could not save logs to Downloads.");
+    emit changed();
 }

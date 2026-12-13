@@ -31,12 +31,14 @@ Item {
         property bool collecting: false
         property bool uploading: false
         readonly property bool canUpload: preview.length > 0 && _fleetControlLte.authenticated
+        readonly property bool canDownload: preview.length > 0 || url.length > 0
         property string status: ""
         property string preview: ""
         property string url: ""
         property string qr: ""
         property string expires: ""
         property int copied: 0
+        property int downloaded: 0
         function collect() { preview = "Air fixture\nGround fixture" }
         function cancel() { collecting = false }
         function upload() {
@@ -45,6 +47,7 @@ Item {
             expires = "Tomorrow"
         }
         function copyLink() { copied++ }
+        function download() { downloaded++ }
     }
 
     Logs.LogMessagesStatusView { id: page; anchors.fill: parent }
@@ -64,6 +67,8 @@ Item {
             mouseClick(findChild(dialog, "collectSupportLogs"))
             var upload = findChild(dialog, "uploadSupportLogs")
             tryCompare(upload, "visible", true)
+            mouseClick(findChild(dialog, "downloadSupportLogs"))
+            compare(_supportLogs.downloaded, 1)
             compare(upload.enabled, false)
             _fleetControlLte.authenticated = true
             tryCompare(upload, "enabled", true)

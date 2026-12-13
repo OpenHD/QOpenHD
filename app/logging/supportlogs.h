@@ -17,6 +17,7 @@ class SupportLogs : public QObject {
     Q_PROPERTY(bool collecting READ collecting NOTIFY changed)
     Q_PROPERTY(bool uploading READ uploading NOTIFY changed)
     Q_PROPERTY(bool canUpload READ canUpload NOTIFY changed)
+    Q_PROPERTY(bool canDownload READ canDownload NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
     Q_PROPERTY(QString preview READ preview NOTIFY changed)
     Q_PROPERTY(QString url READ url NOTIFY changed)
@@ -32,10 +33,12 @@ public:
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void upload();
     Q_INVOKABLE void copyLink() const;
+    Q_INVOKABLE void download();
 
     bool collecting() const { return m_collecting; }
     bool uploading() const { return m_uploading; }
     bool canUpload() const;
+    bool canDownload() const { return !m_collecting && !m_exportText.isEmpty(); }
     QString status() const { return m_status; }
     QString preview() const { return m_preview; }
     QString url() const { return m_url; }
@@ -64,6 +67,7 @@ private:
     int m_clientSystem = 255;
     QString m_status;
     QString m_preview;
+    QString m_exportText;
     QString m_requestId;
     QString m_url;
     QString m_qr;

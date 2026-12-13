@@ -323,6 +323,7 @@ https://github.com/OpenHD
         <file>ui/configpopup/status/FcDetailsRow.qml</file>
         <file>ui/configpopup/log/LogMessagesStatusView.qml</file>
         <file>ui/configpopup/log/SupportLogsDialog.qml</file>
+        <file>ui/configpopup/log/SupportLogsPanel.qml</file>
         <file>ui/configpopup/dev/AppDeveloperStatsPanel.qml</file>
         <file>ui/configpopup/dev/MavlinkDebugPanel.qml</file>
         <file>ui/configpopup/dev/MavlinkMessagesView.qml</file>
