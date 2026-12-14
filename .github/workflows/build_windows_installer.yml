@@ -235,7 +235,7 @@ jobs:
       - name: Upload unsigned application
         if: env.SIGNING_MODE != 'none'
         id: unsigned-application
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: QOpenHD-unsigned-application
           path: ${{ runner.temp }}/qopenhd-unsigned-application/*
@@ -294,7 +294,7 @@ jobs:
       - name: Upload unsigned installer
         if: env.SIGNING_MODE != 'none'
         id: unsigned-installer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: QOpenHD-unsigned-installer
           path: build/QOpenHD-Windows-Installer.exe
