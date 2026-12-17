@@ -24,29 +24,38 @@ fi
 shell=kiosk-shell.so
 if [ -f "$base/kiosk-shell-black.so" ]; then shell="$base/kiosk-shell-black.so"; fi
 . "$base/deployment/display-profile.sh"
+if [ -z "${ROCKCHIP_WESTON_CONFIG:-}" ]; then
+    runtime_config="$XDG_RUNTIME_DIR/weston-display.ini"
+    if ! python3 "$base/deployment/select-display-mode.py" "/dev/dri/$device" "$display_config" > "$runtime_config"; then
+        cp "$display_config" "$runtime_config"
+    fi
+    display_config=$runtime_config
+fi
 if use_paced_display; then
     drm_backend="$base/weston-9/drm-backend.so"
     if [ -r "$drm_backend" ] && [ "$shell" = "$base/kiosk-shell-black.so" ]; then
         export WESTON_MODULE_MAP="drm-backend.so=$drm_backend${WESTON_MODULE_MAP:+;$WESTON_MODULE_MAP}"
         export WESTON_OPENHD_VIDEO_PLANES=1
+        select_pointer
         paced=1
     else
         echo 'QOpenHD: the 120 Hz profile requires the packaged Weston 9 DRM and kiosk modules' >&2
     fi
 fi
-if [ -z "${ROCKCHIP_WESTON_CONFIG:-}" ]; then
-    # Keep SysUtils' connector choices, including automatic EDID selection.
-    # Older Weston needs the CTA modeline for monitors omitting 720p120 in EDID.
-    runtime_config="$XDG_RUNTIME_DIR/weston-display.ini"
-    awk -v paced="${paced:-0}" '
+if [ -z "${ROCKCHIP_WESTON_CONFIG:-}" ] && [ "${paced:-0}" = 1 ]; then
+    # Keep the tested 120 Hz timing. At 60 Hz with hardware planes the
+    # ROCK 3A can accept newer buffers closer to the next scanout.
+    repaint=6
+    if rock3a_full_hd; then
+        repaint=4
+    fi
+    awk -v repaint="$repaint" '
         /^\[/ { core = ($0 == "[core]") }
-        core && paced && /^repaint-window=/ { next }
-        { if ($0 == "mode=1280x720@120")
-              print "mode=148.50 1280 1390 1430 1650 720 725 730 750 +hsync +vsync"
-          else print }
-        core && paced && /^\[core\]$/ { print "repaint-window=6" }
-    ' "$display_config" > "$runtime_config"
-    display_config=$runtime_config
+        core && /^repaint-window=/ { next }
+        { print }
+        core && /^\[core\]$/ { print "repaint-window=" repaint }
+    ' "$display_config" > "$runtime_config.tmp"
+    mv "$runtime_config.tmp" "$runtime_config"
 fi
 exec /usr/bin/weston --backend=drm-backend.so --drm-device="$device" \
     --shell="$shell" --socket=wayland-qopenhd --idle-time=0 \

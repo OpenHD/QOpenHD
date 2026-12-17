@@ -3,6 +3,9 @@
 # Enable with WESTON_MODULE_MAP=drm-backend.so=/path/to/module and
 # WESTON_OPENHD_VIDEO_PLANES=1, alongside the black kiosk shell and EGL Qt HUD.
 # Set QOPENHD_HUD_CURSOR=1 for QOpenHD to include its pointer in the same HUD.
+# For the single-display ROCK 3A, set WESTON_OPENHD_CURSOR_PLANE=1 and
+# QOPENHD_HUD_CURSOR=0 together in /etc/default/qopenhd-rockchip to let
+# Weston move the pointer independently using a spare Smart overlay.
 set -euo pipefail
 work=${1:?Usage: prepare-rockchip-video-planes.sh WORK OUTPUT [MESON OPTIONS]}
 output=${2:?}

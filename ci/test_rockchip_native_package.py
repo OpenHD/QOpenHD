@@ -61,7 +61,10 @@ class NativePackages(unittest.TestCase):
                     header = subprocess.check_output(['readelf', '-h', str(module)], text=True)
                     self.assertRegex(header, r'Machine:\s+AArch64')
                     self.assertTrue((base / 'deployment/display-profile.sh').is_file())
-                    self.assertIn('repaint-window=6', (base / 'run-compositor.sh').read_text())
+                    compositor = (base / 'run-compositor.sh').read_text()
+                    self.assertIn('repaint=6', compositor)
+                    self.assertIn('repaint=4', compositor)
+                    self.assertIn('repaint-window=', compositor)
                 else:
                     self.assertFalse((base / 'weston-9/drm-backend.so').exists())
                 for filename in ['QOpenHD', 'openhd-boot-splash', 'mali/egl-platform-compat.so']:
