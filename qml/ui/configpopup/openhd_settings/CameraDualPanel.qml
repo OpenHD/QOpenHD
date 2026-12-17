@@ -663,32 +663,41 @@ FocusScope {
                 Repeater {
                     id: settingRepeater
                     model: root.settingsModel
-                    delegate: CameraSettingRow {
+                    delegate: Loader {
                         width: settingsColumn.width
-                        visible: root.categoryFor(model.unique_id) === root.activeCategory &&
+                        readonly property bool selected: root.categoryFor(model.unique_id) === root.activeCategory &&
                                  root.activeCategory !== "CONNECTION" &&
                                  (settings_form.showAdvancedSettings || !model.whitelisted) &&
                                  CameraLayout.visibleInMode(model.unique_id, settings_form.showAdvancedSettings, root.settingsModel, _ohdSystemAir.ohd_platform_type, root.npuLicensed)
-                        settingsModel: root.settingsModel
-                        categoryKey: root.activeCategory
-                        modelIndex: index
-                        paramId: model.unique_id
-                        valueType: model.valueType
-                        paramValue: model.value
-                        displayValue: model.extraValue
-                        description: model.shortDescription === "TODO" ? "" : model.shortDescription
-                        readOnly: model.read_only
-                        whitelisted: model.whitelisted
-                        busy: root.busy || !_ohdSystemAir.is_alive
-                        raspberryPi: root.raspberryPi
-                        streamModel: root.streamModel
-                        platformType: _ohdSystemAir.ohd_platform_type
-                        onMoveRequested: function(sourceIndex, step) { root.moveSetting(sourceIndex, step) }
-                        onExitRequested: root.focusActiveCategory()
-                        onCategoryRequested: root.focusActiveCategory()
-                        onFocusRequested: function(sourceIndex) {
-                            var item = settingRepeater.itemAt(sourceIndex)
-                            if (item) root.ensurePageItemVisible(item)
+                        // Keep the model indices stable for keyboard navigation.
+                        // Instantiate only rows in the selected category, then reuse them.
+                        property bool visited: false
+                        active: selected || visited
+                        visible: selected
+                        onLoaded: visited = true
+                        function gainFocus() { if (item) item.gainFocus() }
+                        sourceComponent: CameraSettingRow {
+                            settingsModel: root.settingsModel
+                            categoryKey: root.activeCategory
+                            modelIndex: index
+                            paramId: model.unique_id
+                            valueType: model.valueType
+                            paramValue: model.value
+                            displayValue: model.extraValue
+                            description: model.shortDescription === "TODO" ? "" : model.shortDescription
+                            readOnly: model.read_only
+                            whitelisted: model.whitelisted
+                            busy: root.busy || !_ohdSystemAir.is_alive
+                            raspberryPi: root.raspberryPi
+                            streamModel: root.streamModel
+                            platformType: _ohdSystemAir.ohd_platform_type
+                            onMoveRequested: function(sourceIndex, step) { root.moveSetting(sourceIndex, step) }
+                            onExitRequested: root.focusActiveCategory()
+                            onCategoryRequested: root.focusActiveCategory()
+                            onFocusRequested: function(sourceIndex) {
+                                var item = settingRepeater.itemAt(sourceIndex)
+                                if (item) root.ensurePageItemVisible(item)
+                            }
                         }
                     }
                 }

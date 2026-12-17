@@ -31,12 +31,27 @@ Item {
     QtObject {id:_fcMavlinkSystem;property string flight_mode:"MANUAL";property bool armed:false;property bool is_alive:true;property real roll:0}
     QtObject {id:_fcMavlinkAction;property string ardupilot_mav_type:"quad";function has_mapping(mode){return false}}
     QtObject {id:_qopenhd;function show_toast(message){}}
-    QtObject {id:hudOverlayGrid;readonly property var widgetPreviewTargets:({show_flight_mode:actual,bank_angle_indicator_widget_show:bank});property bool m_show_horizontal_center_indicator:false;property bool m_show_vertical_center_indicator:false}
+    QtObject {id:hudOverlayGrid;readonly property var widgetPreviewTargets:({show_flight_mode:actual,bank_angle_indicator_widget_show:bank});property bool widgetGalleryPreviewActive:true;property bool m_show_horizontal_center_indicator:false;property bool m_show_vertical_center_indicator:false}
     Rectangle {anchors.fill:parent;color:"#102235"}
     Item { width:600;height:400;visible:false;HUD.FlightModeWidget {id:actual} HUD.RollWidget {id:bank} }
     Gallery.WidgetPreview {id:preview;x:0;y:0;width:160;height:100;widgetKey:"show_flight_mode"}
     TestCase {
         name:"ActualWidgetPreview";when:windowShown
+        function test_alignment_load_is_read_only(){
+            compare(settings.writes,0)
+        }
+        function test_preview_measurement_stops_with_gallery_closed(){
+            preview.widgetKey="bank_angle_indicator_widget_show"
+            compare(actual.widgetGalleryPreview, false)
+            compare(bank.widgetGalleryPreview, true)
+            hudOverlayGrid.widgetGalleryPreviewActive = false
+            compare(bank.widgetPreviewRect, bank.widgetPlacementPreviewRect)
+            hudOverlayGrid.widgetGalleryPreviewActive = true
+            verify(bank.widgetPreviewRect !== bank.widgetPlacementPreviewRect)
+            preview.widgetKey="show_flight_mode"
+            compare(bank.widgetGalleryPreview, false)
+            compare(actual.widgetGalleryPreview, true)
+        }
         function test_bank_bounds_include_outside_drawing(){
             preview.widgetKey="bank_angle_indicator_widget_show"
             wait(180)

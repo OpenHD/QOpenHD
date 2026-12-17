@@ -1,12 +1,13 @@
 import QtQuick 2.12
 
-// Create only the selected page and retain its controls/state after leaving it.
+// Retain the same controls when navigating to a page prepared in the background.
 Loader {
     property bool selected: false
+    property bool preload: false
     property bool visited: false
     property string pendingMethod: ""
     asynchronous: true
-    active: selected || visited
+    active: selected || preload || visited
     onLoaded: {
         visited = true
         if (pendingMethod !== "") {

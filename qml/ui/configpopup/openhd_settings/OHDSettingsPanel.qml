@@ -14,6 +14,7 @@ Rectangle {
     focus: false
 
     property int currentPage: 0
+    readonly property var cameraPageForPreload: tabIsAvailable(1) ? settingsStack.children[1] : null
     property int rowHeight: 52
     property int elementHeight: 40
     property int elementComboBoxWidth: Math.max(220, Math.min(300, root.width * 0.36))

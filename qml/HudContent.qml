@@ -84,6 +84,24 @@ Item {
         active: requested || !applicationWindow.bootSplashEnabled
         asynchronous: applicationWindow.bootSplashEnabled
         source: "ui/configpopup/ConfigPopup.qml"
+        // The native Rockchip HUD loads synchronously. Wait until it is on
+        // screen, then use the same asynchronous loaders as normal navigation.
+        // Never start another background page while the pilot is in settings.
+        Timer {
+            id: prepareSettings
+            interval: 350
+            property bool finished: false
+            running: !finished && !settings_panel.visible && applicationWindow.bootSplashEnabled
+                     && typeof QOPENHD_ENABLE_NXP_VIDEO !== "undefined" && QOPENHD_ENABLE_NXP_VIDEO
+                     && _qopenhd.is_platform_rock()
+            repeat: true
+            onTriggered: {
+                if (!settings_panel.requested) settings_panel.requested = true
+                else if (settings_panel.status === Loader.Error) finished = true
+                else if (settings_panel.status === Loader.Ready)
+                    finished = settings_panel.item.prepareNextPage()
+            }
+        }
         property bool showSystemStatusOnOpen: false
         function openSettings(showSystemStatus) {
             showSystemStatusOnOpen = showSystemStatus === true

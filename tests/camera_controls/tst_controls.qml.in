@@ -24,10 +24,14 @@ Item {
         property string writtenId: ""
         property int writtenValue: -999
         function get_ui_metadata(id) { return {control: id === "VIDEO_CODEC" ? "enum" : "integer"} }
-        function int_param_has_enum_keys_values(id) { return id === "VIDEO_CODEC" }
-        function int_param_get_enum_keys(id) { return ["h264", "h265"] }
+        function int_param_has_enum_keys_values(id) { return id === "VIDEO_CODEC" || id === "ROTATION_DEG" }
+        function int_param_get_enum_keys(id) {
+            if (id === "ROTATION_DEG") return [fixture.labels.rotation, "180"]
+            return ["h264", "h265"]
+        }
         function int_param_get_enum_values(id) { return [0, 1] }
         function param_string_exists(id) { return false }
+        function param_int_exists(id) { return id === "VIDEO_CODEC" }
         function get_param_requires_manual_reboot(id) { return false }
         function get_warning_before_safe(id) { return "" }
         // Reproduce older metadata with missing bounds.
@@ -38,13 +42,28 @@ Item {
             writes++; writtenId = id; writtenValue = value
         }
     }
+    // Plain JS data emulates a metadata change behind an invokable method.
+    property var labels: ({rotation: "Fallback"})
     function previewTelemetry(system, key, fallback) { return fallback }
 FLIGHT_FUNCTIONS
     Component { id: rowComponent; CameraSettingRow { width: 800; height: implicitHeight; settingsModel: backend } }
+    Component {
+        id: preparedControl
+        InlineMavlinkParamControl { settingsModel: backend; paramId: "ROTATION_DEG"; paramValue: 0 }
+    }
     TestCase {
         name: "CameraControlsAndFlightTime"
         when: windowShown
         function init() { backend.writes = 0; _fcMavlinkSystem.is_alive = true }
+        function test_prepared_labels_refresh_on_entry() {
+            var control = createTemporaryObject(preparedControl, fixture, {visible:false})
+            compare(control.enumKeys[0], "Fallback")
+            fixture.labels.rotation = "Camera default"
+            backend.update_count++
+            control.visible = true
+            compare(control.enumKeys[0], "Camera default")
+            compare(backend.writes, 0)
+        }
         function test_signed_image_labels_data() {
             return [{tag:"brightness",id:"BRIGHTNESS"}, {tag:"contrast",id:"CONTRAST"},
                     {tag:"saturation",id:"SATURATION"}, {tag:"sharpness",id:"SHARPNESS"}]

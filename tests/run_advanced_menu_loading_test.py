@@ -385,6 +385,8 @@ Item { property real availableHeight: 0; signal craftDetailsRequested(); signal 
         if result:
             return result
         # Exercise the production HUD loader, including cached reopening.
+        for name in ("OsdSettingsPanel.qml", "AppSettingsPanel.qml"):
+            (folder / "qopenhd_settings" / name).write_text(stub, encoding="utf-8")
         hud = (ROOT / "qml/HudContent.qml").read_text(encoding="utf-8")
         loader = hud[hud.index("    Loader {\n        id: settings_panel"):]
         loader = loader[:loader.index("\n    Rectangle {")]
@@ -394,10 +396,13 @@ import QtTest 1.2
 Item {
     id: applicationWindow; width: 850; height: 480
     property bool bootSplashEnabled: true
+    property bool rock: false
+    property bool nativeVideo: true
     QtObject { id: hudOverlayGrid; function regain_focus() {} }
     QtObject {
         id: _qopenhd
         property string version_string: "test"
+        function is_platform_rock() { return applicationWindow.rock }
     }
 LOADER
     TestCase {
@@ -419,9 +424,25 @@ LOADER
             compare(cached.menuPageTitle, "SYSTEM STATUS")
             settings_panel.close_all()
         }
+        function test_background_preparation_preserves_navigation() {
+            applicationWindow.rock = true
+            tryCompare(settings_panel, "status", Loader.Ready, 5000)
+            var cached = settings_panel.item
+            var title = cached.menuPageTitle
+            tryCompare(prepareSettings, "finished", true, 8000)
+            compare(settings_panel.visible, false)
+            compare(cached.menuPageTitle, title)
+            verify(cached.ohdSettingsPanel !== null)
+            compare(cached.appDeveloperStatsPanel, null)
+            compare(cached.ohdSettingsPanel.focusCalls, 0)
+            settings_panel.openSettings()
+            compare(settings_panel.item, cached)
+            compare(cached.menuPageTitle, title)
+            settings_panel.close_all()
+        }
     }
 }
-'''.replace("LOADER", loader)
+'''.replace("LOADER", loader.replace("QOPENHD_ENABLE_NXP_VIDEO", "applicationWindow.nativeVideo"))
         (folder / "tst_menu.qml").write_text(hud_test, encoding="utf-8")
         return subprocess.run(command, env=env, timeout=60).returncode
 

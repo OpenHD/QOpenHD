@@ -118,6 +118,7 @@ Item {
             compare(videoEntries().length,0)
             settings_form.showAdvancedSettings=true
             compare(gallery.availableWidgets.length,57)
+            verify(gallery.availableWidgets.some(function(w){return w.key==="show_video_latency_widget"}))
             compare(gallery.matches("developer").length,0)
             compare(videoEntries().length,1)
             gallery.category="link"

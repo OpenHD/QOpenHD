@@ -22,15 +22,31 @@ FocusScope {
     readonly property bool isInteger: valueType === 0
     readonly property bool cameraInteger: paramId === "ISP_EXPOSURE_US" || paramId === "ISP_GAIN"
                                           || paramId === "ISP_WB_K" || paramId === "ISP_GAMMA"
-    readonly property bool hasEnum: isInteger
-                                    ? settingsModel.int_param_has_enum_keys_values(paramId)
-                                    : settingsModel.string_param_has_enum(paramId)
-    readonly property var rawEnumKeys: hasEnum
-                                       ? (isInteger ? settingsModel.int_param_get_enum_keys(paramId)
-                                                    : settingsModel.string_param_get_enum_keys(paramId)) : []
-    readonly property var rawEnumValues: hasEnum
-                                         ? (isInteger ? settingsModel.int_param_get_enum_values(paramId)
-                                                      : settingsModel.string_param_get_enum_values(paramId)) : []
+    // A prepared page may have been built from fallback labels before the
+    // camera metadata arrived. Refresh a stale model once on entry, without
+    // rebuilding open combo boxes for every telemetry update.
+    property int enumRevision: -1
+    function syncEnumRevision() {
+        if (settingsModel && typeof settingsModel.update_count === "number")
+            enumRevision = settingsModel.update_count
+    }
+    Component.onCompleted: syncEnumRevision()
+    onVisibleChanged: if (visible) syncEnumRevision()
+    readonly property var enumOptions: {
+        var revision = enumRevision
+        if (!settingsModel || !paramId) return null
+        if (isInteger) {
+            if (!settingsModel.int_param_has_enum_keys_values(paramId)) return null
+            return {keys: settingsModel.int_param_get_enum_keys(paramId),
+                    values: settingsModel.int_param_get_enum_values(paramId)}
+        }
+        if (!settingsModel.string_param_has_enum(paramId)) return null
+        return {keys: settingsModel.string_param_get_enum_keys(paramId),
+                values: settingsModel.string_param_get_enum_values(paramId)}
+    }
+    readonly property bool hasEnum: enumOptions !== null
+    readonly property var rawEnumKeys: hasEnum ? enumOptions.keys : []
+    readonly property var rawEnumValues: hasEnum ? enumOptions.values : []
     readonly property var enumKeys: filteredEnumPart(true)
     readonly property var enumValues: filteredEnumPart(false)
 

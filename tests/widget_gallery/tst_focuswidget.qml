@@ -44,7 +44,10 @@ Item {
         function test_focus_requires_available_camera_control() {
             verify(!focusButton.visible)
             settings.show_focus_widget = true
-            verify(!focusButton.visible)
+            verify(focusButton.visible)
+            compare(focusButton.opacity, 0.5)
+            mouseClick(focusButton)
+            compare(_ohdAction.requests, [])
 
             _ohdSystemAirSettingsModel.cameraControl = 1
             _ohdSystemAirSettingsModel.update_count++
@@ -61,7 +64,11 @@ Item {
             mouseClick(focusButton)
             compare(_ohdAction.requests, [0, 1])
             _ohdSystemAir.is_alive = false
-            verify(!focusButton.visible)
+            hudOverlayGrid.widgetGalleryPreviewActive = false
+            verify(focusButton.visible)
+            compare(focusButton.opacity, 0.5)
+            mouseClick(focusButton)
+            compare(_ohdAction.requests, [0, 1])
         }
     }
 }
