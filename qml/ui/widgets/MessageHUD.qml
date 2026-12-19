@@ -116,6 +116,7 @@ Item {
 
         ScrollBar.vertical: ScrollBar {
             policy: viewport.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+            opacity: viewport.interactive ? 1 : 0
         }
 
         Column {

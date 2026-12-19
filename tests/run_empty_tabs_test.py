@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory(prefix="qopenhd-empty-tabs-") as temp:
         helpers = source[source.index("    ListModel {"):source.index("    function focusCategory(")]
         assert "visible: root.categoryAvailable(index)" in source
         (folder / ("CameraCategories%d.qml" % index)).write_text(
-            'import QtQuick 2.12\nimport "CameraSettingsLayout.js" as CameraLayout\nItem { id: root; property var settingsModel; property int paramRevision: settingsModel.update_count; property string activeCategory: "VIDEO"; '
+            'import QtQuick 2.12\nimport "CameraSettingsLayout.js" as CameraLayout\nItem { id: root; property var settingsModel; property bool npuLicensed: false; property int paramRevision: settingsModel.update_count; property string activeCategory: "VIDEO"; '
             + helpers + '\nonParamRevisionChanged: ensureActiveCategory()\nConnections { target: settings_form; function onShowAdvancedSettingsChanged() { root.ensureActiveCategory() } }\n}\n', encoding="utf-8")
     source = (MENU / "openhd_settings/OHDSettingsPanel.qml").read_text(encoding="utf-8")
     availability = source[source.index("    readonly property var availablePages:"):source.index("    function tabTitle(")]

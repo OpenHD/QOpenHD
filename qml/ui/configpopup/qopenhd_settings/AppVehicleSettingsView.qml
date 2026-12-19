@@ -21,7 +21,9 @@ ScrollView {
 
     clip: true
     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+    ScrollBar.horizontal.opacity: 0
     ScrollBar.vertical.policy: ScrollBar.AlwaysOff
+    ScrollBar.vertical.opacity: 0
 
     Item {
         anchors.fill: parent

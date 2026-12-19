@@ -155,6 +155,7 @@ BaseWidget {
         contentWidth: availableWidth
         contentHeight: options.implicitHeight
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+        ScrollBar.horizontal.opacity: 0
 
         ColumnLayout {
             id: options

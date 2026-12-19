@@ -79,6 +79,7 @@ BaseWidget {
 
         contentHeight: idBaseWidgetDefaultUiControlElements.height
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+        ScrollBar.horizontal.opacity: 0
         clip: true
 
         BaseWidgetDefaultUiControlElements{

@@ -690,6 +690,7 @@ BaseWidget {
         sourceComponent: ScrollView {
             contentHeight: actionColumn.implicitHeight
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.horizontal.opacity: 0
             clip: true
 
             ColumnLayout {
@@ -768,6 +769,7 @@ BaseWidget {
             objectName: "bottomBarSettingsScroll"
             contentHeight: detailColumn.height
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.horizontal.opacity: 0
             clip: true
 
             Column {

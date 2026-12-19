@@ -94,6 +94,7 @@ public:
     Q_INVOKABLE void postRcNavigationKey(int key) const;
     // only works on linux, dirty helper to get local IP address
     Q_INVOKABLE QString show_local_ip();
+    Q_INVOKABLE QString wiredIpv4Addresses() const;
     Q_INVOKABLE QString write_local_log();
     Q_INVOKABLE QString export_color_preview(const QString& json);
     Q_INVOKABLE QString credit_archive_text() const;
@@ -119,7 +120,7 @@ public:
     // Tries to mimic android toast as much as possible
     //
     Q_INVOKABLE void show_toast(QString message,bool long_toast=false);
-    L_RO_PROP(QString,version_string,set_version_string,"3.0.0-albatros");
+    L_RO_PROP(QString,version_string,set_version_string,"3.0.0-albatros-rc2");
     //
     // Shows a message popup to the user that needs to be clicked away - use sparingly
     //

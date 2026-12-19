@@ -237,7 +237,7 @@ ColumnLayout{
                 }
             }
 
-            onCheckedChanged: if (show_horizontal_lock) settings.setValue(hCenterIdentifier, checked)
+            onToggled: if (show_horizontal_lock) settings.setValue(hCenterIdentifier, checked)
         }
     }
     Item {
@@ -273,7 +273,7 @@ ColumnLayout{
                 }
             }
 
-            onCheckedChanged: if (show_vertical_lock) settings.setValue(vCenterIdentifier, checked)
+            onToggled: if (show_vertical_lock) settings.setValue(vCenterIdentifier, checked)
         }
     }
 

@@ -54,16 +54,18 @@ Item {
                 id: telemetryRow
                 anchors.centerIn: parent; spacing: 16
                 Repeater {
-                    model: [
-                        {icon: "\uf0c1", value: header.receivedLinkBps >= 0 ? (header.receivedLinkBps / 1000000).toFixed(1) + " Mbit/s" : "-- Mbit/s"},
-                        {icon: "\uf1da", value: header.air && header.air.is_alive && parseFloat(header.air.last_ping_result_openhd) > 0 ? header.air.last_ping_result_openhd.trim() : "-- ms"},
-                        {icon: "\uf03d", value: header.videoFormat()}
-                    ]
+                    // Update the text in place. Replacing the model destroys
+                    // every delegate (and its hover state) on each packet.
+                    model: ["\uf0c1", "\uf1da", "\uf03d"]
                     Row {
+                        id: telemetryValue
+                        readonly property string reading: index === 0
+                            ? (header.receivedLinkBps >= 0 ? (header.receivedLinkBps / 1000000).toFixed(1) + " Mbit/s" : "-- Mbit/s")
+                            : index === 1 ? (header.air && header.air.is_alive && parseFloat(header.air.last_ping_result_openhd) > 0 ? header.air.last_ping_result_openhd.trim() : "-- ms") : header.videoFormat()
                         spacing: 12
                         Rectangle { visible: index > 0; anchors.verticalCenter: parent.verticalCenter; width: 1; height: 28; color: "#153c53" }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: modelData.icon; color: index < 2 ? "#12a8f3" : "#d5e7f5"; font.family: "Font Awesome 5 Free"; font.pixelSize: MenuTypography.sectionIcon }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: modelData.value; color: settings_form.primaryText; font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; width: Math.min(implicitWidth, 126); elide: Text.ElideRight }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: modelData; color: index < 2 ? "#12a8f3" : "#d5e7f5"; font.family: "Font Awesome 5 Free"; font.pixelSize: MenuTypography.sectionIcon }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: telemetryValue.reading; color: settings_form.primaryText; font.family: MenuTypography.family; font.pixelSize: MenuTypography.body; width: Math.min(implicitWidth, 126); elide: Text.ElideRight }
                     }
                 }
             }

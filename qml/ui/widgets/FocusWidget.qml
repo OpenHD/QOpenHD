@@ -36,7 +36,7 @@ BaseWidget {
     onWidgetTapped: requestFocus()
 
     function requestFocus() {
-        if (!visible || widgetGalleryPreview || dragging) return
+        if (!visible || hudOverlayGrid.widgetGalleryPreviewActive || dragging) return
         if (!controlAvailable) {
             _qopenhd.show_toast(qsTr("Autofocus is unavailable on the selected camera"))
             return

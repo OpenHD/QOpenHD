@@ -30,6 +30,7 @@ void DecodingStatistcs::reset_all_to_default()
     set_estimate_rtp_fps("-1");
     set_rtp_picture_fps(-1.0);
     set_rtp_picture_sample_ms(0.0);
+    set_video_timing_sample_ms(0.0);
     set_estimate_keyframe_interval("N/A");
     set_n_decoder_dropped_frames(-1);
 }

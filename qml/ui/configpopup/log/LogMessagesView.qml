@@ -19,7 +19,7 @@ FocusScope {
         focus: true
         keyNavigationWraps: false
         highlightMoveDuration: 100
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff; opacity: 0; interactive: false }
 
         delegate: Rectangle {
             width: logList.width

@@ -159,13 +159,22 @@ FocusScope {
                                 Text {Layout.fillWidth:true;text:qsTr("Style presets");color:settings_form.primaryText;font.family:Typography.family;font.pixelSize:Typography.sectionTitle;font.bold:true}
                                 AdvancedActionButton {id:resetButton;objectName:"styleReset";text:qsTr("Reset to default");iconText:"\uf2ea";onClicked:root.resetDefaults()}
                             }
-                            Grid {
-                                Layout.fillWidth:true;columns:width>=560?4:2;spacing:10
+                            Item {
+                                id: presetGrid
+                                Layout.fillWidth: true
+                                readonly property int columns: width >= 560 ? 4 : 2
+                                readonly property int spacing: 10
+                                readonly property int tileHeight: 110
+                                readonly property int rows: Math.ceil(root.presets.length / columns)
+                                implicitHeight: rows * tileHeight + (rows - 1) * spacing
                                 Repeater {
                                     model:root.presets
                                     delegate:Button {
                                         id:presetTile;objectName:"stylePreset_"+index
-                                        width:(parent.width-(parent.columns-1)*parent.spacing)/parent.columns;height:110
+                                        width: (presetGrid.width - (presetGrid.columns - 1) * presetGrid.spacing) / presetGrid.columns
+                                        height: presetGrid.tileHeight
+                                        x: (index % presetGrid.columns) * (width + presetGrid.spacing)
+                                        y: Math.floor(index / presetGrid.columns) * (height + presetGrid.spacing)
                                         Accessible.name:modelData.title
                                         onClicked:root.usePreset(index)
                                         background:Rectangle {radius:8;color:root.selectedPreset===index?"#143c61":settings_form.panelBackgroundRaised;border.color:root.selectedPreset===index||presetTile.activeFocus?settings_form.accentColor:settings_form.lineColor;border.width:root.selectedPreset===index||presetTile.activeFocus?2:1}
@@ -190,7 +199,9 @@ FocusScope {
                             id:coloursColumn;width:parent.width-28;anchors.centerIn:parent;spacing:12
                             Text {text:qsTr("Colours");color:settings_form.primaryText;font.family:Typography.family;font.pixelSize:Typography.sectionTitle;font.bold:true}
                             Grid {
-                                Layout.fillWidth:true;columns:width>=600?3:width>=400?2:1;spacing:10
+                                Layout.fillWidth:true
+                                Layout.preferredWidth: coloursColumn.width
+                                columns:width>=600?3:width>=400?2:1;spacing:10
                                 Repeater {
                                     model:[{key:"color_shape",label:qsTr("Shape colour"),hint:qsTr("Lines, instruments and icons")},{key:"color_glow",label:qsTr("Glow colour"),hint:qsTr("Outlines and contrast")},{key:"color_text",label:qsTr("Text colour"),hint:qsTr("Text and values")},{key:"color_caution",label:qsTr("Caution colour"),hint:qsTr("Caution indicators")},{key:"color_warn",label:qsTr("Warning colour"),hint:qsTr("Warning indicators")}]
                                     delegate:StyleColorControl {
@@ -312,7 +323,9 @@ FocusScope {
                                     Layout.fillWidth:true;spacing:8
                                     Text {text:modelData.label;color:settings_form.primaryText;font.family:Typography.family;font.pixelSize:Typography.body;font.bold:true}
                                     Grid {
-                                        Layout.fillWidth:true;columns:width>=400?2:1;spacing:10
+                                        Layout.fillWidth:true
+                                        Layout.preferredWidth: barControls.width
+                                        columns:width>=400?2:1;spacing:10
                                         StyleColorControl {
                                             objectName:"styleBarBackground_"+barControls.bar
                                             width:(parent.width-(parent.columns-1)*parent.spacing)/parent.columns;height:112

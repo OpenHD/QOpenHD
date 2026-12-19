@@ -18,4 +18,15 @@ while [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; do
     fi
     sleep 0.1
 done
+. "$base/deployment/display-profile.sh"
+if [ -z "${ROCKCHIP_WESTON_CONFIG:-}" ] && [ -r "$XDG_RUNTIME_DIR/weston-display.ini" ]; then
+    display_config="$XDG_RUNTIME_DIR/weston-display.ini"
+fi
+if use_paced_display &&
+    [ -r "$base/weston-9/drm-backend.so" ] && [ -r "$base/kiosk-shell-black.so" ]; then
+    export QT_QUICK_BACKEND=opengl
+    select_pointer
+    # Keep one submitted frame until Weston has repainted it.
+    export QOPENHD_ROCKCHIP_MAILBOX=0
+fi
 exec "$base/QOpenHD" "$@"

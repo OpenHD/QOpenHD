@@ -60,7 +60,11 @@ Item {
     scale: m_extra_is_visible ? sidebarScale : automaticScale * 2
     transformOrigin: Item.Left
     property int secondaryUiWidth: 556
-    readonly property real secondaryUiHeight: stack_manager_content.implicitHeight + 20
+    readonly property real railButtonScale: Math.max(0.75, Math.min(2, settings.sidebar_rail_button_scale))
+    readonly property int railButtonHeight: 52
+    readonly property int railButtonWidth: 68
+    readonly property real secondaryUiHeight: 20 + stack_manager_content.children.length * railButtonHeight
+        + Math.max(0, stack_manager_content.children.length - 1) * stack_manager_content.spacing
     readonly property color secondaryUiColor: bw_current_background_color
     readonly property real secondaryUiOpacity: bw_current_opacity
 
@@ -546,6 +550,7 @@ Item {
                             onClicked: {
                                 bw_set_current_scale(defaultPopupScale)
                                 settings.sidebar_show_icon_scale = 1.0
+                                settings.sidebar_rail_button_scale = 1.25
                                 bw_set_current_opacity(defaultBackgroundOpacity)
                                 bw_current_background_color = defaultBackgroundColor
                                 popupTextColor = defaultTextColor
@@ -581,9 +586,10 @@ Item {
         id: stack_manager
         objectName: "sidebarRail"
         visible: false
-        width: 68
+        width: Math.round(sidebar.railButtonWidth * sidebar.railButtonScale)
         padding: 0
         contentWidth: width
+        contentHeight: stack_manager_content.implicitHeight + 20
         height: secondaryUiHeight
         clip: true
         focus: false
@@ -601,10 +607,13 @@ Item {
             }
         }
         ScrollBar.vertical: ScrollBar {
-            id: stack_manager_bar
             policy: ScrollBar.AlwaysOff
+            opacity: 0
+            interactive: false
         }
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+        ScrollBar.horizontal.opacity: 0
+        ScrollBar.horizontal.interactive: false
 
         Column{
             id: stack_manager_content

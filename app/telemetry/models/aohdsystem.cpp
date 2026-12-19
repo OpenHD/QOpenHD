@@ -76,7 +76,8 @@ static MonitorModeLinkBitfield parse_monitor_link_bitfield(uint8_t bitfield){
 }
 
 static std::string ohd_version_as_string(uint8_t major, uint8_t minor,
-                                         uint8_t patch, uint8_t release_type) {
+                                         uint8_t patch, uint8_t release_type,
+                                         uint8_t release_number) {
     std::stringstream ss;
     ss << (int)major << "." << (int)minor << "." << (int)patch;
     if (release_type == 0) {
@@ -85,6 +86,9 @@ static std::string ohd_version_as_string(uint8_t major, uint8_t minor,
         ss << "-beta";  // testers only
     } else if (release_type == 2) {
         ss << "-alpha";  // internal only
+    } else if (release_type == 4) {
+        ss << "-rc";
+        if (release_number) ss << int(release_number);
     } else {
         ss << "-unknown";
     }
@@ -195,7 +199,7 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
         case MAVLINK_MSG_ID_OPENHD_VERSION_MESSAGE:{
             mavlink_openhd_version_message_t parsedMsg;
             mavlink_msg_openhd_version_message_decode(&msg,&parsedMsg);
-            set_openhd_version(ohd_version_as_string(parsedMsg.major,parsedMsg.minor,parsedMsg.patch,parsedMsg.release_type).c_str());
+            set_openhd_version(ohd_version_as_string(parsedMsg.major,parsedMsg.minor,parsedMsg.patch,parsedMsg.release_type,parsedMsg.dummy).c_str());
             consumed=true;
         }break;
         case MAVLINK_MSG_ID_OPENHD_CORE_STATUS:{
@@ -295,9 +299,9 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
             mavlink_debug_vect_t latency{};
             mavlink_msg_debug_vect_decode(&msg,&latency);
             const std::string name(latency.name, strnlen(latency.name, sizeof(latency.name)));
-            if(name!="OHD_LAT") break;
+            if(name!="OHD_LAT" && name!="OHD_SOF") break;
             const int index=msg.compid==OHD_COMP_ID_AIR_CAMERA_SECONDARY ? 1 : 0;
-            CameraStreamModel::instance(index).update_air_video_latency(latency);
+            CameraStreamModel::instance(index).update_air_video_latency(latency, name=="OHD_SOF");
             consumed=true;
         }break;
         case MAVLINK_MSG_ID_OPENHD_CAMERA_STATUS_AIR:{
@@ -370,7 +374,7 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
                    !CameraStreamModel::process_openhd_pipeline_debug_message(tmp.message)){
                     LogMessagesModel::instanceOHDAir().addLogMessage("OHD[A]",tmp.message.c_str(),tmp.level);
                 }
-             }else{
+             }else if(!CameraStreamModel::process_wb_video_latency(tmp.message)){
                 LogMessagesModel::instanceGround().addLogMessage("OHD[G]",tmp.message.c_str(),tmp.level);
              }
              // Notify user in HUD of external device connect / disconnect events
@@ -967,9 +971,7 @@ void AOHDSystem::autofech_params_if_apropriate()
         // AIR - auto fetch IF ;)
         if(!MavlinkSettingsModel::instanceGround().is_x_busy()){
             // Ground is currently not fetching params
-            const bool direct_air_tcp = m_is_alive &&
-                    !AOHDSystem::instanceGround().is_alive() &&
-                    MavlinkTelemetry::instance().has_active_tcp_connection();
+            const bool direct_air_tcp = MavlinkTelemetry::instance().is_direct_air_connection();
             if(m_curr_rx_last_packet_status_good || direct_air_tcp){
                 // Direct TCP reaches the air unit without a radio uplink.
                 if(!MavlinkSettingsModel::is_air_or_cam_param_busy()){

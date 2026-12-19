@@ -113,7 +113,7 @@ Rectangle {
                 contentY = Math.max(0, Math.min(contentHeight - height, p.y + item.height - height + 8))
         }
 
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff; opacity: 0; interactive: false }
 
         StatusCardsColumn {
             id: statusCards

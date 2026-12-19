@@ -1,3 +1,79 @@
+--- a/libweston/backend-drm/drm.c
++++ b/libweston/backend-drm/drm.c
+@@ -1657,6 +1657,43 @@
+ 	output->cursor_plane =
+ 		drm_output_find_special_plane(b, output,
+ 					      WDRM_PLANE_TYPE_CURSOR);
++
++	/* RK3568 exposes Smart1 as an ordinary overlay. Reserve one linear
++	 * ARGB overlay for Weston's pointer when there is no native cursor.
++	 * Keep the other overlay available for video. This profile uses a
++	 * single display and atomic commits, never the legacy cursor ioctl. */
++	const char *overlay = getenv("WESTON_OPENHD_CURSOR_PLANE");
++	if (!output->cursor_plane && b->atomic_modeset && b->universal_planes &&
++	    overlay && strcmp(overlay, "1") == 0) {
++		struct drm_plane *plane;
++		wl_list_for_each_reverse(plane, &b->plane_list, link) {
++			bool argb = false, nv12 = false;
++			if (plane->type != WDRM_PLANE_TYPE_OVERLAY ||
++			    !drm_plane_is_available(plane, output) ||
++			    plane->zpos_max == DRM_PLANE_ZPOS_INVALID_PLANE ||
++			    plane->zpos_max < 2)
++				continue;
++			/* Exclude the AFBC-only Cluster windows. */
++			for (uint32_t i = 0; i < plane->count_formats; i++) {
++				argb |= plane->formats[i].format == DRM_FORMAT_ARGB8888;
++				nv12 |= plane->formats[i].format == DRM_FORMAT_NV12;
++			}
++			if (!argb || !nv12)
++				continue;
++			/* create_sprites already stacked this overlay. Detach
++			 * it before output_enable stacks it as the cursor. */
++			wl_list_remove(&plane->base.link);
++			wl_list_init(&plane->base.link);
++			plane->type = WDRM_PLANE_TYPE_CURSOR;
++			plane->openhd_cursor = true;
++			plane->possible_crtcs = 1u << output->pipe;
++			output->cursor_plane = plane;
++			b->cursor_width = b->cursor_height = 128;
++			weston_log("OpenHD: using DRM plane %u for pointer\n",
++				   plane->plane_id);
++			break;
++		}
++	}
+ 
+ 	wl_array_remove_uint32(&b->unused_crtcs, output->crtc_id);
+ 
+--- a/libweston/backend-drm/drm-internal.h
++++ b/libweston/backend-drm/drm-internal.h
+@@ -445,6 +445,7 @@
+ 
+ 	enum wdrm_plane_type type;
+ 
++	bool openhd_cursor;
+ 	uint32_t possible_crtcs;
+ 	uint32_t plane_id;
+ 	uint32_t count_formats;
+--- a/libweston/backend-drm/drm-gbm.c
++++ b/libweston/backend-drm/drm-gbm.c
+@@ -153,6 +153,17 @@
+ 	for (i = 0; i < ARRAY_LENGTH(output->gbm_cursor_fb); i++) {
+ 		struct gbm_bo *bo;
+ 
++		/* Mali GBM does not guarantee writable cursor buffers. Keep an
++		 * eight-pixel transparent margin for clipping at the edges. */
++		if (output->cursor_plane->openhd_cursor) {
++			output->gbm_cursor_fb[i] = drm_fb_create_dumb(b,
++				b->cursor_width + 8, b->cursor_height + 8,
++				GBM_FORMAT_ARGB8888);
++			if (!output->gbm_cursor_fb[i])
++				goto err;
++			continue;
++		}
++
+ 		bo = gbm_bo_create(b->gbm, b->cursor_width, b->cursor_height,
+ 				   GBM_FORMAT_ARGB8888,
+ 				   GBM_BO_USE_CURSOR | GBM_BO_USE_WRITE);
 --- a/libweston/backend-drm/state-propose.c
 +++ b/libweston/backend-drm/state-propose.c
 @@ -29,6 +29,9 @@
@@ -10,7 +86,61 @@
  #include <xf86drm.h>
  #include <xf86drmMode.h>
  
-@@ -773,6 +776,11 @@
+@@ -293,6 +296,16 @@
+ 		       buffer->width * 4);
+ 	wl_shm_buffer_end_access(buffer->shm_buffer);
+ 
++	if (plane_state->plane->openhd_cursor) {
++		struct drm_fb *fb = plane_state->fb;
++		uint8_t *dst = fb->map;
++		memset(dst, 0, fb->size);
++		for (i = 0; i < buffer->height; i++)
++			memcpy(dst + (i + 8) * fb->strides[0] + 8 * 4,
++			       buf + i * b->cursor_width, buffer->width * 4);
++		return;
++	}
++
+ 	if (gbm_bo_write(bo, buf, sizeof buf) < 0)
+ 		weston_log("failed update cursor: %s\n", strerror(errno));
+ }
+@@ -338,7 +351,11 @@
+ 		goto err;
+ 	}
+ 
+-	if (plane_state->src_x != 0 || plane_state->src_y != 0 ||
++	if ((plane->openhd_cursor ?
++	     (ev->layer_link.layer != &b->compositor->cursor_layer ||
++	      ev->surface->buffer_ref.buffer->width > b->cursor_width ||
++	      ev->surface->buffer_ref.buffer->height > b->cursor_height) :
++	     (plane_state->src_x != 0 || plane_state->src_y != 0)) ||
+ 	    plane_state->src_w > (unsigned) b->cursor_width << 16 ||
+ 	    plane_state->src_h > (unsigned) b->cursor_height << 16 ||
+ 	    plane_state->src_w != plane_state->dest_w << 16 ||
+@@ -373,6 +390,23 @@
+ 	if (needs_update) {
+ 		drm_debug(b, "\t\t\t\t[%s] copying new content to cursor BO\n", p_name);
+ 		cursor_bo_update(plane_state, ev);
++	}
++
++	if (plane->openhd_cursor) {
++		/* Keep the clipped rectangle Weston calculated. Pad towards
++		 * the left/top if the visible tip is smaller than the VOP
++		 * minimum, without changing the pointer hotspot. */
++		uint32_t dx = plane_state->dest_w < 8 ? 8 - plane_state->dest_w : 0;
++		uint32_t dy = plane_state->dest_h < 8 ? 8 - plane_state->dest_h : 0;
++		plane_state->src_x += (8 - dx) << 16;
++		plane_state->src_y += (8 - dy) << 16;
++		plane_state->dest_x -= dx;
++		plane_state->dest_y -= dy;
++		plane_state->src_w += dx << 16;
++		plane_state->src_h += dy << 16;
++		plane_state->dest_w += dx;
++		plane_state->dest_h += dy;
++		return plane_state;
+ 	}
+ 
+ 	/* The cursor API is somewhat special: in cursor_bo_update(), we upload
+@@ -773,6 +807,11 @@
  	pixman_region32_t occluded_region;
  
  	bool renderer_ok = (mode != DRM_OUTPUT_PROPOSE_STATE_PLANES_ONLY);
@@ -22,7 +152,7 @@
  	int ret;
  	uint64_t current_lowest_zpos = DRM_PLANE_ZPOS_INVALID_PLANE;
  
-@@ -862,6 +870,21 @@
+@@ -862,6 +901,21 @@
  			continue;
  		}
  
@@ -44,7 +174,7 @@
  		/* Ignore views we know to be totally occluded. */
  		pixman_region32_init(&clipped_view);
  		pixman_region32_intersect(&clipped_view,
-@@ -928,6 +951,24 @@
+@@ -928,6 +982,24 @@
  		}
  
  		if (ps) {

@@ -18,7 +18,9 @@ BaseWidgetForm {
 
     // Used to uniquely identify persistent settings for this widget. Should only contain lowercase letters and "_" (aka no blank space, extra characters and more)
     property string widgetIdentifier
-    readonly property bool widgetGalleryPreview: typeof hudOverlayGrid !== "undefined" && hudOverlayGrid.widgetGalleryPreviewActive === true
+    property int widgetPreviewRequests: 0
+    readonly property bool widgetGalleryPreview: widgetPreviewRequests > 0 &&
+                                                 typeof hudOverlayGrid !== "undefined" && hudOverlayGrid.widgetGalleryPreviewActive === true
     // Example telemetry is confined to the hidden gallery drawing. The live
     // model and saved OSD preferences are never changed.
     function previewTelemetry(model, key, realValue) {
@@ -57,7 +59,14 @@ BaseWidgetForm {
     function refreshWidgetPreviewBounds() { widgetPreviewRevision++ }
     // Visual extent used by the widget gallery; subclasses may draw beyond their root.
     property Item widgetPreviewContent: null
-    property rect widgetPreviewRect: widgetPreviewContent ? previewBoundsForTree(widgetPreviewContent) : Qt.rect(Math.min(0,width*(1-bw_current_scale)/2)-4, Math.min(0,height*(1-bw_current_scale)/2)-4, width*Math.max(1,bw_current_scale)+8, height*Math.max(1,bw_current_scale)+8)
+    readonly property rect widgetPlacementPreviewRect: Qt.rect(
+        Math.min(0, width * (1 - bw_current_scale) / 2) - 4,
+        Math.min(0, height * (1 - bw_current_scale) / 2) - 4,
+        width * Math.max(1, bw_current_scale) + 8,
+        height * Math.max(1, bw_current_scale) + 8)
+    property rect widgetPreviewRect: widgetGalleryPreview && widgetPreviewContent
+                                     ? previewBoundsForTree(widgetPreviewContent)
+                                     : widgetPlacementPreviewRect
     function previewBoundsForTree(content) {
         var revision=widgetPreviewRevision
         var left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity
@@ -69,11 +78,10 @@ BaseWidgetForm {
                 h=Math.max(h,item.implicitHeight||0)
             }
             if(w>0 && h>0) {
-                var points=[item.mapToItem(widgetBase,0,0),item.mapToItem(widgetBase,w,0),item.mapToItem(widgetBase,0,h),item.mapToItem(widgetBase,w,h)]
-                for(var n=0;n<points.length;n++) {
-                    left=Math.min(left,points[n].x);top=Math.min(top,points[n].y)
-                    right=Math.max(right,points[n].x);bottom=Math.max(bottom,points[n].y)
-                }
+                var rect = item.mapToItem(widgetBase, 0, 0, w, h)
+                left = Math.min(left, rect.x); top = Math.min(top, rect.y)
+                right = Math.max(right, rect.x + rect.width)
+                bottom = Math.max(bottom, rect.y + rect.height)
             }
             if(item.clip)return
             var children=item.children||[]
@@ -85,6 +93,7 @@ BaseWidgetForm {
     // Include transformed drawings outside the widget's placement rectangle.
     // This is capture metadata only; it never resizes or moves the live widget.
     function previewBoundsFor(item, area, includePlacement) {
+        if (!widgetGalleryPreview) return widgetPlacementPreviewRect
         var revision=widgetPreviewRevision
         var r = area || Qt.rect(0,0,item.width,item.height)
         var points = [item.mapToItem(widgetBase,r.x,r.y), item.mapToItem(widgetBase,r.x+r.width,r.y),
@@ -148,6 +157,7 @@ BaseWidgetForm {
     // Feature persist background color begin --------------------------------------------------------------------------
     property string bw_background_color_identifier: "%1_bg_color".arg(widgetIdentifier);
     property string bw_current_background_color: settings.value(bw_background_color_identifier, "#000000");
+    property bool widgetSettingsReady: false
     property bool bw_background_color_normalizing: false
     function bw_normalize_background_color(value){
         if (typeof value === "string") {
@@ -179,12 +189,13 @@ BaseWidgetForm {
         if (normalized !== bw_current_background_color) {
             bw_current_background_color = normalized;
         }
-        settings.setValue(bw_background_color_identifier, normalized);
+        if (widgetSettingsReady)
+            settings.setValue(bw_background_color_identifier, normalized);
         if (bw_background_color_identifier === "link_overview_widget_bg_color"
                 && settings.link_overview_widget_bg_color !== normalized) {
             settings.link_overview_widget_bg_color = normalized;
         }
-        settings.sync();
+        if (widgetSettingsReady) settings.sync();
         bw_background_color_normalizing = false;
     }
     // Feature persist background color end   ----------------------------------------------------------------------------
@@ -291,13 +302,9 @@ BaseWidgetForm {
     }*/
 
     Component.onCompleted: {
+        // Save positions on edits only. Flushing here stalls HUD startup.
         loadAlignment();
-        saveAlignment();
-        var _hCenter = settings.value(hCenterIdentifier, defaultHCenter)
-        settings.setValue(hCenterIdentifier, _hCenter)
-        var _vCenter = settings.value(vCenterIdentifier, defaultVCenter)
-        settings.setValue(vCenterIdentifier, _vCenter)
-        settings.sync();
+        widgetSettingsReady = true
     }
 
     SequentialAnimation {

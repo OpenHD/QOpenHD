@@ -113,6 +113,7 @@ void attachConsole() {
 #endif
 
 #include "logging/logmessagesmodel.h"
+#include "logging/supportlogs.h"
 #include "logging/hudlogmessagesmodel.h"
 #include "util/qopenhd.h"
 #include "util/mousehelper.h"
@@ -250,6 +251,7 @@ void rate_limited_message_handler(QtMsgType type, const QMessageLogContext&,
     if (!log_limiter().should_log(msg)) {
         return;
     }
+    SupportLogs::recordAppMessage(type, msg);
     const QByteArray local = msg.toLocal8Bit();
     switch (type) {
     case QtDebugMsg:
@@ -270,6 +272,19 @@ void rate_limited_message_handler(QtMsgType type, const QMessageLogContext&,
     }
 }
 } // namespace
+#else
+static QtMessageHandler previous_message_handler = nullptr;
+static void support_message_handler(QtMsgType type, const QMessageLogContext& context,
+                                    const QString& message)
+{
+    SupportLogs::recordAppMessage(type, message);
+    if (previous_message_handler) {
+        previous_message_handler(type, context, message);
+    } else {
+        const auto formatted = qFormatLogMessage(type, context, message).toLocal8Bit();
+        std::fprintf(stderr, "%s\n", formatted.constData());
+    }
+}
 #endif
 
 // Write context properties for all platforms, e.g. such that we have boolean variable(s) accessible from .qml
@@ -375,6 +390,8 @@ int main(int argc, char *argv[]) {
 
 #if defined(__linux__) && !defined(__android__)
     qInstallMessageHandler(rate_limited_message_handler);
+#else
+    previous_message_handler = qInstallMessageHandler(support_message_handler);
 #endif
 
 #if defined(__windows__) && !defined(QT_NO_DEBUG)
@@ -553,10 +570,12 @@ int main(int argc, char *argv[]) {
     OfflineMapTileProvider offlineMapTiles;
     OfflineMapBuilder offlineMapBuilder;
     FleetControlLte fleetControlLte;
+    SupportLogs supportLogs(fleetControlLte);
     engine.rootContext()->setContextProperty("_qopenhd", &QOpenHD::instance());
     engine.rootContext()->setContextProperty("_offlineMapTiles", &offlineMapTiles);
     engine.rootContext()->setContextProperty("_offlineMapBuilder", &offlineMapBuilder);
     engine.rootContext()->setContextProperty("_fleetControlLte", &fleetControlLte);
+    engine.rootContext()->setContextProperty("_supportLogs", &supportLogs);
     QOpenHD::instance().setEngine(&engine);
     write_platform_context_properties(engine);
 

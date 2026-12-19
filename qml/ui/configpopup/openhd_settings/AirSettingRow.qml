@@ -28,7 +28,7 @@ FocusScope {
         var changed = revision
         if (stagedValue !== undefined) return stagedValue
         return integer ? settingsModel.get_cached_int(paramId) : settingsModel.get_cached_string(paramId) }
-    readonly property bool infoOnly: ["FC_FW_INFO", "FC_FW_EVID", "SIYI_ACTIVE", "TOPOTEK_ACTIVE", "CAM_CTRL_ACTIVE"].indexOf(paramId) >= 0
+    readonly property bool infoOnly: ["SYS_DISP_ACT", "FC_FW_INFO", "FC_FW_EVID", "SIYI_ACTIVE", "TOPOTEK_ACTIVE", "CAM_CTRL_ACTIVE"].indexOf(paramId) >= 0
     readonly property bool locked: _qopenhd.debugMenuPreview || metadata.readOnly === true || infoOnly
     readonly property bool busy: applying || settingsModel.ui_is_busy || !connectionAlive || _qopenhd.debugMenuPreview
     readonly property bool toggle: integer && (metadata.control === "toggle" || ["ETH_LINK_EN", "FC_UART_FLWCTL", "OHD_UART_EN", "OHD_UART_FLW", "TRACK_UART_FLOW", "LOG_OPENHD", "LOG_MAVLINK", "ADSB_ENABLE", "SBUS_EN", "CONFIG_BOOT_AIR"].indexOf(paramId) >= 0)
@@ -64,6 +64,10 @@ FocusScope {
     readonly property string label: labelOverride || AirLayout.labels[paramId] || metadata.label || paramId
     readonly property string description: descriptionOverride || AirLayout.descriptions[paramId] || metadata.description || ""
     readonly property string displayValue: {
+        if (paramId === "SYS_DISP_ACT") {
+            var match = /^([0-9]+)x([0-9]+)@([0-9]+)$/.exec(String(value))
+            return match ? qsTr("%1 × %2 · %3 Hz").arg(match[1]).arg(match[2]).arg(match[3]) : qsTr("Unavailable")
+        }
         if ((paramId === "FC_FW_INFO" || paramId === "FC_FW_EVID") && !String(value).length) return qsTr("Not reported")
         if (paramId === "FC_FW_INFO" && String(value).charAt(0) === "{") {
             try { var info = JSON.parse(String(value)); return info.ver || info.version || qsTr("Not reported") } catch(error) { return qsTr("Not reported") }
@@ -138,7 +142,7 @@ FocusScope {
         y: row.stacked ? wording.y + wording.height + row.fieldSpacing : (row.height - height) / 2
         width: row.editorWidth
         height: row.editorHeight
-        sourceComponent: row.infoOnly ? informationControl : row.toggle ? toggleControl : row.cells || row.port ? choiceControl : row.password ? passwordControl : inlineControl
+        sourceComponent: row.infoOnly ? informationControl : row.toggle ? toggleControl : row.paramId === "SYS_DISP_MODE" ? displayModeControl : row.cells || row.port ? choiceControl : row.password ? passwordControl : inlineControl
     }
     Component {
         id: informationControl
@@ -148,6 +152,49 @@ FocusScope {
             horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter
         }
     }
+    Component {
+        id: displayModeControl
+        ComboBox {
+            id: modeEditor
+            objectName: "hdmiModeEditor"
+            editable: true
+            enabled: !row.busy && !row.locked
+            Accessible.name: row.label
+            model: ["1280x720@60", "1280x720@120", "1920x1080@60", "1920x1080@100", "1440x900@120"]
+            currentIndex: model.indexOf(String(row.value))
+            editText: String(row.value)
+            function applyMode(mode) {
+                if (!/^[0-9]{3,4}x[0-9]{3,4}@[0-9]{2,3}$/.test(mode)) {
+                    modeEditor.editText = String(row.value)
+                    return
+                }
+                if (mode !== String(row.value) ||
+                    row.settingsModel.get_cached_int("SYS_DISP_FORCE") === 0) {
+                    confirmMode.pendingMode = mode
+                    confirmMode.open()
+                }
+            }
+            onActivated: function(index) { if (index >= 0) applyMode(textAt(index)) }
+            onAccepted: applyMode(editText)
+            Dialog {
+                id: confirmMode
+                objectName: "hdmiModeConfirmation"
+                anchors.centerIn: Overlay.overlay
+                width: 320
+                property string pendingMode: ""
+                title: qsTr("Change HDMI mode")
+                modal: true
+                standardButtons: Dialog.Ok | Dialog.Cancel
+                contentItem: Label {
+                    text: qsTr("Apply %1 and reboot the Ground unit?").arg(confirmMode.pendingMode)
+                    wrapMode: Text.Wrap
+                }
+                onAccepted: row.commitChoice(pendingMode)
+                onRejected: modeEditor.editText = String(row.value)
+            }
+        }
+    }
+
     Component {
         id: choiceControl
         CompactLinkComboBox {

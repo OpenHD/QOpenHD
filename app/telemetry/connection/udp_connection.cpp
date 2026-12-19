@@ -13,6 +13,7 @@
 #endif
 
 #include <qdebug.h>
+#include <QHostAddress>
 #include "mavlinkchannel.h"
 
 #ifdef _WIN32
@@ -96,6 +97,13 @@ bool UDPConnection::threadsafe_is_alive(){
     const int32_t now_ms=QOpenHDMavlinkHelper::getTimeMilliseconds();;
     const auto elapsed=now_ms-m_last_data_ms;
     return elapsed <= 3*1000;
+}
+
+bool UDPConnection::has_local_peer()
+{
+    const auto peer = get_current_remote();
+    return peer && threadsafe_is_alive() &&
+           QHostAddress(QString::fromStdString(peer->ip)).isLoopback();
 }
 
 bool UDPConnection::is_looping()

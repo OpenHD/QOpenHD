@@ -18,6 +18,23 @@ Rectangle {
     readonly property var statusPanel: statusPage.item
     readonly property var ohdSettingsPanel: openhdPage.item
     readonly property var appDeveloperStatsPanel: developerPage.item
+    // Load one frequently used page at a time without selecting it, sending
+    // focus requests or touching the user's saved navigation state.
+    function prepareNextPage() {
+        var pages = [statusPage, openhdPage]
+        if (openhdPage.item && openhdPage.item.cameraPageForPreload)
+            pages.push(openhdPage.item.cameraPageForPreload)
+        pages.push(applicationPage, osdPage)
+        for (var i = 0; i < pages.length; ++i) {
+            var page = pages[i]
+            if (page.status === Loader.Loading) return false
+            if (!page.active) {
+                page.preload = true
+                return false
+            }
+        }
+        return true
+    }
     readonly property bool currentPageReady: {
         var page = mainStackLayout.children[mainStackLayout.currentIndex]
         return !!page && page.status === Loader.Ready
@@ -86,7 +103,8 @@ Rectangle {
     }
     onShowAdvancedSettingsChanged: {
         if (!showAdvancedSettings && mainStackLayout.currentIndex === 10) mainStackLayout.currentIndex = 8
-        navigation.currentIndex = navigationPageIds.indexOf(mainStackLayout.currentIndex)
+        if (navigationPageIds)
+            navigation.currentIndex = navigationPageIds.indexOf(mainStackLayout.currentIndex)
     }
     onShowDeveloperSettingsChanged: {
         if (!showDeveloperSettings && (mainStackLayout.currentIndex === 3 || mainStackLayout.currentIndex === 7 || mainStackLayout.currentIndex === 9)) {
@@ -240,7 +258,7 @@ Rectangle {
             keyNavigationWraps: true
             highlightMoveDuration: 120
             focus: true
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff; opacity: 0; interactive: false }
 
             delegate: ItemDelegate {
                 id: navDelegate

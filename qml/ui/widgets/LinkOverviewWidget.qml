@@ -451,6 +451,7 @@ BaseWidget {
         sourceComponent: ScrollView {
             contentHeight: actionColumn.implicitHeight
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.horizontal.opacity: 0
             clip: true
 
             Column {
@@ -885,6 +886,7 @@ BaseWidget {
         sourceComponent: ScrollView {
             contentHeight: idBaseWidgetDefaultUiControlElements.height
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.horizontal.opacity: 0
             clip: true
 
             BaseWidgetDefaultUiControlElements {

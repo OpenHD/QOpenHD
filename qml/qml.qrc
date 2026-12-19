@@ -67,6 +67,10 @@ https://github.com/OpenHD
         <file>ui/widgets/VideoBitrateWidgetGeneric.qml</file>
         <file>ui/widgets/VideoPipelineDebugWidget.qml</file>
         <file>ui/widgets/VideoLatencyWidget.qml</file>
+        <file>ui/widgets/VideoLatencyMetrics.qml</file>
+        <file>ui/configpopup/dev/VideoLatencyPanel.qml</file>
+        <file>ui/configpopup/dev/VideoLatencyCard.qml</file>
+        <file>ui/configpopup/dev/VideoLatencyBar.qml</file>
         <file>ui/widgets/LinkUpRSSIWidget.qml</file>
         <file>ui/widgets/SOCStatusWidgetGround.qml</file>
         <file>ui/widgets/SOCStatusWidgetAir.qml</file>
@@ -145,6 +149,7 @@ https://github.com/OpenHD
         <file>ui/configpopup/settings-logo-light.png</file>
         <file>ui/configpopup/AdvancedTabButton.qml</file>
         <file>ui/configpopup/openhd_settings/AirSettingsPanel.qml</file>
+        <file>ui/configpopup/openhd_settings/GroundSettingsPanel.qml</file>
         <file>ui/configpopup/openhd_settings/AirSettingRow.qml</file>
         <file>ui/configpopup/openhd_settings/AirSettingsLayout.js</file>
         <file>ui/configpopup/AdvancedTabBar.qml</file>
@@ -317,8 +322,11 @@ https://github.com/OpenHD
         <file>ui/configpopup/status/FcDetailsSection.qml</file>
         <file>ui/configpopup/status/FcDetailsRow.qml</file>
         <file>ui/configpopup/log/LogMessagesStatusView.qml</file>
+        <file>ui/configpopup/log/SupportLogsDialog.qml</file>
+        <file>ui/configpopup/log/SupportLogsPanel.qml</file>
         <file>ui/configpopup/dev/AppDeveloperStatsPanel.qml</file>
         <file>ui/configpopup/dev/MavlinkDebugPanel.qml</file>
+        <file>ui/configpopup/dev/UsbDiagnosticsPanel.qml</file>
         <file>ui/configpopup/dev/MavlinkMessagesView.qml</file>
         <file>ui/configpopup/dev/HardwareDiagnosticsPanel.qml</file>
         <file>ui/configpopup/credits/Credits.qml</file>

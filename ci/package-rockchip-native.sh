@@ -6,7 +6,7 @@ release=${1:?Usage: package-rockchip-native.sh bullseye|bookworm}
 case "$release" in bullseye|bookworm) ;; *) exit 2 ;; esac
 : "${PREBUILT_QOPENHD:?}" "${PREBUILT_BOOT_SPLASH:?}" "${PREBUILT_EGL_COMPAT:?}"
 revision=$(git -C "$repo" rev-parse --short=8 HEAD)
-version=${QOPENHD_PACKAGE_VERSION:-3.0-alpha-$(date -u +%Y%m%d%H%M)-$revision}
+version=${QOPENHD_PACKAGE_VERSION:-3.0-rc2-$(date -u +%Y%m%d%H%M)-$revision}
 output=${QOPENHD_PACKAGE_DIR:-$repo}
 mkdir -p "$output"
 stage=$(mktemp -d /tmp/qopenhd-rockchip-package.XXXXXXXX)
@@ -22,6 +22,10 @@ if [[ "$release" == bullseye ]]; then
     mkdir -p "$base/licenses/weston-kiosk"
     install -m644 "$PREBUILT_KIOSK_SHELL.COPYING" "$base/licenses/weston-kiosk/COPYING"
     install -m644 "$PREBUILT_KIOSK_SHELL.SOURCE" "$base/licenses/weston-kiosk/SOURCE"
+    : "${PREBUILT_WESTON_DRM:?Bullseye requires the matching Weston 9 DRM module}"
+    install -Dm644 "$PREBUILT_WESTON_DRM" "$base/weston-9/drm-backend.so"
+    install -Dm644 "$PREBUILT_WESTON_DRM.COPYING" "$base/licenses/weston-drm/COPYING"
+    install -Dm644 "$PREBUILT_WESTON_DRM.SOURCE" "$base/licenses/weston-drm/SOURCE"
 fi
 install -m644 "$repo/icons/round.png" "$base/boot-logo.png"
 for asset in "$repo/deployment/rockchip/"*; do

@@ -28,6 +28,8 @@
 #include <QQuickWindow>
 #include <QKeyEvent>
 #include <QBuffer>
+#include <QNetworkInterface>
+#include <QFileInfo>
 #include "qopenhd.h"
 #include "audioannouncements.h"
 #include "qtcreatorlaunch.h"
@@ -361,6 +363,28 @@ bool QOpenHD::reset_settings()
     return SettingsBackup::stageLocalSettingsReset();
 }
 
+
+QString QOpenHD::wiredIpv4Addresses() const
+{
+    QStringList addresses;
+    for (const auto &iface : QNetworkInterface::allInterfaces()) {
+        if (iface.type() != QNetworkInterface::Ethernet ||
+            !iface.flags().testFlag(QNetworkInterface::IsRunning))
+            continue;
+#ifdef Q_OS_LINUX
+        // USB Ethernet is a physical device too. Exclude software bridges and veth.
+        if (!QFileInfo::exists("/sys/class/net/" + iface.name() + "/device"))
+            continue;
+#endif
+        for (const auto &entry : iface.addressEntries()) {
+            if (entry.ip().protocol() == QAbstractSocket::IPv4Protocol)
+                addresses.append(entry.ip().toString());
+        }
+    }
+    addresses.removeDuplicates();
+    addresses.sort();
+    return addresses.join(", ");
+}
 
 QString QOpenHD::show_local_ip()
 {

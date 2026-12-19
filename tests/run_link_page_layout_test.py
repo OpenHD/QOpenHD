@@ -87,6 +87,16 @@ Item {
             _qopenhd.debugMenuPreview=false
             settings.dev_show_link_routing=false
         }
+        function test_parameter_update_retains_active_card() {
+            var cards = findChild(page, "linkTransportCards")
+            var first = cards.children[0].loadedCard
+            verify(first !== null)
+            page.enterCard(0)
+            _ohdSystemAirSettingsModel.update_count++
+            compare(cards.children[0].loadedCard, first)
+            compare(page.expandedCardIndex, 0)
+            page.collapseCard(0)
+        }
         function test_live_ethernet_overrides_cached_wifi() {
             settings_form.showDeveloperSettings=false
             _ohdSystemAirSettingsModel.staleEthernet=true

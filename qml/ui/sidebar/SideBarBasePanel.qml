@@ -65,8 +65,11 @@ Item {
         }
         ScrollBar.vertical: ScrollBar {
             policy: ScrollBar.AlwaysOff
+            opacity: 0
+            interactive: false
         }
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+        ScrollBar.horizontal.opacity: 0
 
         Item {
             width: bodyScroll.width

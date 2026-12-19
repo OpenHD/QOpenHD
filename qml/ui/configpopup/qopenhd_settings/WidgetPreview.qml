@@ -11,6 +11,15 @@ Rectangle {
     property int captureGeneration: 0
     readonly property var target: typeof hudOverlayGrid !== "undefined" && hudOverlayGrid.widgetPreviewTargets
                                  ? hudOverlayGrid.widgetPreviewTargets[widgetKey] || null : null
+    // Only the current category needs sample telemetry and full drawing bounds.
+    property var previewOwner: null
+    function updateOwner(next) {
+        if (previewOwner === next) return
+        if (previewOwner) previewOwner.widgetPreviewRequests--
+        previewOwner = next && typeof next.widgetPreviewRequests !== "undefined" ? next : null
+        if (previewOwner) previewOwner.widgetPreviewRequests++
+    }
+    Component.onDestruction: updateOwner(null)
     readonly property rect bounds: target ? (target.widgetPreviewRect || Qt.rect(0,0,target.width,target.height)) : Qt.rect(0,0,1,1)
     readonly property real captureScale: Math.min(2,1024/Math.max(1,bounds.width,bounds.height))
     readonly property real aspect: Math.max(1,bounds.width)/Math.max(1,bounds.height)
@@ -20,8 +29,16 @@ Rectangle {
     clip: true
     function refresh() {
         if (!visible || !target) return
+        if (reuse.running) return
         if (capturePending) { refreshAgain = true; return }
         settle.restart()
+    }
+    // Keep the last complete miniature while the menu opens. Reconnect its
+    // live source after the initial layout, then replace the image atomically.
+    Timer {
+        id: reuse
+        interval: 180
+        onTriggered: { root.updateOwner(root.target); root.refresh() }
     }
     function captureDrawing() {
         if (!capturePending) return
@@ -41,15 +58,31 @@ Rectangle {
             if (!root.visible || !root.target) return
             root.capturePending = true
             if (typeof root.target.refreshWidgetPreviewBounds === "function") root.target.refreshWidgetPreviewBounds()
-            root.snapshot = ""
             texture.scheduleUpdate()
         }
     }
     onBoundsChanged: if (!capturePending) refresh()
     onRevisionChanged: refresh()
-    onTargetChanged: { captureGeneration++; capturePending=false; snapshot=""; refresh() }
-    onVisibleChanged: if (visible) refresh()
-    Component.onCompleted: refresh()
+    onTargetChanged: {
+        reuse.stop()
+        updateOwner(visible ? target : null)
+        captureGeneration++; capturePending=false; snapshot=""; refresh()
+    }
+    onVisibleChanged: {
+        if (!visible) {
+            reuse.stop()
+            settle.stop()
+            captureGeneration++
+            capturePending = refreshAgain = false
+            updateOwner(null)
+        } else if (snapshot.length > 0) {
+            reuse.restart()
+        } else {
+            updateOwner(target)
+            refresh()
+        }
+    }
+    Component.onCompleted: { updateOwner(visible ? target : null); refresh() }
     // Render the real HUD item, including disabled/hidden source items. The
     // preview neither reparents the item nor changes its visibility or settings.
     ShaderEffectSource {
@@ -58,7 +91,7 @@ Rectangle {
         anchors.centerIn: parent
         width: Math.min(parent.width-8,(parent.height-8)*root.aspect)
         height: width/root.aspect
-        sourceItem: root.visible ? root.target : null
+        sourceItem: root.visible && !reuse.running ? root.target : null
         sourceRect: root.bounds
         textureSize: Qt.size(Math.max(1,Math.ceil(root.bounds.width*root.captureScale)),Math.max(1,Math.ceil(root.bounds.height*root.captureScale)))
         hideSource: false

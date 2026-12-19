@@ -41,7 +41,7 @@ Rectangle {
             }
         }
         Rectangle { Layout.fillWidth: true; Layout.fillHeight: true; radius: 7; color: settings_form.panelBackground; border.color: settings_form.lineColor
-            Flickable { anchors.fill: parent; anchors.margins: 8; contentWidth: width; contentHeight: settingsGrid.implicitHeight; clip: true; ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
+            Flickable { anchors.fill: parent; anchors.margins: 8; contentWidth: width; contentHeight: settingsGrid.implicitHeight; clip: true; ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff; opacity: 0; interactive: false }
                 GridLayout { id: settingsGrid; width: parent.width; columns: 1; rowSpacing: 2
                     Repeater { id: settingRepeater
                         model: [{id:"AR_MCS_MD",label:qsTr("MCS mode")},{id:"AR_MCS_VAL",label:qsTr("Manual MCS")},{id:"AR_BW_MD",label:qsTr("Bandwidth mode")},{id:"AR_BW_VAL",label:qsTr("Manual bandwidth")},{id:"AR_CHN_MD",label:qsTr("Channel mode")},{id:"AR_CHN_IDX",label:qsTr("Manual channel")},{id:"AR_PWR_ATO",label:qsTr("Power control")},{id:"AR_PWR_DBM",label:qsTr("TX power"),suffix:" dBm"}]

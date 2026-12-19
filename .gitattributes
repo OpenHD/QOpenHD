@@ -1,2 +1,3 @@
 # Unified diff context includes intentional spaces before tabs and blank lines.
 tools/nxp-weston-scanout-fence.patch text eol=lf -whitespace
+ci/weston-9-rockchip-video-planes.patch text eol=lf -whitespace

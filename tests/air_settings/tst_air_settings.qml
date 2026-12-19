@@ -216,13 +216,26 @@ Item {
  panel.activeCategory="fc"
  }
  function test_ground_shared_layout_dedup_and_correct_target(){
- _ohdSystemGroundSettings.values={WIFI_MODE:1,WIFI_HS_SSID:"OpenHD-Ground",WIFI_CL_SSID:"Home",SYS_RUN_MODE:"ground",SYS_DISP_FORCE:0,SYS_DISP_MODE:"1920x1080@60",ETH_LINK_EN:1,ETHERNET:0,FC_UART_CONN:"UART1",ENABLE_JOY_RC:1,RC_UPDATE_HZ:50,AR1_S_SNR:12,WB_FREQUENCY:5745,TX_POWER_I:10,GX_GAIN:1,LOG_OPENHD:0,TRACKER_UART_OUT:"UART2",HOTSPOT_CARD:0,CONFIG_BOOT_AIR:0,SYS_PLATFORM:4}
+ _ohdSystemGroundSettings.values={WIFI_MODE:1,WIFI_HS_SSID:"OpenHD-Ground",WIFI_CL_SSID:"Home",SYS_RUN_MODE:"ground",SYS_DISP_ACT:"1440x900@120",SYS_DISP_FORCE:0,SYS_DISP_MODE:"1920x1080@60",ETH_LINK_EN:1,ETHERNET:0,FC_UART_CONN:"UART1",ENABLE_JOY_RC:1,RC_UPDATE_HZ:50,AR1_S_SNR:12,WB_FREQUENCY:5745,TX_POWER_I:10,GX_GAIN:1,LOG_OPENHD:0,TRACKER_UART_OUT:"UART2",HOTSPOT_CARD:0,CONFIG_BOOT_AIR:0,SYS_PLATFORM:4}
  _ohdSystemGroundSettings.update_count++
  groundPanel.visible=true;settings_form.showAdvancedSettings=false;settings_form.showDeveloperSettings=false
  groundPanel.activeCategory="system";wait(40)
  verify(findChild(groundPanel,"airSection_wifi")!==null)
  verify(findChild(groundPanel,"airSetting_WIFI_HS_SSID")!==null)
- compare(groundPanel.parameterIds.slice().sort().join(","),"SYS_RUN_MODE,WIFI_CL_SSID,WIFI_HS_SSID,WIFI_MODE")
+ compare(groundPanel.parameterIds.slice().sort().join(","),"SYS_DISP_ACT,SYS_DISP_FORCE,SYS_DISP_MODE,SYS_RUN_MODE,WIFI_CL_SSID,WIFI_HS_SSID,WIFI_MODE")
+ var activeDisplay=findChild(groundPanel,"airSetting_SYS_DISP_ACT")
+ verify(activeDisplay!==null)
+ compare(activeDisplay.displayValue,"1440 × 900 · 120 Hz")
+ var modeEditor=findChild(groundPanel,"hdmiModeEditor")
+ verify(modeEditor!==null)
+ var beforeMode=_ohdSystemGroundSettings.writes
+ modeEditor.applyMode("1280x720@120")
+ compare(_ohdSystemGroundSettings.writes,beforeMode)
+ var confirmation=findChild(modeEditor,"hdmiModeConfirmation")
+ verify(confirmation!==null)
+ confirmation.accept()
+ compare(_ohdSystemGroundSettings.values.SYS_DISP_MODE,"1280x720@120")
+ compare(activeDisplay.displayValue,"1440 × 900 · 120 Hz")
  var before=_ohdSystemAirSettingsModel.writes
  findChild(groundPanel,"wifiMode2").clicked();wait(30)
  compare(_ohdSystemGroundSettings.values.WIFI_MODE,2)

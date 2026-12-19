@@ -36,7 +36,8 @@ ColumnLayout {
     Repeater {
         model: [
             { key: "sidebar_popup_scale", label: qsTr("Sidebar popup size"), min: 0.5, max: 3 },
-            { key: "sidebar_show_icon_scale", label: qsTr("Sidebar button size"), min: 0.7, max: 2.5 }
+            { key: "sidebar_rail_button_scale", label: qsTr("Sidebar button size"), min: 0.75, max: 2 },
+            { key: "sidebar_show_icon_scale", label: qsTr("Sidebar launcher size"), min: 0.7, max: 2.5 }
         ]
 
         ColumnLayout {
@@ -67,7 +68,7 @@ ColumnLayout {
                 Accessible.name: modelData.label
                 from: modelData.min
                 to: modelData.max
-                stepSize: 0.1
+                stepSize: modelData.key === "sidebar_rail_button_scale" ? 0.05 : 0.1
                 value: settings[modelData.key]
                 onMoved: settings[modelData.key] = value
             }

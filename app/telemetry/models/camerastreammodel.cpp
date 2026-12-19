@@ -199,12 +199,11 @@ void CameraStreamModel::update_mavlink_openhd_camera_status_air(const mavlink_op
     }
     set_curr_set_video_fps_int(msg.stream_fps);
     set_curr_set_video_fps(fps_to_qstring(msg.stream_fps));
-    set_encoder_fps_sample_ms(QDateTime::currentMSecsSinceEpoch());
     if(msg.dummy1 > 0){
+        set_encoder_fps_sample_ms(QDateTime::currentMSecsSinceEpoch());
         set_curr_video_measured_encoder_fps_int(msg.dummy1);
         set_curr_video_measured_encoder_fps(fps_to_qstring(msg.dummy1));
     }else{
-        set_curr_video_measured_encoder_fps_int(0);
         set_curr_video_measured_encoder_fps("N/A");
     }
     //qDebug()<<"X:"<<(int)msg.cam_type;
@@ -263,25 +262,30 @@ void CameraStreamModel::update_mavlink_openhd_camera_status_air(const mavlink_op
     set_camera_status(msg.cam_status);
 }
 
-void CameraStreamModel::set_air_video_latency(int capture_us, int encode_us, int handoff_us)
+void CameraStreamModel::set_air_video_latency(int capture_us, int encode_us, int handoff_us,
+                                               bool from_frame_start)
 {
+    set_air_capture_from_frame_start(from_frame_start);
     set_air_capture_avg_us(capture_us);
     set_air_encode_avg_us(encode_us);
     set_air_handoff_avg_us(handoff_us);
     set_air_latency_sample_ms(QDateTime::currentMSecsSinceEpoch());
 }
 
-void CameraStreamModel::update_air_video_latency(const mavlink_debug_vect_t& latency)
+void CameraStreamModel::update_air_video_latency(const mavlink_debug_vect_t& latency, bool from_frame_start)
 {
     // OHD_LAT carries microseconds in x (capture), y (encode) and z (handoff).
     // Older senders leave z at zero.
     constexpr float max_latency_us=10'000'000;
-    if(latency.time_usec==0 || latency.time_usec==m_last_air_latency_time_us ||
+    const bool duplicate = latency.time_usec == m_last_air_latency_time_us &&
+                           (!from_frame_start || air_capture_from_frame_start());
+    if(latency.time_usec==0 || duplicate ||
        !(latency.x>=-1 && latency.x<=max_latency_us &&
          latency.y>=0 && latency.y<=max_latency_us)) return;
     m_last_air_latency_time_us=latency.time_usec;
     const int handoff_us=latency.z>0 && latency.z<=max_latency_us ? static_cast<int>(latency.z) : -1;
-    set_air_video_latency(static_cast<int>(latency.x),static_cast<int>(latency.y),handoff_us);
+    set_air_video_latency(static_cast<int>(latency.x), static_cast<int>(latency.y),
+                          handoff_us, from_frame_start);
 }
 
 bool CameraStreamModel::process_openhd_video_latency_message(const std::string& message)
@@ -294,6 +298,24 @@ bool CameraStreamModel::process_openhd_video_latency_message(const std::string& 
     if(std::regex_match(message,match,latency_regex)){
         auto& camera=CameraStreamModel::instance(std::stoi(match[1].str()));
         camera.set_air_video_latency(std::stoi(match[2].str()),std::stoi(match[3].str()),-1);
+    }
+    return true;
+}
+
+bool CameraStreamModel::process_wb_video_latency(const std::string& message)
+{
+    if (message.rfind("OHDRF", 0) != 0) return false;
+    static const std::regex pattern(R"(^OHDRF([01]) ([0-9]{1,7}) ([0-9]{1,5})$)");
+    std::smatch match;
+    if (std::regex_match(message, match, pattern)) {
+        const int latency = std::stoi(match[2].str());
+        const int uncertainty = std::stoi(match[3].str());
+        if (latency <= 2000000 && uncertainty <= 15000) {
+            auto& camera = instance(std::stoi(match[1].str()));
+            camera.set_wb_video_latency_us(latency);
+            camera.set_wb_video_clock_uncertainty_us(uncertainty);
+            camera.set_wb_video_latency_sample_ms(QDateTime::currentMSecsSinceEpoch());
+        }
     }
     return true;
 }
@@ -344,8 +366,10 @@ void CameraStreamModel::update_mavlink_openhd_stats_wb_video_air_fec_performance
         Telemetryutil::min_max_avg_to_string(msg.curr_fec_block_size_min,msg.curr_fec_block_size_max,msg.curr_fec_block_size_avg));
     set_curr_time_until_tx_min_max_avg(
         Telemetryutil::us_min_max_avg_to_string(msg.curr_tx_delay_min_us,msg.curr_tx_delay_max_us,msg.curr_tx_delay_avg_us));
-    set_tx_handoff_avg_us(msg.curr_tx_delay_max_us > 0 ? msg.curr_tx_delay_avg_us : -1);
-    set_air_fec_sample_ms(QDateTime::currentMSecsSinceEpoch());
+    if (msg.curr_tx_delay_max_us > 0) {
+        set_tx_handoff_avg_us(msg.curr_tx_delay_avg_us);
+        set_air_fec_sample_ms(QDateTime::currentMSecsSinceEpoch());
+    }
 }
 
 void CameraStreamModel::update_mavlink_openhd_stats_wb_video_ground(const mavlink_openhd_stats_wb_video_ground_t &msg)
@@ -364,6 +388,7 @@ void CameraStreamModel::update_mavlink_openhd_stats_wb_video_ground(const mavlin
 
 void CameraStreamModel::update_mavlink_openhd_stats_wb_video_ground_fec_performance(const mavlink_openhd_stats_wb_video_ground_fec_performance_t &msg)
 {
+    if (msg.curr_fec_decode_time_max_us == 0) return;
     set_curr_fec_decode_time_avg_min_max(
         Telemetryutil::us_min_max_avg_to_string(msg.curr_fec_decode_time_min_us,msg.curr_fec_decode_time_max_us,msg.curr_fec_decode_time_avg_us));
     set_ground_fec_sample_ms(QDateTime::currentMSecsSinceEpoch());

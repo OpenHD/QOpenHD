@@ -97,6 +97,13 @@ void UdpVideo::receive(bool hevc) {
         if (size > 0) parser.push(packet.data(), size_t(size));
     }
 }
+UdpVideo::DecodeTiming UdpVideo::takeDecodeTiming() {
+    std::lock_guard<std::mutex> lock(timingMutex_);
+    const auto sample = timing_;
+    timing_ = {};
+    return sample;
+}
+
 void UdpVideo::decode() {
 #if defined(QOPENHD_ENABLE_RPI_VIDEO)
     using NativeDecoder = PiDecoder;
@@ -114,6 +121,13 @@ void UdpVideo::decode() {
         if (start != decodeStarts.end()) {
             frame->decodeStartUs = start->second;
             decodeStarts.erase(start);
+            if (frame->receivedUs > 0 && frame->receivedUs <= frame->decodeStartUs &&
+                frame->decodeStartUs <= frame->decodedUs) {
+                std::lock_guard<std::mutex> lock(timingMutex_);
+                ++timing_.samples;
+                timing_.queueUs += frame->decodeStartUs - frame->receivedUs;
+                timing_.decodeUs += frame->decodedUs - frame->decodeStartUs;
+            }
         }
         ++decoded;
         output_(std::move(frame));

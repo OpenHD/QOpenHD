@@ -136,7 +136,7 @@ AdvancedPage {
                 model: root.decodedMessageDetails.fields
                 clip: true
                 spacing: 3
-                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff; opacity: 0; interactive: false }
                 delegate: Rectangle {
                     width: parent.width
                     height: 34

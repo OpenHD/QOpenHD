@@ -123,7 +123,7 @@ Rectangle {
         contentHeight: contentColumn.implicitHeight + 20
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.VerticalFlick
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff }
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOff; opacity: 0; interactive: false }
 
         function ensureVisible(item) {
             var point = item.mapToItem(scroller.contentItem, 0, 0)
@@ -313,6 +313,24 @@ Rectangle {
                         font.family: MenuTypography.family
                         font.pixelSize: MenuTypography.body
                         font.bold: true
+                    }
+
+                    Text {
+                        id: localAddress
+                        Layout.fillWidth: true
+                        property string addresses: ""
+                        text: qsTr("Local wired IPv4: %1").arg(addresses || qsTr("Unassigned"))
+                        wrapMode: Text.Wrap
+                        color: settings_form.primaryText
+                        font.family: MenuTypography.family
+                        font.pixelSize: MenuTypography.body
+                        Timer {
+                            interval: 2000
+                            running: localAddress.visible
+                            repeat: true
+                            triggeredOnStart: true
+                            onTriggered: localAddress.addresses = _qopenhd.wiredIpv4Addresses()
+                        }
                     }
 
                     Text {

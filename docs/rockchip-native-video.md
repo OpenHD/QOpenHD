@@ -78,6 +78,14 @@ images replace the legacy QOpenHD package with a native launcher symlink, so
 rollback there also requires reinstalling the legacy package. System graphics
 libraries remain intact. Restore previous service enablement if it differed.
 
+## 120 Hz Ground display
+
+On Bullseye, select the HDMI resolution and refresh rate in QOpenHD under
+Ground → System → Display output. Setting a mode reboots Ground. A selected
+120 Hz mode enables the 6 ms repaint window, separate video and EGL HUD planes,
+and paced video. The Zero 3W supports selecting `1280x720@120` here.
+`QOPENHD_ROCKCHIP_120HZ=1` forces pacing while retaining the configured output.
+
 ## Matching Mali Wayland runtime
 
 The tested ROCK 5A image has a g6p0 Mali X11/GBM library without Wayland.

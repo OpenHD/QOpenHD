@@ -10,7 +10,13 @@ with tempfile.TemporaryDirectory(prefix='qopenhd-menu-split-') as temp:
     for name in ['AdvancedPageLoader.qml','AdvancedTabButton.qml','MenuTypography.js']:
         shutil.copy(menu/name,folder/name)
     for name in ['AppWidgetSettingsView','AppWidgetStyleSettingsView','AppGeneralSettingsView','AppVehicleSettingsView','AppVideoSettingsView','AppMapSettingsView','AppDevSettingsView']:
-        (pages/(name+'.qml')).write_text('import QtQuick 2.12\nItem { objectName:"'+name+'";function gainFocus(){} }\n')
+        if name == 'AppVehicleSettingsView':
+            # This reserved page must never be resolved by either menu.
+            (pages/(name+'.qml')).write_text('Invalid QML')
+        else:
+            (pages/(name+'.qml')).write_text(
+                'import QtQuick 2.12\nItem { objectName:"'+name+'"\n'
+                '    Item { objectName:"firstControl"; activeFocusOnTab:true }\n}\n')
     mod=folder/'OpenHD';mod.mkdir();(mod/'qmldir').write_text('module OpenHD\nFixture 1.0 Fixture.qml\n');(mod/'Fixture.qml').write_text('import QtQuick 2.12\nQtObject {}')
     (folder/'tst_split.qml').write_text("""import QtQuick 2.12
 import QtTest 1.2
@@ -22,6 +28,21 @@ Item {
  Pages.AppSettingsPanel {id:application;anchors.fill:parent;visible:false}
  TestCase {
   name:"OsdApplicationSplit";when:windowShown
+  function test_focus_while_loading_and_return_to_tab(){
+   osd.currentPage=1
+   osd.focusCurrentPage()
+   var style
+   tryVerify(function(){
+    style=findChild(osd,"AppWidgetStyleSettingsView")
+    return style && findChild(style,"firstControl").activeFocus
+   })
+   keyClick(Qt.Key_Escape)
+   verify(findChild(osd,"settingsTab1").activeFocus)
+   osd.currentPage=0
+   osd.currentPage=1
+   compare(findChild(osd,"AppWidgetStyleSettingsView"),style)
+   osd.currentPage=0
+  }
   function test_partition(){
    compare(osd.availablePageIds.join(','),'0,1,5');compare(application.availablePageIds.join(','),'2,4')
    compare(findChild(osd,'settingsTab5').text,'MAP');compare(findChild(osd,'settingsTab2'),null)
