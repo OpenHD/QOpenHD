@@ -97,6 +97,7 @@ Item {
   property bool dev_enable_live_audio_playback: true
   property color color_caution: "#ffbd60"
  }
+ property QtObject _settingsBackup: QtObject { property bool busy: false }
  QtObject {
   id: params
   property int update_count: 0
@@ -334,8 +335,12 @@ Item {
    params.update_count++
    wait(50)
    compare(row.m_right_text,"3.0.0-rc1")
-   // The card asks for one by itself
+   // The card asks for one by itself, but not between the writes of a restore
+   _settingsBackup.busy=true
    params.answersFetch=true
+   wait(1200)
+   compare(row.m_right_text,"3.0.0-rc1")
+   _settingsBackup.busy=false
    tryCompare(row,"m_right_text","3.0.0-rc2 (OpenHD 3.0.0-rc1)")
    params.answersFetch=false
    // On a narrow card the value takes a second line instead of losing the version

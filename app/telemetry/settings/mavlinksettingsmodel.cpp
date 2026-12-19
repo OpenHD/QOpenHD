@@ -207,6 +207,8 @@ void MavlinkSettingsModel::ensure_parameters_available(bool even_if_fetched)
 {
     if (m_simulation) return;
     if (QOpenHD::instance().debugMenuPreview()) return;
+    // Reading again on its own is an auto-fetch as well
+    if (even_if_fetched && QSettings().value("dev_disable_autofetch",false).toBool()) return;
     if ((m_has_params_fetched && !even_if_fetched) || !m_is_ready || m_is_currently_busy || !system_is_alive()) return;
     const auto& ground = AOHDSystem::instanceGround();
     if (ground.is_alive() && ground.wb_gnd_operating_mode() != 0) return;
@@ -890,6 +892,8 @@ void MavlinkSettingsModel::remove_and_replace_param_set(const std::vector<mavlin
 
 void MavlinkSettingsModel::ui_thread_replace_param_set(QtParamSet qt_param_set)
 {
+    // A late answer of a unit that went away must not replace the settings of the connected one
+    if(qt_param_set.session!=m_session && m_settings_current) return;
     m_hidden_data.clear();
     qDebug()<<"Replacing full param set, previous size:"<<rowCount()<<" new size:"<<qt_param_set.param_set.size();
     // first, remove anything the QT model has cached

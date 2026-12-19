@@ -82,10 +82,12 @@ Column {
     }
 
     readonly property var m_settings_model: m_is_ground ? _ohdSystemGroundSettings : _ohdSystemAirSettingsModel
+    // A fetch between two writes of a restore would stop the restore
+    readonly property bool m_restoring: typeof _settingsBackup !== "undefined" && _settingsBackup !== null && _settingsBackup.busy
     // Nothing else reads the settings again after a reconnect; the model limits how often
     Timer {
         interval: 1000; repeat: true
-        running: body.visible && body.m_is_alive && !body.m_settings_model.settings_current
+        running: body.visible && body.m_is_alive && !body.m_restoring && !body.m_settings_model.settings_current
         onTriggered: body.m_settings_model.ensure_parameters_available(true)
     }
     // Release of the image the unit runs (3.0.0-rc1), offered by OpenHD as a read-only setting

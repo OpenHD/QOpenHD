@@ -219,8 +219,8 @@ public:
         int type;
     };
     struct QtParamSet{
-        int session=0;
         QVector<QtParamValue> param_set;
+        int session=0;
     };
     //void ui_thread_replace_param_set(QVector<QtParamValue> param_set);
     void ui_thread_replace_param_set(QtParamSet param_set);
