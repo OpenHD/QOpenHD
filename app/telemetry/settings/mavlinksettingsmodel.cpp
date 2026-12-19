@@ -916,6 +916,7 @@ void MavlinkSettingsModel::ui_thread_replace_param_set(QtParamSet qt_param_set)
     // populated the cache. Without this, plugin-status bindings can remain at
     // the value calculated while the model was still empty.
     set_update_count(m_update_count+1);
+    set_fetch_count(m_fetch_count+1);
 }
 
 QVariantMap MavlinkSettingsModel::get_ui_metadata(QString param_id) const
@@ -1066,6 +1067,7 @@ void MavlinkSettingsModel::initializeSimulation(const QVariantMap& values) {
     endResetModel();
     set_has_params_fetched(true);
     set_update_count(m_update_count+1);
+    set_fetch_count(m_fetch_count+1);
 }
 
 bool MavlinkSettingsModel::setSimulationValue(const QString& id, const QVariant& value) {

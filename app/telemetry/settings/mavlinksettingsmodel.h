@@ -52,6 +52,8 @@ public:
     L_RO_PROP(bool,ui_is_busy,set_ui_is_busy,false);
     L_RO_PROP(bool,has_params_fetched,set_has_params_fetched,false);
     L_RO_PROP(int,update_count,set_update_count,0);
+    // Goes up only when the complete set was read from the unit, unlike update_count
+    L_RO_PROP(int,fetch_count,set_fetch_count,0);
     L_RO_PROP(QString,last_updated_param_id,set_last_updated_param_id,"");
     L_RO_PROP(bool,last_updated_param_success,set_last_updated_param_success,false);
 public:

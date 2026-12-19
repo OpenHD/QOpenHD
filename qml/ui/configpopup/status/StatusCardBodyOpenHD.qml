@@ -85,8 +85,8 @@ Column {
     // the release is shown again only once its settings were fetched anew.
     property bool m_release_stale: false
     onM_is_aliveChanged: if (!m_is_alive) m_release_stale = true
-    onM_ground_settings_update_countChanged: if (m_is_ground) m_release_stale = false
-    onM_air_settings_update_countChanged: if (!m_is_ground) m_release_stale = false
+    readonly property int m_settings_fetch_count: (m_is_ground ? _ohdSystemGroundSettings : _ohdSystemAirSettingsModel).fetch_count
+    onM_settings_fetch_countChanged: m_release_stale = false
     // Release of the image the unit runs (3.0.0-rc1), offered by OpenHD as a read-only setting
     function imageRelease(){
         var model = m_is_ground ? _ohdSystemGroundSettings : _ohdSystemAirSettingsModel

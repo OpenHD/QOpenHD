@@ -100,6 +100,7 @@ Item {
  QtObject {
   id: params
   property int update_count: 0
+  property int fetch_count: 0
   property bool has_params_fetched: true
   property int encryption: 0
   property string writtenParam: ""
@@ -327,7 +328,11 @@ Item {
    // A unit that went away may come back as another: no release until fresh settings
    air.is_alive=false;air.is_alive=true
    tryCompare(row,"m_right_text","3.0.0-rc1")
+   // A write, even a failed one, is no fresh fetch
    params.update_count++
+   wait(50)
+   compare(row.m_right_text,"3.0.0-rc1")
+   params.update_count++;params.fetch_count++
    tryCompare(row,"m_right_text","3.0.0-rc2 (OpenHD 3.0.0-rc1)")
    // On a narrow card the value takes a second line instead of losing the version
    var version=air.openhd_version
