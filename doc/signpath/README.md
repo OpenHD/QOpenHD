@@ -26,7 +26,9 @@ The organization secret `SIGNPATH_API_TOKEN` must be accessible to this
 repository, and its CI user must be a submitter on the selected policy.
 Never store the token in a variable, source file, or workflow input.
 
-The workflow generates the NSIS uninstaller without installing the application.
+The workflow exports the uninstaller at compile time with NSIS 3.08 or newer.
+Both installer and uninstaller request administrator access. The build does
+not run either executable.
 It signs and verifies `QOpenHD.exe` and `QOpenHD-Uninstall.exe`, embeds both
 in the installer, then signs and verifies the outer installer. Every signature
 must be timestamped. The test certificate is trusted only inside the ephemeral

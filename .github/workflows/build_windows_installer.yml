@@ -238,12 +238,9 @@ jobs:
           $stage = Join-Path $env:RUNNER_TEMP 'qopenhd-unsigned-application'
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           $generator = Join-Path $env:RUNNER_TEMP 'qopenhd-uninstaller-generator.exe'
-          # WriteUninstaller strips forward slashes from the output path.
           $uninstaller = Join-Path $stage 'QOpenHD-Uninstall.exe'
           & "${env:ProgramFiles(x86)}/NSIS/makensis.exe" /DINNER "/DPRODUCT_VERSION=$env:QOPENHD_WINDOWS_VERSION" "/DOUTFILE=$generator" "/DUNINSTALLER_OUTPUT=$uninstaller" tools/qopenhd_installer.nsi
-          if ($LASTEXITCODE -ne 0) { throw 'Uninstaller generator build failed' }
-          $process = Start-Process -FilePath $generator -WindowStyle Hidden -Wait -PassThru
-          if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw 'Uninstaller generation failed' }
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw 'Uninstaller generation failed' }
           Copy-Item build/release/QOpenHD.exe $stage
           foreach ($file in 'QOpenHD.exe', 'QOpenHD-Uninstall.exe') {
             $info = (Get-Item -LiteralPath "$stage/$file").VersionInfo
