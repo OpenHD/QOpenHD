@@ -27,6 +27,15 @@
 
 Name "${APPNAME}"
 OutFile "${OUTFILE}"
+!ifdef PRODUCT_VERSION
+VIProductVersion "${PRODUCT_VERSION}"
+VIAddVersionKey "ProductName" "${APPNAME}"
+VIAddVersionKey "CompanyName" "${ORGNAME}"
+VIAddVersionKey "ProductVersion" "${PRODUCT_VERSION}"
+VIAddVersionKey "FileVersion" "${PRODUCT_VERSION}"
+VIAddVersionKey "FileDescription" "${APPNAME} Setup"
+VIAddVersionKey "LegalCopyright" "Copyright OpenHD contributors"
+!endif
 Var StartMenuFolder
 
 !ifdef INNER
@@ -53,8 +62,10 @@ SetCompressor /SOLID /FINAL lzma
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 
+!ifndef SIGNED_UNINSTALLER
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+!endif
 
 !insertmacro MUI_LANGUAGE "English"
 
@@ -76,7 +87,7 @@ Section
 doinstall:
   SetOutPath $INSTDIR
 
-  File /r /x ${EXENAME}.pdb /x ${EXENAME}.lib /x ${EXENAME}.exp ${DESTDIR}\*.*
+  File /r /x ${EXENAME}.pdb /x ${EXENAME}.lib /x ${EXENAME}.exp /x ${EXENAME}-Uninstall.exe "${DESTDIR}\*.*"
 
   IfFileExists "$INSTDIR\vc_redist.x86.exe" 0 no_redist
     ExecWait '"$INSTDIR\vc_redist.x86.exe" /passive /norestart'
@@ -105,6 +116,7 @@ SectionEnd
 
 !endif
 
+!ifndef SIGNED_UNINSTALLER
 Section "Uninstall"
   ${GetParameters} $R0
   ${GetOptions} $R0 "-LEAVE_DATA=" $R1
@@ -119,6 +131,7 @@ Section "Uninstall"
   DeleteRegKey HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
   DeleteRegKey HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\${EXENAME}.exe"
 SectionEnd
+!endif
 
 !ifndef INNER
 Section "create Start Menu Shortcuts"

@@ -9,6 +9,10 @@ SignPath must approve QOpenHD as a separate project in the OpenHD OSS
 organization, with GitHub Actions origin verification for `OpenHD/QOpenHD`.
 Do not reuse the main OpenHD project's repository origin for QOpenHD.
 Import both XML configurations in this directory into that project.
+Use the slugs `qopenhd-application` and `qopenhd-installer`. Both configurations
+require the product name `QOpenHD` and the same `version` parameter. The Windows
+workflow takes the numeric version from `app/util/qopenhd.h` and appends the
+workflow run number as the fourth component for qmake and both NSIS builds.
 
 Repository variables:
 
