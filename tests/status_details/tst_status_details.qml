@@ -100,9 +100,9 @@ Item {
  QtObject {
   id: params
   property int update_count: 0
-  property int fetch_count: 0
+  property bool settings_current: true
   property bool answersFetch: false
-  function ensure_parameters_available(evenIfFetched) { if (answersFetch && evenIfFetched) { update_count++; fetch_count++ } }
+  function ensure_parameters_available(evenIfFetched) { if (answersFetch && evenIfFetched) { update_count++; settings_current=true } }
   property bool has_params_fetched: true
   property int encryption: 0
   property string writtenParam: ""
@@ -324,11 +324,11 @@ Item {
    var row=findChild(menu,"groundVersion")
    verify(row !== null)
    compare(row.m_right_text,"3.0.0-rc1")
-   params.imageRelease="3.0.0-rc2";params.update_count++;params.fetch_count++
+   params.imageRelease="3.0.0-rc2";params.update_count++
    tryCompare(row,"m_right_text","3.0.0-rc2 (OpenHD 3.0.0-rc1)")
    compare(findChild(menu,"airVersion").m_right_text,"3.0.0-rc2 (OpenHD 3.0.0-rc1)")
    // A unit that went away may come back as another: no release until fresh settings
-   air.is_alive=false;air.is_alive=true
+   air.is_alive=false;params.settings_current=false;air.is_alive=true
    tryCompare(row,"m_right_text","3.0.0-rc1")
    // A write, even a failed one, is no fresh fetch
    params.update_count++

@@ -52,12 +52,14 @@ public:
     L_RO_PROP(bool,ui_is_busy,set_ui_is_busy,false);
     L_RO_PROP(bool,has_params_fetched,set_has_params_fetched,false);
     L_RO_PROP(int,update_count,set_update_count,0);
-    // Goes up only when the complete set was read from the unit, unlike update_count
-    L_RO_PROP(int,fetch_count,set_fetch_count,0);
+    // The cached set was read completely since the unit last (re)connected; otherwise it may be of another unit
+    L_RO_PROP(bool,settings_current,set_settings_current,false);
     L_RO_PROP(QString,last_updated_param_id,set_last_updated_param_id,"");
     L_RO_PROP(bool,last_updated_param_success,set_last_updated_param_success,false);
 public:
     void set_ready();
+    // The unit went away: what is cached, or still being fetched, may not be of the next one
+    void on_unit_gone();
     bool is_x_busy();
 public:
     // callable from QT.
@@ -209,7 +211,7 @@ public:
     Q_INVOKABLE QString get_cached_string(QString param_id);
     Q_INVOKABLE QStringList param_ids() const;
 private:;
-    void remove_and_replace_param_set(const std::vector<mavlink_param_ext_value_t>& param_set);
+    void remove_and_replace_param_set(const std::vector<mavlink_param_ext_value_t>& param_set,int session);
 public:
     struct QtParamValue{
         QString param_id;
@@ -217,6 +219,7 @@ public:
         int type;
     };
     struct QtParamSet{
+        int session=0;
         QVector<QtParamValue> param_set;
     };
     //void ui_thread_replace_param_set(QVector<QtParamValue> param_set);
@@ -226,6 +229,7 @@ signals:
 private:
     std::atomic<bool> m_is_ready=false;
     std::atomic_bool m_is_currently_busy=false;
+    std::atomic_int m_session{0};
 private:
     void finalize_update_param(QString param_id,std::variant<int32_t,std::string> value, bool success,bool log_result);
     void perform_dirty_actions(const MavlinkSettingsModel::SettingData& data);
