@@ -180,6 +180,18 @@ jobs:
           Get-Content results.txt
           Pop-Location
 
+      - name: Determine Windows product version
+        run: |
+          $header = Get-Content -Raw -LiteralPath 'app/util/qopenhd.h'
+          if ($header -notmatch 'set_version_string\s*,\s*"(\d+\.\d+\.\d+)(?:[-+"])') {
+            throw 'Cannot determine QOpenHD version from app/util/qopenhd.h'
+          }
+          $version = [version]"$($Matches[1]).$env:GITHUB_RUN_NUMBER"
+          if (($version.Major, $version.Minor, $version.Build, $version.Revision | Measure-Object -Maximum).Maximum -gt 65535) {
+            throw 'Windows version components must each fit in 16 bits'
+          }
+          "QOPENHD_WINDOWS_VERSION=$version" >> $env:GITHUB_ENV
+
       - name: Configure
         run: |
           $env:Path = "$env:QT_MINGW_BIN;$env:Path"
@@ -187,6 +199,7 @@ jobs:
           New-Item -ItemType Directory -Path build -Force | Out-Null
           Push-Location build
           qmake `
+            "VERSION=$env:QOPENHD_WINDOWS_VERSION" `
             CONFIG+=release `
             CONFIG+=lowmemrelease `
             ..\QOpenHD.pro
@@ -220,17 +233,22 @@ jobs:
             Remove-Item -LiteralPath $probe
           }
 
-      - name: Prepare application and uninstaller for signing
-        if: env.SIGNING_MODE != 'none'
+      - name: Prepare and check Windows application and uninstaller
         run: |
           $stage = Join-Path $env:RUNNER_TEMP 'qopenhd-unsigned-application'
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           $generator = Join-Path $env:RUNNER_TEMP 'qopenhd-uninstaller-generator.exe'
-          & "${env:ProgramFiles(x86)}/NSIS/makensis.exe" /DINNER "/DOUTFILE=$generator" "/DUNINSTALLER_OUTPUT=$stage/QOpenHD-Uninstall.exe" tools/qopenhd_installer.nsi
-          if ($LASTEXITCODE -ne 0) { throw 'Uninstaller generator build failed' }
-          $process = Start-Process -FilePath $generator -WindowStyle Hidden -Wait -PassThru
-          if ($process.ExitCode -ne 0 -or !(Test-Path "$stage/QOpenHD-Uninstall.exe")) { throw 'Uninstaller generation failed' }
+          $uninstaller = Join-Path $stage 'QOpenHD-Uninstall.exe'
+          & "${env:ProgramFiles(x86)}/NSIS/makensis.exe" /DINNER "/DPRODUCT_VERSION=$env:QOPENHD_WINDOWS_VERSION" "/DOUTFILE=$generator" "/DUNINSTALLER_OUTPUT=$uninstaller" tools/qopenhd_installer.nsi
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw 'Uninstaller generation failed' }
           Copy-Item build/release/QOpenHD.exe $stage
+          foreach ($file in 'QOpenHD.exe', 'QOpenHD-Uninstall.exe') {
+            $info = (Get-Item -LiteralPath "$stage/$file").VersionInfo
+            if ($info.ProductName -cne 'QOpenHD' -or $info.ProductVersion -ne $env:QOPENHD_WINDOWS_VERSION) {
+              throw "Unexpected QOpenHD product metadata in $file"
+            }
+            Write-Host "$file - $($info.ProductName) $($info.ProductVersion)"
+          }
 
       - name: Upload unsigned application
         if: env.SIGNING_MODE != 'none'
@@ -251,6 +269,8 @@ jobs:
           project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
           signing-policy-slug: ${{ env.SIGNING_MODE == 'test' && vars.SIGNPATH_TEST_SIGNING_POLICY_SLUG || vars.SIGNPATH_RELEASE_SIGNING_POLICY_SLUG }}
           artifact-configuration-slug: qopenhd-application
+          parameters: |
+            version: ${{ toJSON(env.QOPENHD_WINDOWS_VERSION) }}
           github-artifact-id: ${{ steps.unsigned-application.outputs.artifact-id }}
           wait-for-completion: true
           wait-for-completion-timeout-in-seconds: 1800
@@ -283,13 +303,19 @@ jobs:
 
           $signArguments = @()
           if ($env:SIGNING_MODE -ne 'none') {
-            $signArguments += "/DSIGNED_UNINSTALLER=$deployDir/QOpenHD-Uninstall.exe"
+            $signArguments += "/DSIGNED_UNINSTALLER=$(Join-Path $deployDir 'QOpenHD-Uninstall.exe')"
           }
           & $makensis @signArguments `
+            "/DPRODUCT_VERSION=$env:QOPENHD_WINDOWS_VERSION" `
             "/DDESTDIR=$deployDir" `
             "/DOUTFILE=$installer" `
             $script
           if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
+          $info = (Get-Item -LiteralPath $installer).VersionInfo
+          if ($info.ProductName -cne 'QOpenHD' -or $info.ProductVersion -ne $env:QOPENHD_WINDOWS_VERSION) {
+            throw 'Unexpected QOpenHD installer product metadata'
+          }
+          Write-Host "Installer - $($info.ProductName) $($info.ProductVersion)"
 
       - name: Upload unsigned installer
         if: env.SIGNING_MODE != 'none'
@@ -310,6 +336,8 @@ jobs:
           project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
           signing-policy-slug: ${{ env.SIGNING_MODE == 'test' && vars.SIGNPATH_TEST_SIGNING_POLICY_SLUG || vars.SIGNPATH_RELEASE_SIGNING_POLICY_SLUG }}
           artifact-configuration-slug: qopenhd-installer
+          parameters: |
+            version: ${{ toJSON(env.QOPENHD_WINDOWS_VERSION) }}
           github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
           wait-for-completion: true
           wait-for-completion-timeout-in-seconds: 1800

@@ -4,6 +4,10 @@ QOpenHD is the default OpenHD companion app that runs on the OHD Ground station 
 
 It is responsible for displaying the main video stream to the user, composed with the OSD, and changing OpenHD settings.
 
+Windows builds use [GitHub Actions](https://github.com/OpenHD/QOpenHD/actions/workflows/build_windows_installer.yml).
+See the [Code signing policy](https://github.com/OpenHD/OpenHD/blob/dev-release/docs/code-signing.md)
+and [Windows signing instructions](doc/signpath/README.md).
+
 As the name suggests, it is based on QT (5.15.X) and will not run on older versions.
 
 ![temporary_screenshot](https://1945119839-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F8RIMU39m4Gt1vqzzt4lm%2Fuploads%2Fgit-blob-353dff94866ae2d4a81fa3329bf93290a0271b42%2FNorbertScreenshot.png?alt=media)
@@ -19,7 +23,7 @@ Like every OpenHD app or module, we publish packages into our [Cloudsmith Reposi
 
 ## Compiling
 
-We have a CI setup that checks compilation on Ubuntu. You can review the steps it performs to build and run QOpenHD. Other platforms than Linux are not supported at the moment.
+Our CI workflows include Ubuntu builds and a [Windows installer](README.windows.md).
 
 ### Building QOpenHD Locally in QT (CURRENTLY UNDER DEVELOPMENT)
 

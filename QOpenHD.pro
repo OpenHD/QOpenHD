@@ -92,6 +92,10 @@ win32:CONFIG(lowmemrelease, debug|release) {
 }
 
 win32 {
+    # qmake generates VERSIONINFO when the Windows workflow supplies VERSION.
+    QMAKE_TARGET_PRODUCT = QOpenHD
+    QMAKE_TARGET_COMPANY = OpenHD
+    QMAKE_TARGET_DESCRIPTION = QOpenHD
     LIBS += -lcrypt32
     ffmpeg_bin = $$PWD/build-libs-windows/ffmpeg/bin
     windows_deploy_script = $$PWD/tools/deploy_windows.ps1
