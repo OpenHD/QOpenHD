@@ -136,7 +136,7 @@ void UiSimulator::seedParameters(MavlinkSettingsModel* model,int system,int comp
         put("WIFI_MODE",1);put("WIFI_HOTSPOT_E",0);put("WIFI_HS_SSID",system==100?QString("OpenHD-Ground"):QString("OpenHD-Air"));
         put("WIFI_HS_PW",QString("simulation"));put("WIFI_HS_IFACE",QString());
         put("WIFI_CL_IFACE",QString());put("WIFI_CL_SSID",QString("Workshop"));put("WIFI_CL_PW",QString("simulation"));
-        put("WIFI_IFACES",QString("wlan0(BROADCOM,hotspot)"),{},true);
+        put("WIFI_IFACES",QString("wlan0(BROADCOM,hotspot)"),{},true);put("IMAGE_RELEASE",QString("3.0.0-rc1"),{},true);
         if(system==101){put("FC_UART_CONN",QString("/dev/ttyAMA0"));put("FC_UART_BAUD",115200);put("FC_BATT_N_CELLS",4);put("FC_SYS_ID",1);
             put("FC_FW_INFO",QString("INAV"),{},true);put("FC_FW_EVID",QString("{\"evidence\":\"Simulated firmware reply\"}"),{},true);}
         put("PRIMARY_LINK",QString(m_profile["link"].toInt()==2?"Ethernet":"WiFiBroadcast"),{},true);

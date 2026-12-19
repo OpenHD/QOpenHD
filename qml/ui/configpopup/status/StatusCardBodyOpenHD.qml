@@ -81,6 +81,23 @@ Column {
         return settings_primary_link_is_artosyn(_ohdSystemAirSettingsModel, m_air_settings_update_count);
     }
 
+    readonly property var m_settings_model: m_is_ground ? _ohdSystemGroundSettings : _ohdSystemAirSettingsModel
+    // A fetch between two writes of a restore would stop the restore
+    readonly property bool m_restoring: typeof _settingsBackup !== "undefined" && _settingsBackup !== null && _settingsBackup.busy
+    // Nothing else reads the settings again after a reconnect; the model limits how often
+    Timer {
+        interval: 1000; repeat: true
+        running: body.visible && body.m_is_alive && !body.m_restoring && !body.m_settings_model.settings_current
+        onTriggered: body.m_settings_model.ensure_parameters_available(true)
+    }
+    // Release of the image the unit runs (3.0.0-rc1), offered by OpenHD as a read-only setting
+    function imageRelease(){
+        var model = m_settings_model
+        var unused = m_is_ground ? m_ground_settings_update_count : m_air_settings_update_count
+        // Settings cached before the unit last went away may be of another unit
+        if(!m_is_alive || !model.settings_current || !model.param_string_exists("IMAGE_RELEASE")) return ""
+        return model.get_cached_string("IMAGE_RELEASE")
+    }
     readonly property bool healthKnown: health.known
     readonly property string healthText: !healthKnown ? qsTr("Not reported") : (healthWarning ? qsTr("Warning") : (healthCaution ? qsTr("Caution") : (health.mutedCount > 0 ? qsTr("Muted") : qsTr("Healthy"))))
     readonly property color healthColor: !healthKnown || (health.severity === 0 && health.mutedCount > 0) ? "#94a9b9" : (healthWarning ? settings_form.errorColor : (healthCaution ? settings.color_caution : "#3bda69"))
@@ -100,7 +117,8 @@ Column {
         return qsTr("Not reported")
     }
     StatusCardRow { m_left_text: qsTr("Platform"); m_icon: "\uf0e8"; m_right_text: m_model.ohd_platform_type_as_string }
-    StatusCardRow { m_left_text: qsTr("Version"); m_icon: "\uf013"; m_right_text: m_version }
+    StatusCardRow { objectName: body.m_is_ground ? "groundVersion" : "airVersion"; m_left_text: qsTr("Version"); m_icon: "\uf013"
+        m_right_text: body.imageRelease() !== "" ? qsTr("%1 (OpenHD %2)").arg(body.imageRelease()).arg(m_version) : m_version }
     StatusCardRow { m_left_text: qsTr("Link"); m_icon: "\uf0c1"; m_value_icon: m_right_text.indexOf("WiFiBroadcast") >= 0 ? "\uf1eb" : ""; m_right_text: body.linkText() }
     StatusCardRow { id: healthRow; objectName: body.m_is_ground ? "groundHealthWarning" : "airHealthWarning"
         actionable: body.health.alerts.length > 0; onActivated: body.openWarnings("")

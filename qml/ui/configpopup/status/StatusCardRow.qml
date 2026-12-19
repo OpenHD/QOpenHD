@@ -103,7 +103,8 @@ Item {
                 text: row.m_right_text
                 color: row.m_has_error ? row.m_right_text_color_error : row.m_right_text_color
                 font.family: MenuTypography.family; font.pixelSize: MenuTypography.body
-                horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
+                // A long value (release and OpenHD version) takes a second line on narrow cards
+                horizontalAlignment: Text.AlignRight; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
             }
         }
     }

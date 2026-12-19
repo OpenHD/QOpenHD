@@ -97,9 +97,13 @@ Item {
   property bool dev_enable_live_audio_playback: true
   property color color_caution: "#ffbd60"
  }
+ property QtObject _settingsBackup: QtObject { property bool busy: false }
  QtObject {
   id: params
   property int update_count: 0
+  property bool settings_current: true
+  property bool answersFetch: false
+  function ensure_parameters_available(evenIfFetched) { if (answersFetch && evenIfFetched) { update_count++; settings_current=true } }
   property bool has_params_fetched: true
   property int encryption: 0
   property string writtenParam: ""
@@ -110,7 +114,9 @@ Item {
   function param_int_exists(id) { return id === "WB_N_CARDS" ? cardCount >= 0 : id.indexOf("CARD_TYPE_")===0 ? cardTypes[id] !== undefined : true }
   function get_cached_int(id) { return id === "WB_N_CARDS" ? cardCount : cardTypes[id] !== undefined ? cardTypes[id] : encryption }
   function system_is_alive() { return true }
-  function param_string_exists(id) { return false }
+  property string imageRelease: ""
+  function param_string_exists(id) { return id === "IMAGE_RELEASE" && imageRelease !== "" }
+  function get_cached_string(id) { return id === "IMAGE_RELEASE" ? imageRelease : "" }
  }
  QtObject {
   id: air
@@ -312,6 +318,43 @@ Item {
    compare(airPopup.wifiChipsets.length,0)
    wifi.alive=true
    airPopup.close()
+  }
+  function test_image_release() {
+   scene.width=1000;scene.height=700;wait(150)
+   tryVerify(function() { return menu.statusPanel !== null })
+   var row=findChild(menu,"groundVersion")
+   verify(row !== null)
+   compare(row.m_right_text,"3.0.0-rc1")
+   params.imageRelease="3.0.0-rc2";params.update_count++
+   tryCompare(row,"m_right_text","3.0.0-rc2 (OpenHD 3.0.0-rc1)")
+   compare(findChild(menu,"airVersion").m_right_text,"3.0.0-rc2 (OpenHD 3.0.0-rc1)")
+   // A unit that went away may come back as another: no release until fresh settings
+   air.is_alive=false;params.settings_current=false;air.is_alive=true
+   tryCompare(row,"m_right_text","3.0.0-rc1")
+   // A write, even a failed one, is no fresh fetch
+   params.update_count++
+   wait(50)
+   compare(row.m_right_text,"3.0.0-rc1")
+   // The card asks for one by itself, but not between the writes of a restore
+   _settingsBackup.busy=true
+   params.answersFetch=true
+   wait(1200)
+   compare(row.m_right_text,"3.0.0-rc1")
+   _settingsBackup.busy=false
+   tryCompare(row,"m_right_text","3.0.0-rc2 (OpenHD 3.0.0-rc1)")
+   params.answersFetch=false
+   // On a narrow card the value takes a second line instead of losing the version
+   var version=air.openhd_version
+   air.openhd_version="3.0.0-beta4-20261211-2a751eda"
+   params.imageRelease="3.0.0-dev.12345";params.update_count++
+   scene.width=744;wait(150)
+   var value=findChild(row,"statusRowValue")
+   compare(value.text,"3.0.0-dev.12345 (OpenHD 3.0.0-beta4-20261211-2a751eda)")
+   compare(value.lineCount,2)
+   verify(!value.truncated)
+   air.openhd_version=version
+   params.imageRelease="";params.update_count++
+   tryCompare(row,"m_right_text","3.0.0-rc1")
   }
   function test_warning_settings() {
    scene.width=1000;scene.height=700;wait(150)

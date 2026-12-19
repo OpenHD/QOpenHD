@@ -192,16 +192,24 @@ void MavlinkSettingsModel::set_ready()
     m_is_ready=true;
 }
 
+void MavlinkSettingsModel::on_unit_gone()
+{
+    ++m_session;
+    set_settings_current(false);
+}
+
 bool MavlinkSettingsModel::is_x_busy()
 {
     return m_is_currently_busy;
 }
 
-void MavlinkSettingsModel::ensure_parameters_available()
+void MavlinkSettingsModel::ensure_parameters_available(bool even_if_fetched)
 {
     if (m_simulation) return;
     if (QOpenHD::instance().debugMenuPreview()) return;
-    if (m_has_params_fetched || !m_is_ready || m_is_currently_busy || !system_is_alive()) return;
+    // Reading again on its own is an auto-fetch as well
+    if (even_if_fetched && QSettings().value("dev_disable_autofetch",false).toBool()) return;
+    if ((m_has_params_fetched && !even_if_fetched) || !m_is_ready || m_is_currently_busy || !system_is_alive()) return;
     const auto& ground = AOHDSystem::instanceGround();
     if (ground.is_alive() && ground.wb_gnd_operating_mode() != 0) return;
     if (MavlinkSettingsModel::is_air_or_cam_param_busy() ||
@@ -236,13 +244,13 @@ void MavlinkSettingsModel::try_refetch_all_parameters_async(bool log_result)
     set_ui_is_busy(true);
     set_curr_get_all_progress_perc(0);
     refresh_metadata_async();
-    auto cb=[this,log_result](XParam::GetAllParamResult result){
+    auto cb=[this,log_result,session=m_session.load()](XParam::GetAllParamResult result){
         // Leave a quiet interval after completion, including a long timeout.
         m_next_auto_fetch_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count() + 30000;
         if(result.success){
             const auto param_set=result.param_set;
-            remove_and_replace_param_set(param_set);
+            remove_and_replace_param_set(param_set,session);
             if(log_result){
                 QOpenHD::instance().show_toast("Fetch all parameters success",false);
             }
@@ -862,12 +870,13 @@ QString MavlinkSettingsModel::get_cached_string(QString param_id)
     return "";
 }
 
-void MavlinkSettingsModel::remove_and_replace_param_set(const std::vector<mavlink_param_ext_value_t> &param_set)
+void MavlinkSettingsModel::remove_and_replace_param_set(const std::vector<mavlink_param_ext_value_t> &param_set,int session)
 {
     // We might not be called from the UI thread, which is why we do the signal hoop to schedule something on
     // the UI thread
     const auto parsed_param_set=XParam::parse_server_param_set(param_set);
     QtParamSet qt_param_set{};
+    qt_param_set.session=session;
     for(const auto& param:parsed_param_set){
         if(DocumentedParam::has_device_metadata(m_sys_id,m_comp_id) && DocumentedParam::metadata(param.param_id,m_sys_id,m_comp_id).isEmpty()) continue;
         if(param.int_param.has_value()){
@@ -883,6 +892,8 @@ void MavlinkSettingsModel::remove_and_replace_param_set(const std::vector<mavlin
 
 void MavlinkSettingsModel::ui_thread_replace_param_set(QtParamSet qt_param_set)
 {
+    // A late answer of a unit that went away must not replace the settings of the connected one
+    if(qt_param_set.session!=m_session && m_settings_current) return;
     m_hidden_data.clear();
     qDebug()<<"Replacing full param set, previous size:"<<rowCount()<<" new size:"<<qt_param_set.param_set.size();
     // first, remove anything the QT model has cached
@@ -916,6 +927,7 @@ void MavlinkSettingsModel::ui_thread_replace_param_set(QtParamSet qt_param_set)
     // populated the cache. Without this, plugin-status bindings can remain at
     // the value calculated while the model was still empty.
     set_update_count(m_update_count+1);
+    if(qt_param_set.session==m_session) set_settings_current(true);
 }
 
 QVariantMap MavlinkSettingsModel::get_ui_metadata(QString param_id) const
@@ -1066,6 +1078,7 @@ void MavlinkSettingsModel::initializeSimulation(const QVariantMap& values) {
     endResetModel();
     set_has_params_fetched(true);
     set_update_count(m_update_count+1);
+    set_settings_current(true);
 }
 
 bool MavlinkSettingsModel::setSimulationValue(const QString& id, const QVariant& value) {

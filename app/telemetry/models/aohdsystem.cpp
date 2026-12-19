@@ -1147,6 +1147,9 @@ void AOHDSystem::update_alive_status_with_hud_message(bool alive)
             }*/
         }
         set_is_alive(alive);
-        if(!alive) set_ground_details(QVariantMap());
+        if(!alive){
+            set_ground_details(QVariantMap());
+            (m_is_air ? MavlinkSettingsModel::instanceAir() : MavlinkSettingsModel::instanceGround()).on_unit_gone();
+        }
     }
 }
