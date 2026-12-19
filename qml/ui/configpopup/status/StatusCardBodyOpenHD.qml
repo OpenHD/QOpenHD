@@ -85,8 +85,15 @@ Column {
     // the release is shown again only once its settings were fetched anew.
     property bool m_release_stale: false
     onM_is_aliveChanged: if (!m_is_alive) m_release_stale = true
-    readonly property int m_settings_fetch_count: (m_is_ground ? _ohdSystemGroundSettings : _ohdSystemAirSettingsModel).fetch_count
+    readonly property var m_settings_model: m_is_ground ? _ohdSystemGroundSettings : _ohdSystemAirSettingsModel
+    readonly property int m_settings_fetch_count: m_settings_model.fetch_count
     onM_settings_fetch_countChanged: m_release_stale = false
+    // Nothing else reads the settings again after a reconnect; the model limits how often
+    Timer {
+        interval: 1000; repeat: true
+        running: body.visible && body.m_is_alive && body.m_release_stale
+        onTriggered: body.m_settings_model.ensure_parameters_available(true)
+    }
     // Release of the image the unit runs (3.0.0-rc1), offered by OpenHD as a read-only setting
     function imageRelease(){
         var model = m_is_ground ? _ohdSystemGroundSettings : _ohdSystemAirSettingsModel

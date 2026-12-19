@@ -65,7 +65,8 @@ public:
     // re-fetches the complete param set - any changed values, types, ... are catched from it
     Q_INVOKABLE void try_refetch_all_parameters_async(bool log_result=true);
     // Background/UI discovery shares a cooldown; manual refresh bypasses it.
-    Q_INVOKABLE void ensure_parameters_available();
+    // even_if_fetched: the cached set may be of another unit, e.g. after a reconnect.
+    Q_INVOKABLE void ensure_parameters_available(bool even_if_fetched=false);
 
     // first updates the parameter on the server via XParam (unless server rejects / rare timeout)
     // then updates the internal cached parameter

@@ -197,11 +197,11 @@ bool MavlinkSettingsModel::is_x_busy()
     return m_is_currently_busy;
 }
 
-void MavlinkSettingsModel::ensure_parameters_available()
+void MavlinkSettingsModel::ensure_parameters_available(bool even_if_fetched)
 {
     if (m_simulation) return;
     if (QOpenHD::instance().debugMenuPreview()) return;
-    if (m_has_params_fetched || !m_is_ready || m_is_currently_busy || !system_is_alive()) return;
+    if ((m_has_params_fetched && !even_if_fetched) || !m_is_ready || m_is_currently_busy || !system_is_alive()) return;
     const auto& ground = AOHDSystem::instanceGround();
     if (ground.is_alive() && ground.wb_gnd_operating_mode() != 0) return;
     if (MavlinkSettingsModel::is_air_or_cam_param_busy() ||

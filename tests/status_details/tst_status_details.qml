@@ -101,6 +101,8 @@ Item {
   id: params
   property int update_count: 0
   property int fetch_count: 0
+  property bool answersFetch: false
+  function ensure_parameters_available(evenIfFetched) { if (answersFetch && evenIfFetched) { update_count++; fetch_count++ } }
   property bool has_params_fetched: true
   property int encryption: 0
   property string writtenParam: ""
@@ -322,7 +324,7 @@ Item {
    var row=findChild(menu,"groundVersion")
    verify(row !== null)
    compare(row.m_right_text,"3.0.0-rc1")
-   params.imageRelease="3.0.0-rc2";params.update_count++
+   params.imageRelease="3.0.0-rc2";params.update_count++;params.fetch_count++
    tryCompare(row,"m_right_text","3.0.0-rc2 (OpenHD 3.0.0-rc1)")
    compare(findChild(menu,"airVersion").m_right_text,"3.0.0-rc2 (OpenHD 3.0.0-rc1)")
    // A unit that went away may come back as another: no release until fresh settings
@@ -332,8 +334,10 @@ Item {
    params.update_count++
    wait(50)
    compare(row.m_right_text,"3.0.0-rc1")
-   params.update_count++;params.fetch_count++
+   // The card asks for one by itself
+   params.answersFetch=true
    tryCompare(row,"m_right_text","3.0.0-rc2 (OpenHD 3.0.0-rc1)")
+   params.answersFetch=false
    // On a narrow card the value takes a second line instead of losing the version
    var version=air.openhd_version
    air.openhd_version="3.0.0-beta4-20261211-2a751eda"
