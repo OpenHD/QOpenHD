@@ -55,6 +55,9 @@ SetCompressor /SOLID /FINAL lzma
 !define MUI_UNICON "${INSTALLER_ICON}"
 !endif
 
+!define MUI_STARTMENUPAGE_REGISTRY_ROOT HKLM
+!define MUI_STARTMENUPAGE_REGISTRY_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
+!define MUI_STARTMENUPAGE_REGISTRY_VALUENAME "StartMenuFolder"
 !insertmacro MUI_PAGE_STARTMENU Application $StartMenuFolder
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -152,9 +155,11 @@ SectionEnd
 !ifndef INNER
 Section "create Start Menu Shortcuts"
   SetShellVarContext all
+  !insertmacro MUI_STARTMENU_WRITE_BEGIN Application
   CreateDirectory "$SMPROGRAMS\$StartMenuFolder"
   CreateShortCut "$SMPROGRAMS\$StartMenuFolder\${APPNAME}.lnk" "$INSTDIR\${EXENAME}.exe" "" "$INSTDIR\${EXENAME}.exe" 0
   CreateShortCut "$SMPROGRAMS\$StartMenuFolder\Uninstall ${APPNAME}.lnk" "$INSTDIR\${EXENAME}-Uninstall.exe"
+  !insertmacro MUI_STARTMENU_WRITE_END
 SectionEnd
 
 !endif
