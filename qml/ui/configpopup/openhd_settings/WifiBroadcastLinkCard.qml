@@ -89,7 +89,7 @@ Rectangle {
     function controls() {
         var result = linkSwitchAvailable ? [linkSwitch, scan, analyze, frequencyFilter, frequency, bandwidth, mcs]
                                          : [scan, analyze, frequencyFilter, frequency, bandwidth, mcs]
-        var settings = [adaptiveLink, pitMode, airPower, groundPower, fastRepair, uartFeedback, espAnalyseAir, espAnalyseGround]
+        var settings = [adaptiveLink, pitMode, airPower, groundPower, uartFeedback, espAnalyseAir, espAnalyseGround]
         for (var i = 0; i < settings.length; ++i)
             if (settings[i].visible && settings[i].focusControl && settings[i].focusControl.enabled)
                 result.push(settings[i].focusControl)
@@ -327,24 +327,6 @@ Rectangle {
         }
 
         DynamicLinkSetting {
-            id: fastRepair
-            Layout.fillWidth: true
-            visible: root.settingsRevision >= 0 && _ohdSystemGroundSettings.param_int_exists("WB_FAST_REPAIR")
-            editorEnabled: visible && !adaptiveLink.saving && !adaptiveLink.configured &&
-                           !root.simulated && root.groundSystemAlive && root.settingsRevision >= 0 &&
-                           (_ohdSystemGroundSettings.get_cached_int("WB_FAST_REPAIR") === 1 ||
-                            (root.airSystemAlive && _ohdSystemAirSettingsModel.param_int_exists("WB_REPAIR_CAP") &&
-                             _ohdSystemAirSettingsModel.get_cached_int("WB_REPAIR_CAP") === 1 &&
-                             _ohdSystemGroundSettings.get_cached_int("WB_PASSIVE_MODE") !== 1))
-            settingsModel: _ohdSystemGroundSettings
-            paramId: "WB_FAST_REPAIR"
-            label: adaptiveLink.configured ? qsTr("Fast video repair (adaptive link)") : qsTr("Fast video repair (experimental)")
-            preferRadioToggle: true
-            onMoveRequested: root.moveFocus(step)
-            onBackRequested: root.leaveCard()
-        }
-
-        DynamicLinkSetting {
             id: uartFeedback
             Layout.fillWidth: true
             readonly property bool ready: root.settingsRevision >= 0 && root.airSystemAlive &&
@@ -354,10 +336,10 @@ Rectangle {
                 _ohdSystemAirSettingsModel.get_cached_int("OHD_UART_EN") === 1 &&
                 _ohdSystemGroundSettings.param_int_exists("OHD_UART_EN") &&
                 _ohdSystemGroundSettings.get_cached_int("OHD_UART_EN") === 1
-            visible: fastRepair.visible && root.settingsRevision >= 0 &&
+            visible: adaptiveLink.supported && root.settingsRevision >= 0 &&
                      _ohdSystemGroundSettings.param_int_exists("WB_UART_FB") &&
-                     (fastRepair.cachedValue === 1 || cachedValue === 1)
-            editorEnabled: visible && (cachedValue === 1 || ready)
+                     (adaptiveLink.repair || cachedValue === 1)
+            editorEnabled: visible && !adaptiveLink.saving && (cachedValue === 1 || ready)
             settingsModel: _ohdSystemGroundSettings
             paramId: "WB_UART_FB"
             label: ready ? qsTr("Video feedback via UART only")

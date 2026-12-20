@@ -64,16 +64,16 @@ Item {
             tryCompare(ground.values, "WB_AUTO_RATE", 1)
             compare(writes.join(","), "V_AUTO_BITRATE,WB_FAST_REPAIR,WB_AUTO_RATE")
             verify(toggle.checked)
-            verify(!locate(card, "WB_FAST_REPAIR").editorEnabled)
+            verify(!locate(card, "WB_FAST_REPAIR"))
             mouseClick(toggle)
             compare(ground.values.WB_AUTO_RATE, 0)
-            compare(ground.values.WB_FAST_REPAIR, 1)
+            tryCompare(ground.values, "WB_FAST_REPAIR", 0)
+            compare(writes.slice(-2).join(","), "WB_AUTO_RATE,WB_FAST_REPAIR")
             compare(air.values.V_AUTO_BITRATE, 1)
             verify(!toggle.checked)
         }
         function test_drag() {
             air.values.V_AUTO_BITRATE = 1
-            ground.values.WB_FAST_REPAIR = 1
             air.update_count++
             ground.update_count++
             var indicator = toggle.indicator
@@ -83,15 +83,42 @@ Item {
             mouseDrag(toggle, indicator.x + indicator.width * 0.8,
                       indicator.y + indicator.height / 2, -indicator.width * 0.7, 0)
             tryCompare(ground.values, "WB_AUTO_RATE", 0, 1500)
+            tryCompare(ground.values, "WB_FAST_REPAIR", 0)
         }
 
         function test_no_unnecessary_writes() {
             air.values.V_AUTO_BITRATE = 1
-            ground.values.WB_FAST_REPAIR = 1
             air.update_count++
             ground.update_count++
             mouseClick(toggle)
-            compare(writes.join(","), "WB_AUTO_RATE")
+            tryCompare(ground.values, "WB_AUTO_RATE", 1)
+            compare(writes.join(","), "WB_FAST_REPAIR,WB_AUTO_RATE")
+        }
+        function test_legacy_repair_only() {
+            ground.values.WB_FAST_REPAIR = 1
+            ground.update_count++
+            verify(toggle.checked)
+            compare(toggle.text, "Partial")
+            mouseClick(toggle)
+            compare(ground.values.WB_FAST_REPAIR, 0)
+            compare(writes.join(","), "WB_FAST_REPAIR")
+        }
+        function test_rollback() {
+            ground.failId = "WB_AUTO_RATE"
+            mouseClick(toggle)
+            tryCompare(toggle, "checked", false)
+            compare(ground.values.WB_FAST_REPAIR, 0)
+            compare(writes.join(","), "V_AUTO_BITRATE,WB_FAST_REPAIR,WB_AUTO_RATE,WB_FAST_REPAIR")
+        }
+        function test_failed_disable() {
+            mouseClick(toggle)
+            tryCompare(ground.values, "WB_AUTO_RATE", 1)
+            ground.failId = "WB_FAST_REPAIR"
+            mouseClick(toggle)
+            tryCompare(toggle, "text", "Partial")
+            ground.failId = ""
+            mouseClick(toggle)
+            compare(ground.values.WB_FAST_REPAIR, 0)
         }
         function test_failed_prerequisite() {
             ground.failId = "WB_FAST_REPAIR"
