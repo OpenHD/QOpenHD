@@ -71,6 +71,20 @@ Item {
             compare(air.values.V_AUTO_BITRATE, 1)
             verify(!toggle.checked)
         }
+        function test_drag() {
+            air.values.V_AUTO_BITRATE = 1
+            ground.values.WB_FAST_REPAIR = 1
+            air.update_count++
+            ground.update_count++
+            var indicator = toggle.indicator
+            mouseDrag(toggle, indicator.x + indicator.width * 0.2,
+                      indicator.y + indicator.height / 2, indicator.width * 0.7, 0)
+            tryCompare(ground.values, "WB_AUTO_RATE", 1, 1500)
+            mouseDrag(toggle, indicator.x + indicator.width * 0.8,
+                      indicator.y + indicator.height / 2, -indicator.width * 0.7, 0)
+            tryCompare(ground.values, "WB_AUTO_RATE", 0, 1500)
+        }
+
         function test_no_unnecessary_writes() {
             air.values.V_AUTO_BITRATE = 1
             ground.values.WB_FAST_REPAIR = 1
