@@ -59,6 +59,7 @@ https://github.com/OpenHD
         <file>ui/widgets/MessageHUDWidget.qml</file>
         <file>ui/widgets/LinkDownRSSIWidget.qml</file>
         <file>ui/widgets/LinkOverviewWidget.qml</file>
+        <file>ui/widgets/LinkQuality.js</file>
         <file>ui/widgets/LinkOverviewWidgetRight.qml</file>
         <file>ui/widgets/LinkOverviewWidgetBottom.qml</file>
         <file>ui/widgets/ArtosynDebugWidget.qml</file>

@@ -89,7 +89,7 @@ Rectangle {
     function controls() {
         var result = linkSwitchAvailable ? [linkSwitch, scan, analyze, frequencyFilter, frequency, bandwidth, mcs]
                                          : [scan, analyze, frequencyFilter, frequency, bandwidth, mcs]
-        var settings = [pitMode, airPower, groundPower, espAnalyseAir, espAnalyseGround]
+        var settings = [pitMode, airPower, groundPower, fastRepair, autoRate, uartFeedback, espAnalyseAir, espAnalyseGround]
         for (var i = 0; i < settings.length; ++i)
             if (settings[i].visible && settings[i].focusControl && settings[i].focusControl.enabled)
                 result.push(settings[i].focusControl)
@@ -318,6 +318,72 @@ Rectangle {
                     }
                 }
             }
+        }
+
+        DynamicLinkSetting {
+            id: fastRepair
+            Layout.fillWidth: true
+            visible: root.settingsRevision >= 0 && _ohdSystemGroundSettings.param_int_exists("WB_FAST_REPAIR")
+            editorEnabled: visible && root.settingsRevision >= 0 &&
+                           (_ohdSystemGroundSettings.get_cached_int("WB_FAST_REPAIR") === 1 ||
+                            (root.airSystemAlive && _ohdSystemAirSettingsModel.param_int_exists("WB_REPAIR_CAP") &&
+                             _ohdSystemAirSettingsModel.get_cached_int("WB_REPAIR_CAP") === 1 &&
+                             _ohdSystemGroundSettings.get_cached_int("WB_PASSIVE_MODE") !== 1))
+            settingsModel: _ohdSystemGroundSettings
+            paramId: "WB_FAST_REPAIR"
+            label: qsTr("Fast video repair (experimental)")
+            preferRadioToggle: true
+            onMoveRequested: root.moveFocus(step)
+            onBackRequested: root.leaveCard()
+        }
+
+        DynamicLinkSetting {
+            id: autoRate
+            Layout.fillWidth: true
+            readonly property bool dynamicBitrate: root.settingsRevision >= 0 &&
+                _ohdSystemAirSettingsModel.get_cached_int(
+                    _ohdSystemAirSettingsModel.param_int_exists("V_AUTO_BITRATE")
+                    ? "V_AUTO_BITRATE" : "VARIABLE_BITRATE") === 1
+            readonly property bool compatible: root.settingsRevision >= 0 && root.airSystemAlive &&
+                _ohdSystemAirSettingsModel.param_int_exists("WB_AUTO_CAP") &&
+                _ohdSystemAirSettingsModel.get_cached_int("WB_AUTO_CAP") === 1
+            visible: fastRepair.visible && root.settingsRevision >= 0 &&
+                     _ohdSystemGroundSettings.param_int_exists("WB_AUTO_RATE") &&
+                     (fastRepair.cachedValue === 1 || cachedValue === 1)
+            editorEnabled: visible && (cachedValue === 1 ||
+                (fastRepair.cachedValue === 1 && compatible && dynamicBitrate &&
+                 _ohdSystemGroundSettings.get_cached_int("WB_PASSIVE_MODE") !== 1))
+            settingsModel: _ohdSystemGroundSettings
+            paramId: "WB_AUTO_RATE"
+            label: !fastRepair.cachedValue ? qsTr("Auto MCS, width and FEC (repair off)")
+                   : !dynamicBitrate ? qsTr("Auto MCS, width and FEC (enable dynamic bitrate)")
+                   : qsTr("Auto MCS, width and FEC")
+            preferRadioToggle: true
+            onMoveRequested: root.moveFocus(step)
+            onBackRequested: root.leaveCard()
+        }
+
+        DynamicLinkSetting {
+            id: uartFeedback
+            Layout.fillWidth: true
+            readonly property bool ready: root.settingsRevision >= 0 && root.airSystemAlive &&
+                _ohdSystemAirSettingsModel.param_int_exists("WB_UART_CAP") &&
+                _ohdSystemAirSettingsModel.get_cached_int("WB_UART_CAP") === 1 &&
+                _ohdSystemAirSettingsModel.param_int_exists("OHD_UART_EN") &&
+                _ohdSystemAirSettingsModel.get_cached_int("OHD_UART_EN") === 1 &&
+                _ohdSystemGroundSettings.param_int_exists("OHD_UART_EN") &&
+                _ohdSystemGroundSettings.get_cached_int("OHD_UART_EN") === 1
+            visible: fastRepair.visible && root.settingsRevision >= 0 &&
+                     _ohdSystemGroundSettings.param_int_exists("WB_UART_FB") &&
+                     (fastRepair.cachedValue === 1 || cachedValue === 1)
+            editorEnabled: visible && (cachedValue === 1 || ready)
+            settingsModel: _ohdSystemGroundSettings
+            paramId: "WB_UART_FB"
+            label: ready ? qsTr("Video feedback via UART only")
+                         : qsTr("UART feedback (enable both ports)")
+            preferRadioToggle: true
+            onMoveRequested: root.moveFocus(step)
+            onBackRequested: root.leaveCard()
         }
 
         RowLayout {
