@@ -2,6 +2,7 @@ import QtQuick 2.12
 import QtQuick.Controls 2.12
 import QtQuick.Layouts 1.12
 import QtQuick.Shapes 1.12
+import "LinkQuality.js" as Quality
 
 import OpenHD 1.0
 
@@ -56,7 +57,7 @@ BaseWidget {
         var arr = [];
         if (use_calculated_quality) {
             for (var i = 0; i < snrBlockCount; i++) {
-                arr.push((i + 1) * 10);
+                arr.push((i + 0.5) * 100 / snrBlockCount);
             }
             return arr;
         }
@@ -180,41 +181,29 @@ BaseWidget {
         return Math.max(minValue, Math.min(maxValue, value));
     }
 
-    function loss_to_score(loss) {
-        if (loss < 0) {
-            return -1;
+    readonly property bool downlinkLive: widgetGalleryPreview ||
+        (_ohdSystemGround.is_alive && (_ohdSystemAir.is_alive ||
+         _ohdSystemGround.curr_rx_last_packet_status_good))
+    property real recentBlockLoss: -1
+    Timer {
+        interval: 500
+        repeat: true
+        running: linkOverviewWidget.visible && use_calculated_quality &&
+                 downlinkLive && !use_artosyn_quality && !widgetGalleryPreview
+        property var history: []
+        onRunningChanged: {
+            history = []
+            recentBlockLoss = -1
         }
-        if (loss >= 5) {
-            return 0;
+        onTriggered: {
+            var total = _cameraStreamModelPrimary.count_blocks_total
+            var lost = _cameraStreamModelPrimary.count_blocks_lost
+            var last = history[history.length - 1]
+            if (last && (total < last.total || lost < last.lost)) history = []
+            recentBlockLoss = Quality.blockPercent(history[0], total, lost)
+            history.push({total:total, lost:lost})
+            if (history.length > 4) history.shift()
         }
-        var t = clamp(loss, 0, 5) / 5.0;
-        return 100.0 * (1.0 - (t * t));
-    }
-
-    function snr_to_score(snr) {
-        if (!snr_is_valid(snr)) {
-            return -1;
-        }
-        var t = (snr - 5.0) / 20.0;
-        t = clamp(t, 0.0, 1.0);
-        return 100.0 * (t * t);
-    }
-
-    function rssi_to_score(rssi) {
-        if (rssi <= -127) {
-            return -1;
-        }
-        var t = (rssi + 92.0) / 47.0;
-        t = clamp(t, 0.0, 1.0);
-        return 100.0 * t;
-    }
-
-    function normalize_weight(value, fallback) {
-        var v = Number(value);
-        if (!isFinite(v)) {
-            return fallback;
-        }
-        return v;
     }
 
     function calculate_quality_raw() {
@@ -228,34 +217,15 @@ BaseWidget {
             var artosynQuality = previewTelemetry("_ohdSystemGround", "current_rx_signal_quality", _ohdSystemGround.current_rx_signal_quality);
             return artosynQuality >= 0 ? clamp(artosynQuality, 0, 100) : -1;
         }
-        var lossScore = loss_to_score(m_packet_loss_perc);
-        var snrScore = snr_to_score(m_best_snr_db);
-        var rssiScore = rssi_to_score(previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi));
-        var anyValid = false;
-        if (lossScore < 0) {
-            lossScore = 0;
-        } else {
-            anyValid = true;
-        }
-        if (snrScore < 0) {
-            snrScore = 0;
-        } else {
-            anyValid = true;
-        }
-        if (rssiScore < 0) {
-            rssiScore = 0;
-        } else {
-            anyValid = true;
-        }
-        if (!anyValid) {
-            return -1;
-        }
-        var lossWeight = normalize_weight(settings.downlink_quality_loss_weight, 0.60);
-        var snrWeight = normalize_weight(settings.downlink_quality_snr_weight, 0.30);
-        var rssiWeight = normalize_weight(settings.downlink_quality_rssi_weight, 0.10);
-        var offset = normalize_weight(settings.downlink_quality_offset, 0.0);
-        var quality = lossWeight * lossScore + snrWeight * snrScore + rssiWeight * rssiScore + offset;
-        return clamp(quality, 0.0, 100.0);
+        if (!downlinkLive) return -1
+        var rssi = previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi)
+        var fec = previewTelemetry("_cameraStreamModelPrimary", "curr_fec_percentage", _cameraStreamModelPrimary.curr_fec_percentage)
+        return Quality.estimate(m_curr_mcs_index, m_channel_width_mhz, rssi,
+            m_best_snr_db, m_packet_loss_perc, fec, recentBlockLoss,
+            Quality.weight(settings.downlink_quality_loss_weight, 0.60),
+            Quality.weight(settings.downlink_quality_snr_weight, 0.30),
+            Quality.weight(settings.downlink_quality_rssi_weight, 0.10),
+            settings.downlink_quality_offset)
     }
 
     function update_quality_smoothed() {
@@ -273,6 +243,7 @@ BaseWidget {
     }
 
     function get_quality_display_text() {
+        if (!use_artosyn_quality && !downlinkLive) return "N/A"
         if (use_calculated_quality) {
             if (m_quality_smoothed >= 0) {
                 return "" + Math.round(m_quality_smoothed) + "%";
@@ -297,6 +268,7 @@ BaseWidget {
     }
 
     function get_quality_percent_value() {
+        if (!use_artosyn_quality && !downlinkLive) return 0
         if (use_calculated_quality) {
             if (m_quality_smoothed >= 0) {
                 return clamp(Math.round(m_quality_smoothed), 0, 100);
@@ -356,7 +328,7 @@ BaseWidget {
 
     function get_best_snr_db() {
         var card = get_best_card();
-        return best_snr_for_card(card);
+        return card.alive ? best_snr_for_card(card) : -128;
     }
 
     function snr_text(db) {
@@ -433,8 +405,8 @@ BaseWidget {
 
     function get_snr_blocks_text() {
         var blocks = "";
-        for (var i = 0; i < 10; i++) {
-            blocks += m_snr_value >= (i + 1) * 10 ? "▰" : "▱";
+        for (var i = 0; i < snrBlockCount; i++) {
+            blocks += m_snr_value >= (i + 0.5) * 100 / snrBlockCount ? "▰" : "▱";
         }
         return blocks;
     }

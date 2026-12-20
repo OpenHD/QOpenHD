@@ -223,6 +223,7 @@ Settings {
     property double rc_rssi_caution: 0
 
     property bool show_bitrate: false
+    property bool show_link_repair_debug_widget: false
     property bool show_video_pipeline_debug_widget: false
     property bool show_video_latency_widget: false
     property bool show_artosyn_debug_widget: true

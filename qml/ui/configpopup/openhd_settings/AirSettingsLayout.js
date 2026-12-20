@@ -154,7 +154,7 @@ var labels = {
  WIFI_MODE:"Wi-Fi mode",WIFI_HOTSPOT_E:"Hotspot mode",WIFI_HS_IFACE:"Hotspot interface",WIFI_HS_SSID:"Network name",WIFI_HS_PW:"Password",WIFI_CL_IFACE:"Client interface",WIFI_CL_SSID:"Network name",WIFI_CL_PW:"Password",WIFI_IFACES:"Detected interfaces",
  ETH_LINK_EN:"Ethernet link",ETHERNET:"Ethernet mode",ETH_HOTSPOT_E:"Ethernet hotspot",ETH_PASSIVE_F:"Automatic Ethernet forwarding",
  WB_FREQUENCY:"Channel / frequency",WB_CHANNEL_W:"Channel width",WB_MCS_INDEX:"MCS",TX_PWR_LVL:"Transmit power",
- WB_ADAPT_CH:"Adaptive Link",WB_FHSS:"FHSS",WB_FHSS_SLOT:"FHSS dwell time",FHSS_VIA_RC:"FHSS RC channel",
+ WB_ADAPT_CH:"Automatic channel selection",WB_FHSS:"FHSS",WB_FHSS_SLOT:"FHSS dwell time",FHSS_VIA_RC:"FHSS RC channel",
  MULTI_LINK_EN:"Multiple links",MULTI_LINK_CAP:"Multiple-link support",PRIMARY_LINK:"Primary link",ACTIVE_LINKS:"Active links",V_SWITCH_CAM:"Swap cameras",V_PRIMARY_PERC:"Camera 1 bandwidth share",V_IP_CAM_MBITS:"IP-camera reservation",
  AUDIO_ENABLE:"Audio capture",AUDIO_GAIN:"Microphone gain",AUDIO_DEVICE:"Capture device",AUDIO_USB_COUNT:"USB devices",AUD_USB_NAMES:"USB device names",AUDIO_DEV_COUNT:"Capture devices",AUDIO_EXAMPLE:"Example audio support",
  ADSB_ENABLE:"ADS-B reception",SIYI_ACTIVE:"SIYI controller",TOPOTEK_ACTIVE:"Topotek controller",CAM_CTRL_ACTIVE:"Camera controller",CONFIG_BOOT_AIR:"Start as an Air unit"

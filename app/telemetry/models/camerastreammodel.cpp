@@ -388,6 +388,8 @@ void CameraStreamModel::update_mavlink_openhd_stats_wb_video_ground(const mavlin
 
 void CameraStreamModel::update_mavlink_openhd_stats_wb_video_ground_fec_performance(const mavlink_openhd_stats_wb_video_ground_fec_performance_t &msg)
 {
+    set_repair_requested_count(msg.dummy0 == 1 ? msg.dummy2 : -1);
+    set_repair_received_count(msg.dummy0 == 1 ? msg.dummy1 : -1);
     if (msg.curr_fec_decode_time_max_us == 0) return;
     set_curr_fec_decode_time_avg_min_max(
         Telemetryutil::us_min_max_avg_to_string(msg.curr_fec_decode_time_min_us,msg.curr_fec_decode_time_max_us,msg.curr_fec_decode_time_avg_us));

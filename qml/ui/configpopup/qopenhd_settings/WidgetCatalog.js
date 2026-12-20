@@ -68,6 +68,14 @@ var widgets = [
     "developer": false
   },
   {
+    "key": "show_link_repair_debug_widget",
+    "title": "Link Repair Debug",
+    "description": "Primary video requests, received retries, FEC and lost blocks",
+    "category": "link",
+    "advanced": true,
+    "developer": false
+  },
+  {
     "key": "show_video_pipeline_debug_widget",
     "title": "Video Debug Widget",
     "description": "Video Debug Widget",

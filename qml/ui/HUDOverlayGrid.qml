@@ -116,6 +116,7 @@ Item {
         "show_altitude_second": altitudesecondWidget,
         "show_link_overview_widget": linkOverviewWidget,
         "show_link_overview_widget_bottom": linkOverviewWidgetBottom,
+        "show_link_repair_debug_widget": linkRepairDebugWidget,
         "show_video_pipeline_debug_widget": videoPipelineDebugWidget,
         "show_video_latency_widget": videoLatencyWidget,
         "show_artosyn_debug_widget": artosynDebugWidget
@@ -415,6 +416,9 @@ Item {
         }
         VideoBitrateWidgetSecondary {
             id: bitrate2
+        }
+        LinkRepairDebugWidget {
+            id: linkRepairDebugWidget
         }
         VideoPipelineDebugWidget{
             id: videoPipelineDebugWidget

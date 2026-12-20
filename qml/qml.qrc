@@ -59,12 +59,14 @@ https://github.com/OpenHD
         <file>ui/widgets/MessageHUDWidget.qml</file>
         <file>ui/widgets/LinkDownRSSIWidget.qml</file>
         <file>ui/widgets/LinkOverviewWidget.qml</file>
+        <file>ui/widgets/LinkQuality.js</file>
         <file>ui/widgets/LinkOverviewWidgetRight.qml</file>
         <file>ui/widgets/LinkOverviewWidgetBottom.qml</file>
         <file>ui/widgets/ArtosynDebugWidget.qml</file>
         <file>ui/widgets/AirTemperatureTXC.qml</file>
         <file>ui/widgets/GndTemperatureTXC.qml</file>
         <file>ui/widgets/VideoBitrateWidgetGeneric.qml</file>
+        <file>ui/widgets/LinkRepairDebugWidget.qml</file>
         <file>ui/widgets/VideoPipelineDebugWidget.qml</file>
         <file>ui/widgets/VideoLatencyWidget.qml</file>
         <file>ui/widgets/VideoLatencyMetrics.qml</file>
@@ -291,6 +293,7 @@ https://github.com/OpenHD
         <file>ui/configpopup/openhd_settings/DynamicLinkSetting.qml</file>
         <file>ui/configpopup/openhd_settings/CompactLinkComboBox.qml</file>
         <file>ui/configpopup/openhd_settings/WifiBroadcastLinkCard.qml</file>
+        <file>ui/configpopup/openhd_settings/AdaptiveLinkSwitch.qml</file>
         <file>ui/configpopup/openhd_settings/SimulatedLinkCard.qml</file>
         <file>ui/configpopup/openhd_settings/EthernetDashboard.qml</file>
         <file>ui/configpopup/openhd_settings/LinkUsageMeter.qml</file>

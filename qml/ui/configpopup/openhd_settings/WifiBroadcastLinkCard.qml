@@ -89,7 +89,7 @@ Rectangle {
     function controls() {
         var result = linkSwitchAvailable ? [linkSwitch, scan, analyze, frequencyFilter, frequency, bandwidth, mcs]
                                          : [scan, analyze, frequencyFilter, frequency, bandwidth, mcs]
-        var settings = [pitMode, airPower, groundPower, espAnalyseAir, espAnalyseGround]
+        var settings = [adaptiveLink, pitMode, airPower, groundPower, fastRepair, uartFeedback, espAnalyseAir, espAnalyseGround]
         for (var i = 0; i < settings.length; ++i)
             if (settings[i].visible && settings[i].focusControl && settings[i].focusControl.enabled)
                 result.push(settings[i].focusControl)
@@ -234,14 +234,13 @@ Rectangle {
                             }
                         }
                     }
-                    Rectangle {
+                    Frame {
                         Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 480
-                        Layout.preferredHeight: channelContent.implicitHeight + 24
-                        radius: 8; color: settings_form.panelBackgroundRaised
-                        ColumnLayout {
+                        padding: 12
+                        background: Rectangle { radius: 8; color: settings_form.panelBackgroundRaised }
+                        contentItem: ColumnLayout {
                             id: channelContent
-                            anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
-                            anchors.margins: 12; spacing: 7
+                            spacing: 7
                             GridLayout {
                                 columns: channelContent.width < 420 ? 1 : 2
                                 Layout.fillWidth: true; columnSpacing: 8; rowSpacing: 8
@@ -277,6 +276,13 @@ Rectangle {
                                     Text { text: qsTr("MCS"); color: settings_form.secondaryText; font.pixelSize: MenuTypography.body; font.family: MenuTypography.family }
                                     CompactLinkComboBox { id: mcs; Layout.fillWidth: true; Layout.preferredHeight: MenuTypography.controlHeight; font.pixelSize: MenuTypography.body; font.family: MenuTypography.family; model: mcsValues; textRole: "title"; displayText: root.currentMcs >= 0 ? qsTr("MCS %1").arg(root.currentMcs) : qsTr("N/A"); enabled: !root.simulated && _ohdSystemAir.is_alive; onActivated: if (currentIndex >= 0) _wbLinkSettingsHelper.set_param_air_only_mcs_async(mcsValues.get(currentIndex).value); Keys.onPressed: root.keyNav(event) }
                                 }
+                            }
+                            AdaptiveLinkSwitch {
+                                id: adaptiveLink
+                                Layout.fillWidth: true
+                                channelWidth: root.currentBandwidth
+                                simulated: root.simulated
+                                onNavigate: root.keyNav(event)
                             }
                         }
                     }
@@ -318,6 +324,47 @@ Rectangle {
                     }
                 }
             }
+        }
+
+        DynamicLinkSetting {
+            id: fastRepair
+            Layout.fillWidth: true
+            visible: root.settingsRevision >= 0 && _ohdSystemGroundSettings.param_int_exists("WB_FAST_REPAIR")
+            editorEnabled: visible && !adaptiveLink.saving && !adaptiveLink.configured &&
+                           !root.simulated && root.groundSystemAlive && root.settingsRevision >= 0 &&
+                           (_ohdSystemGroundSettings.get_cached_int("WB_FAST_REPAIR") === 1 ||
+                            (root.airSystemAlive && _ohdSystemAirSettingsModel.param_int_exists("WB_REPAIR_CAP") &&
+                             _ohdSystemAirSettingsModel.get_cached_int("WB_REPAIR_CAP") === 1 &&
+                             _ohdSystemGroundSettings.get_cached_int("WB_PASSIVE_MODE") !== 1))
+            settingsModel: _ohdSystemGroundSettings
+            paramId: "WB_FAST_REPAIR"
+            label: adaptiveLink.configured ? qsTr("Fast video repair (adaptive link)") : qsTr("Fast video repair (experimental)")
+            preferRadioToggle: true
+            onMoveRequested: root.moveFocus(step)
+            onBackRequested: root.leaveCard()
+        }
+
+        DynamicLinkSetting {
+            id: uartFeedback
+            Layout.fillWidth: true
+            readonly property bool ready: root.settingsRevision >= 0 && root.airSystemAlive &&
+                _ohdSystemAirSettingsModel.param_int_exists("WB_UART_CAP") &&
+                _ohdSystemAirSettingsModel.get_cached_int("WB_UART_CAP") === 1 &&
+                _ohdSystemAirSettingsModel.param_int_exists("OHD_UART_EN") &&
+                _ohdSystemAirSettingsModel.get_cached_int("OHD_UART_EN") === 1 &&
+                _ohdSystemGroundSettings.param_int_exists("OHD_UART_EN") &&
+                _ohdSystemGroundSettings.get_cached_int("OHD_UART_EN") === 1
+            visible: fastRepair.visible && root.settingsRevision >= 0 &&
+                     _ohdSystemGroundSettings.param_int_exists("WB_UART_FB") &&
+                     (fastRepair.cachedValue === 1 || cachedValue === 1)
+            editorEnabled: visible && (cachedValue === 1 || ready)
+            settingsModel: _ohdSystemGroundSettings
+            paramId: "WB_UART_FB"
+            label: ready ? qsTr("Video feedback via UART only")
+                         : qsTr("UART feedback (enable both ports)")
+            preferRadioToggle: true
+            onMoveRequested: root.moveFocus(step)
+            onBackRequested: root.leaveCard()
         }
 
         RowLayout {
