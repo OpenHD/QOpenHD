@@ -66,7 +66,8 @@ SideBarBasePanel{
         _airCameraSettingsModel.param_int_exists("ROTATION_DEG") &&
         _airCameraSettingsModel.get_ui_metadata("ROTATION_DEG").cameraSupported === true
     readonly property bool hasFlip: cameraParamUpdates >= 0 &&
-        _airCameraSettingsModel.param_int_exists("ROTATION_FLIP")
+        _airCameraSettingsModel.param_int_exists("ROTATION_FLIP") &&
+        _airCameraSettingsModel.get_ui_metadata("ROTATION_FLIP").cameraSupported === true
 
     Timer {
         interval: 2000

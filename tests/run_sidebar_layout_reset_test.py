@@ -172,7 +172,11 @@ Item {
         function system_is_alive() { return true }
         function param_int_exists(id) { return values[id] !== undefined }
         function get_cached_int(id) { return values[id] }
-        function get_ui_metadata(id) { return {cameraSupported: true} }
+        function get_ui_metadata(id) {
+            if (id === "ROTATION_FLIP") return {cameraSupported: _ohdSystemAir.ohd_platform_type !== 25}
+            if (id === "ROTATION_DEG") return {cameraSupported: _ohdSystemAir.ohd_platform_type === 25}
+            return {cameraSupported: true}
+        }
         function ensure_parameters_available() {}
         function try_set_param_int_async(id, value, log) {
             if (ui_is_busy) fail("Overlapping parameter writes")
@@ -247,6 +251,40 @@ Item {
             sidebar.close()
             backend.values = savedValues
             backend.reject = false
+            backend.update_count++
+        }
+        function test_luckfox_rotation_replaces_flip() {
+            var savedValues = backend.values
+            var savedPlatform = _ohdSystemAir.ohd_platform_type
+            // Older Pico Air firmware can still advertise the flip parameter.
+            backend.values = ({RESOLUTION_FPS:720, ROTATION_DEG:0, ROTATION_FLIP:0})
+            _ohdSystemAir.ohd_platform_type = 25
+            backend.update_count++
+            sidebar.open_category(2)
+
+            var rotation = findChild(sidebar, "ROTATION_DEG")
+            var flip = findChild(sidebar, "ROTATION_FLIP")
+            tryCompare(rotation, "visible", true)
+            compare(flip.visible, false)
+            rotation.takeover_control()
+            keyClick(Qt.Key_Down)
+            verify(!flip.activeFocus)
+
+            delete backend.values.ROTATION_FLIP
+            backend.update_count++
+            compare(rotation.visible, true)
+            compare(flip.visible, false)
+
+            // Standard MPP retains its mirror/flip control.
+            backend.values.ROTATION_FLIP = 0
+            _ohdSystemAir.ohd_platform_type = 20
+            backend.update_count++
+            tryCompare(flip, "visible", true)
+            compare(rotation.visible, false)
+
+            sidebar.close()
+            backend.values = savedValues
+            _ohdSystemAir.ohd_platform_type = savedPlatform
             backend.update_count++
         }
         function test_center_roi_switch() {
