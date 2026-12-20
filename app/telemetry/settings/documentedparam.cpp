@@ -36,12 +36,14 @@ QString DocumentedParam::camera_setting_category(const QString& id) {
 
 bool DocumentedParam::camera_setting_supported(const QString& id,int cameraType,int platformType) {
     if (cameraType < 0 || cameraType == 255) return false;
-    if (id == "ROTATION_DEG") {
-        XCamera camera{};
-        camera.camera_type = cameraType;
+    XCamera camera{};
+    camera.camera_type = cameraType;
+    const bool luckfoxPico = camera.requires_rockchip_rv_pipeline() ||
+                             platformType == X_PLATFORM_TYPE_LUCKFOX_RV110X;
+    if (id == "ROTATION_FLIP" && luckfoxPico) return false;
+    if (id == "ROTATION_DEG" && !luckfoxPico) {
         if (camera.requires_rockchip3_mpp_pipeline() ||
             camera.requires_rockchip5_mpp_pipeline() ||
-            camera.requires_rockchip_rv_pipeline() ||
             camera.requires_rockchip1126_mpp_csi_pipeline() ||
             camera.requires_rockchip1126_mpp_testsrc_pipeline()) return false;
     }
