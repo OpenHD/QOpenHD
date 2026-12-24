@@ -95,7 +95,7 @@ jobs:
 
       - name: Install Qt
         id: install-qt
-        uses: jurplel/install-qt-action@v3
+        uses: jurplel/install-qt-action@v4
         with:
           version: ${{ env.QT_VERSION }}
           host: windows
