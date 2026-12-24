@@ -102,6 +102,8 @@ struct XCamera {
   }
   bool requires_rockchip3_mpp_pipeline() const {
     return (camera_type >= 90 && camera_type < 100) ||
+           camera_type == X_CAM_TYPE_ROCK_3_IMX577 ||
+           camera_type == X_CAM_TYPE_ROCK_3_AR0234 ||
            uses_ochin_csi() ||
            camera_type == X_CAM_TYPE_ROCK_3_RK628_HDMI_IN;
   }
@@ -181,7 +183,9 @@ static bool is_rpi_csi_camera(int cam_type) {
   return cam_type >= 20 && cam_type <= 69;
 }
 static bool is_rock_csi_camera(int cam_type) {
-  return (cam_type >= 80 && cam_type <= 100) || ochin_csi_port(cam_type) >= 0;
+  return (cam_type >= 80 && cam_type <= 100) ||
+         cam_type == X_CAM_TYPE_ROCK_3_IMX577 ||
+         cam_type == X_CAM_TYPE_ROCK_3_AR0234 || ochin_csi_port(cam_type) >= 0;
 }
 static bool is_orqa_csi_camera(int cam_type) {
   return cam_type >= 122 && cam_type <= 125;
