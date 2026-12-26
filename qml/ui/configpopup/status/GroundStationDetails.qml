@@ -35,11 +35,12 @@ Popup {
         return live && params.has_params_fetched && params.param_int_exists("WIFI_HOTSPOT_E") ? params.get_cached_int("WIFI_HOTSPOT_E") : -1
     }
     readonly property var details: live && unit.ground_details ? unit.ground_details : ({})
+    readonly property bool artLink: live && (unit.artosyn_link_detected || unit.primary_link_type === 4)
     readonly property var wifiChipsets: {
         var revision = params.update_count
         if (!live) return []
         var cards = isGround ? [_wifi_card_gnd0, _wifi_card_gnd1, _wifi_card_gnd2, _wifi_card_gnd3] : [_wifi_card_air]
-        var names = []
+        var names = artLink ? ["Artosyn AR8030"] : []
         var hasCount = params.param_int_exists("WB_N_CARDS")
         var count = hasCount ? Math.max(0, Math.min(4, params.get_cached_int("WB_N_CARDS"))) : 4
         // Air card statistics currently expose only the first card. The local
@@ -141,7 +142,7 @@ Popup {
                     x: 16; y: 236; width: resourcePanel.width - 32; height: 88
                     Rectangle { width: parent.width; height: 1; color: "#11384b" }
                     Text { x: 8; y: 18; text: "\uf1eb"; color: "#d5e8f5"; font.family: "Font Awesome 5 Free"; font.pixelSize: MenuTypography.sectionIcon }
-                    Text { x: 62; y: 20; text: qsTr("Wi-Fi modules"); color: "#dce7f0"; font.family: MenuTypography.family; font.pixelSize: MenuTypography.body }
+                    Text { x: 62; y: 20; text: dialog.artLink ? qsTr("Radio modules") : qsTr("Wi-Fi modules"); color: "#dce7f0"; font.family: MenuTypography.family; font.pixelSize: MenuTypography.body }
                     Text {
                         objectName: "systemWifiChipsets"
                         x: 200; y: 18; width: parent.width - x - 4

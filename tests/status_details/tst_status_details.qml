@@ -317,6 +317,11 @@ Item {
    wifi.alive=false
    compare(airPopup.wifiChipsets.length,0)
    wifi.alive=true
+   air.artosyn_link_detected=true
+   wifi.card_type_as_string="ARTOSYN"
+   compare(visualChild(airPopup.contentItem,"systemWifiChipsets").text,"Artosyn AR8030")
+   air.artosyn_link_detected=false
+   wifi.card_type_as_string="Devourer RTL822C"
    airPopup.close()
   }
   function test_image_release() {

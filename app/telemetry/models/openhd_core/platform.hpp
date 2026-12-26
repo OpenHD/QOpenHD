@@ -56,8 +56,12 @@ static constexpr int X_PLATFORM_TYPE_UVX_MOD = 52;
 // Numbers 61..65 are reserved for NXP
 static constexpr int X_PLATFORM_TYPE_NXP_IMX8 = 61;
 
+static constexpr int X_PLATFORM_TYPE_ASCENT_LITE_PLUS = 70;
+
 static std::string x_platform_type_to_string(int platform_type) {
   switch (platform_type) {
+    case X_PLATFORM_TYPE_ASCENT_LITE_PLUS:
+      return "Ascent Lite+ 472";
     case X_PLATFORM_TYPE_UNKNOWN:
       return "UNKNOWN";
     case X_PLATFORM_TYPE_X86:
