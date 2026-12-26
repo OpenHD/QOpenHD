@@ -43,3 +43,16 @@ function blockPercent(previous, total, lost) {
             total <= previous.total || lost < previous.lost) return -1
     return clamp(100 * (lost - previous.lost) / (total - previous.total), 0, 100)
 }
+
+// Ascent downlink headroom, following fpvOS system/gnd/link_range.hpp.
+// OpenHD reports decoded MCS labels. Never assume additional TX power.
+// A high MCS cannot make missing video or sustained RTP loss look healthy.
+function artLink(live, mcs, width, loss) {
+    if (!live || mcs < 0 || mcs > 10 || [5,10,20,40].indexOf(width) < 0)
+        return -1
+    var down = mcs >= 10 ? 16.1 : mcs >= 8 ? 14.2 : mcs >= 6 ? 11.2 :
+               mcs >= 5 ? 8.3 : mcs >= 3 ? 5.2 : 2.6
+    var widthDb = width === 40 ? 9 : width === 20 ? 6 : width === 10 ? 3 : 0
+    var score = Math.round(100 * (down + 0.9 + widthDb) / 24.1)
+    return Math.min(score, loss >= 5 ? 25 : loss >= 1 ? 55 : 100)
+}

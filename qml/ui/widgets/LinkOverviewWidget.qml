@@ -33,8 +33,13 @@ BaseWidget {
 
     property int m_curr_mcs_index: use_artosyn_quality && _ohdSystemGround.artosyn_debug_stats_available && _ohdSystemGround.artosyn_rx_mcs >= 0
                                    ? _ohdSystemGround.artosyn_rx_mcs : previewTelemetry("_ohdSystemAir", "curr_mcs_index", _ohdSystemAir.curr_mcs_index)
-    property int m_channel_width_mhz: use_artosyn_quality && _ohdSystemGround.artosyn_debug_stats_available && _ohdSystemGround.curr_channel_width_mhz > 0
+    property int m_channel_width_mhz: use_artosyn_quality && _ohdSystemAir.curr_channel_width_mhz <= 0
                                       ? _ohdSystemGround.curr_channel_width_mhz : previewTelemetry("_ohdSystemAir", "curr_channel_width_mhz", _ohdSystemAir.curr_channel_width_mhz)
+    readonly property bool artVideo: downlinkLive && _ohdSystemGround.received_link_bitrate_bps > 64000
+    readonly property int artScore: Quality.artLink(artVideo, m_curr_mcs_index, m_channel_width_mhz, m_packet_loss_perc)
+    readonly property color artColor: artScore < 0 ? "#a5b3bf" : artScore < 38 ? "#ff5454" : artScore < 63 ? "#ffbe38" : "#51ed92"
+    readonly property string artRating: !downlinkLive ? qsTr("No link") : !artVideo ? qsTr("No video") :
+        artScore < 0 ? qsTr("Unknown") : artScore < 38 ? qsTr("Weak") : artScore < 63 ? qsTr("Fair") : qsTr("Good")
     property int m_best_snr_db: get_best_snr_db()
     property int m_snr_value: get_quality_percent_value()
     property int snr_min_db: settings.link_snr_min_db
@@ -212,13 +217,7 @@ BaseWidget {
         if (!use_calculated_quality) {
             return -1;
         }
-        // OpenHD already combines Artosyn SNR and decoder errors into a
-        // conservative link-margin percentage. The generic Wi-Fi weighting
-        // would otherwise overstate the remaining margin when loss is zero.
-        if (use_artosyn_quality) {
-            var artosynQuality = previewTelemetry("_ohdSystemGround", "current_rx_signal_quality", _ohdSystemGround.current_rx_signal_quality);
-            return artosynQuality >= 0 ? clamp(artosynQuality, 0, 100) : -1;
-        }
+        if (use_artosyn_quality) return artScore
         if (!downlinkLive) return -1
         var rssi = previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi)
         var fec = previewTelemetry("_cameraStreamModelPrimary", "curr_fec_percentage", _cameraStreamModelPrimary.curr_fec_percentage)
@@ -245,6 +244,7 @@ BaseWidget {
     }
 
     function get_quality_display_text() {
+        if (use_artosyn_quality) return artScore < 0 ? artRating : artRating + " " + artScore + "%"
         if (!use_artosyn_quality && !downlinkLive) return "N/A"
         if (use_calculated_quality) {
             if (m_quality_smoothed >= 0) {
@@ -264,12 +264,18 @@ BaseWidget {
     }
 
     function get_primary_link_text() {
+        if (use_artosyn_quality) {
+            if (!artVideo) return artRating
+            return artRating + (snr_is_valid(m_best_snr_db) ? " " + snr_text(m_best_snr_db) : "") +
+                    " | " + qsTr("loss %1").arg(get_rx_loss_text())
+        }
         var signal = _ohdSystemGround.primary_link_type === 2
                 ? ethernetSpeedText() : get_dbm_text() + " dBm"
         return signal + " | " + qsTr("loss %1").arg(get_rx_loss_text());
     }
 
     function get_quality_percent_value() {
+        if (use_artosyn_quality) return Math.max(0, artScore)
         if (!use_artosyn_quality && !downlinkLive) return 0
         if (use_calculated_quality) {
             if (m_quality_smoothed >= 0) {
@@ -1207,10 +1213,12 @@ BaseWidget {
                     delegate: Item {
                         width: snrBlockWidth + snrBlockSkew
                         height: snrBlockHeight
-                        property bool isActive: use_calculated_quality
+                        property bool isActive: use_artosyn_quality ? artScore >= (index + 0.5) * 100 / snrBlockCount :
+                                                use_calculated_quality
                             ? (m_snr_value >= snrBlockThresholds[index])
                             : (snr_is_valid(m_best_snr_db) && m_best_snr_db >= snrBlockThresholds[index])
-                        property color shapeColor: settings.osd_top_bar_text_color || settings.color_shape
+                        property color shapeColor: use_artosyn_quality ? (isActive ? artColor : "#a5b3bf") :
+                                                   settings.osd_top_bar_text_color || settings.color_shape
 
                         Rectangle {
                             visible: useSimpleBlocks

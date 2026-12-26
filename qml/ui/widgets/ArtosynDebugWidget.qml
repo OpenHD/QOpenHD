@@ -87,6 +87,13 @@ BaseWidget {
         return _ohdSystemGround;
     }
 
+    function rxMcsText() {
+        var sys = active_system();
+        if (sys.artosyn_debug_stats_available && sys.artosyn_rx_mcs >= 0)
+            return mcsText(sys.artosyn_rx_mcs);
+        return qsTr("No RX report");
+    }
+
     function txMcs() {
         return _ohdSystemAir.is_alive && _ohdSystemAir.curr_mcs_index >= 0
                 ? _ohdSystemAir.curr_mcs_index : active_system().artosyn_rx_mcs;
@@ -287,16 +294,16 @@ BaseWidget {
                 Text { text: qsTr("TX MCS"); color: "white"; font.pixelSize: 13; Layout.preferredWidth: 132 }
                 Text { text: mcsText(txMcs()); color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
                 Text { text: qsTr("RX MCS"); color: "white"; font.pixelSize: 13; Layout.preferredWidth: 132 }
-                Text { text: mcsText(active_system().artosyn_rx_mcs); color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
+                Text { text: rxMcsText(); color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
                 Text { text: qsTr("TX link rate"); color: "#05ff00"; font.pixelSize: 13; Layout.preferredWidth: 132 }
                 Text { text: kbits_to_mbits_text(txKbits()); color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
                 Text { text: qsTr("RX link rate"); color: "#ffcc00"; font.pixelSize: 13; Layout.preferredWidth: 132 }
                 Text { text: kbits_to_mbits_text(rxKbits()); color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
                 Text { text: qsTr("Capacity"); color: "white"; font.pixelSize: 13; Layout.preferredWidth: 132 }
                 Text { text: mbits_text(capacityMbps()); color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
-                Text { text: qsTr("Debug stats"); color: "white"; font.pixelSize: 13; Layout.preferredWidth: 132 }
+                Text { text: qsTr("RX diagnostics"); color: "white"; font.pixelSize: 13; Layout.preferredWidth: 132 }
                 Text {
-                    text: active_system().artosyn_debug_stats_available ? qsTr("ON") : qsTr("OFF")
+                    text: active_system().artosyn_debug_stats_available ? qsTr("Live") : qsTr("Basic VRX telemetry")
                     color: active_system().artosyn_debug_stats_available ? "#ff05ff00" : "#ffcc00"
                     font.pixelSize: 13
                     Layout.fillWidth: true
@@ -396,7 +403,7 @@ BaseWidget {
                 Text {
                     width: parent.width / 2 - 3
                     height: parent.height
-                    text: qsTr("mcs %1/%2").arg(mcsText(txMcs())).arg(mcsText(active_system().artosyn_rx_mcs))
+                    text: qsTr("mcs %1/%2").arg(mcsText(txMcs())).arg(rxMcsText())
                     color: settings.color_text
                     font.pixelSize: 11
                     verticalAlignment: Text.AlignVCenter

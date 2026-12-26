@@ -7,6 +7,16 @@ TestCase {
     function score(mcs, width, rssi, snr, loss, fec, blocks) {
         return Quality.estimate(mcs, width, rssi, snr, loss, fec, blocks, 0.6, 0.3, 0.1, 0)
     }
+    function test_artlink() {
+        compare(Quality.artLink(true, 8, 40, 0), 100)
+        verify(Quality.artLink(true, 6, 20, 0) >= 63)
+        verify(Quality.artLink(true, 5, 10, 0) < 63)
+        verify(Quality.artLink(true, 3, 5, 0) < 38)
+        compare(Quality.artLink(true, 10, 40, 5), 25)
+        compare(Quality.artLink(false, 10, 40, 0), -1)
+        compare(Quality.artLink(true, -1, 40, 0), -1)
+        compare(Quality.artLink(true, 6, 0, 0), -1)
+    }
     function test_margin() {
         var levels = {}
         var previous = 100
