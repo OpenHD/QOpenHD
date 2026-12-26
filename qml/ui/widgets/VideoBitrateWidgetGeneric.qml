@@ -237,6 +237,33 @@ BaseWidget {
                 }
                 visible: m_is_for_primary_camera
             }
+            Column {
+                id: smartLink
+                Layout.preferredWidth: 200
+                spacing: 4
+                property double now: Date.now()
+                readonly property double sample: m_camera_stream_model.smart_link_sample_ms
+                visible: m_is_for_primary_camera && _ohdSystemAir.is_alive &&
+                         sample > 0 && now - sample < 3000
+                Timer {
+                    running: m_is_for_primary_camera && smartLink.sample > 0
+                    interval: 500
+                    repeat: true
+                    onTriggered: smartLink.now = Date.now()
+                }
+                SimpleLeftRightText {
+                    m_left_text: qsTr("Smart Link")
+                    m_right_text: m_camera_stream_model.smart_link_status
+                }
+                SimpleLeftRightText {
+                    m_left_text: qsTr("Video budget")
+                    m_right_text: m_camera_stream_model.smart_link_budget
+                }
+                SimpleLeftRightText {
+                    m_left_text: qsTr("CAM1 limit")
+                    m_right_text: m_camera_stream_model.smart_link_limit
+                }
+            }
             SimpleLeftRightText{
                 m_left_text: qsTr("Bitrate SET:")
                 m_right_text: previewTelemetry(m_is_for_primary_camera ? "_cameraStreamModelPrimary" : "_cameraStreamModelSecondary", "curr_recomended_video_bitrate_string", m_camera_stream_model.curr_recomended_video_bitrate_string)

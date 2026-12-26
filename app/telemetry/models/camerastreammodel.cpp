@@ -360,6 +360,23 @@ bool CameraStreamModel::process_openhd_pipeline_debug_message(const std::string&
 
 void CameraStreamModel::update_mavlink_openhd_stats_wb_video_air_fec_performance(const mavlink_openhd_stats_wb_video_air_fec_performance_t &msg)
 {
+    // Smart Link v1 uses the spare fields of the primary Air FEC report.
+    // Older senders and manual mode leave these zero.
+    const int state = msg.dummy1 & 0xff;
+    const int limit = (msg.dummy1 >> 8) & 0xff;
+    if (m_camera_index == 0 && msg.dummy0 == 1 && state >= 1 && state <= 6 &&
+        limit <= 5 && msg.dummy2 > 0) {
+        const QString states[] = {QString(), tr("Tracking"), tr("No feedback"),
+            tr("RF incomplete"), tr("Loss"), tr("Signal"), tr("Recovering")};
+        const QString limits[] = {tr("Unknown"), tr("Link"), tr("TX queue"),
+            tr("Encoder"), tr("Shared"), tr("Fixed rate")};
+        set_smart_link_status(states[state]);
+        set_smart_link_limit(limits[limit]);
+        set_smart_link_budget(Telemetryutil::bitrate_kbits_to_qstring(msg.dummy2));
+        set_smart_link_sample_ms(QDateTime::currentMSecsSinceEpoch());
+    } else {
+        set_smart_link_sample_ms(0);
+    }
     set_curr_fec_encode_time_avg_min_max(
         Telemetryutil::us_min_max_avg_to_string(msg.curr_fec_encode_time_min_us,msg.curr_fec_encode_time_max_us,msg.curr_fec_encode_time_avg_us));
     set_curr_fec_block_length_min_max_avg(
