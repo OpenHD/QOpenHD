@@ -470,7 +470,7 @@ void GroundOsdRecorder::stop() {
     }
     ready_.notify_one();
     stopping_ = true;
-    status_ = tr("Saving recordingâ€¦");
+    status_ = tr("Saving recording…");
     emit stateChanged();
 }
 

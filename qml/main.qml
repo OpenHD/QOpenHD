@@ -18,6 +18,15 @@ ApplicationWindow {
     id: applicationWindow
     visible: true
 
+    VrxRecordControl {
+        parent: Overlay.overlay
+        anchors.fill: parent
+        z: 19000
+        focusItem: applicationWindow.activeFocusItem
+        recorder: typeof _vrxRecordKey !== "undefined" && _vrxRecordKey
+                  ? _groundOsdRecorder : null
+    }
+
     CameraResolutionRebootDialog {
         id: cameraResolutionRebootDialog
     }

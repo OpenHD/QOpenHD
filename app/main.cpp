@@ -799,6 +799,8 @@ int main(int argc, char *argv[]) {
 
     engine.rootContext()->setContextProperty("QOPENHD_GPS_PREVIEW", app.arguments().contains("--gps-preview"));
 #ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
+    engine.rootContext()->setContextProperty("_vrxRecordKey",
+        QFile::exists(QStringLiteral("/etc/openhd/ascent-vrx-pro")));
     GroundOsdRecorder groundOsdRecorder;
     engine.rootContext()->setContextProperty("_groundOsdRecorder", &groundOsdRecorder);
 #else

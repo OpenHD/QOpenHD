@@ -38,6 +38,7 @@ https://github.com/OpenHD
 <qresource prefix="/">
         <file alias="audio/startup.pcm">resources/audio/albatross_startup.pcm</file>
         <file>main.qml</file>
+        <file>ui/elements/VrxRecordControl.qml</file>
         <file>RadioTemperatureWarning.qml</file>
         <file>HealthWarningAnnouncements.qml</file>
         <file>video/ColorPreviewMath.js</file>
