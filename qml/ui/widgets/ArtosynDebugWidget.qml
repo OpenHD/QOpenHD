@@ -104,6 +104,15 @@ BaseWidget {
                 : _ohdSystemGround.received_link_bitrate_bps / 1000;
     }
 
+    function rfText() {
+        var snr = _wifi_card_gnd0.rx_snr_antenna1;
+        var power = _wifi_card_air.tx_power;
+        var loss = _ohdSystemGround.curr_rx_packet_loss_perc;
+        return [_ohdSystemGround.is_alive && snr > -128 ? snr + " dB" : qsTr("N/A"),
+                _ohdSystemAir.is_alive && power >= 0 ? power + " dBm" : qsTr("N/A"),
+                _ohdSystemGround.is_alive && loss >= 0 ? loss + "%" : qsTr("N/A")].join(" / ");
+    }
+
     function capacityMbps() {
         if (_ohdSystemAir.is_alive && _ohdSystemAir.curr_bitrate_kbits > 0)
             return _ohdSystemAir.curr_bitrate_kbits / 1000;
@@ -210,7 +219,7 @@ BaseWidget {
             ctx.fillStyle = "#ffcc00";
             ctx.fillText("RX link", pad + 72, height - 7);
             ctx.fillStyle = "#ffffff";
-            ctx.fillText("TX PHY", pad + 150, height - 7);
+            ctx.fillText("Capacity", pad + 150, height - 7);
         }
     }
 
@@ -293,8 +302,10 @@ BaseWidget {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                 }
+                Text { text: qsTr("SNR / TX / loss"); color: "white"; font.pixelSize: 13; Layout.preferredWidth: 132 }
+                Text { text: rfText(); color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
                 Text { text: qsTr("TX traffic"); color: "white"; font.pixelSize: 13; Layout.preferredWidth: 132 }
-                Text { text: active_system().tx_packets_per_second_and_bits_per_second; color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
+                Text { text: _ohdSystemAir.is_alive ? _ohdSystemAir.tx_packets_per_second_and_bits_per_second : qsTr("N/A"); color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
                 Text { text: qsTr("RX traffic"); color: "white"; font.pixelSize: 13; Layout.preferredWidth: 132 }
                 Text { text: active_system().rx_packets_per_second_and_bits_per_second; color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
             }

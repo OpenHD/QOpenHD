@@ -80,6 +80,8 @@ static QString devourer_verdict_to_string(const int verdict) {
 }
 
 static QString tx_power_unit_for_card(const int card_type){
+    if (card_type == openhd::wifi_card_type_to_int(openhd::WiFiCardType::ARTOSYN))
+        return "dBm";
     std::stringstream ss;
     if(card_type==openhd::wifi_card_type_to_int(openhd::WiFiCardType::OPENHD_RTL_88X2AU) ||
        is_devourer_card_type(card_type)){

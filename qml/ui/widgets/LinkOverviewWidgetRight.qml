@@ -118,8 +118,10 @@ BaseWidget {
         if (freq <= 0) {
             return "N/A";
         }
-        if (_ohdSystemGround.artosyn_link_detected && _ohdSystemGround.curr_channel_width_mhz > 0)
-            return freq + "/" + _ohdSystemGround.curr_channel_width_mhz + "MHz";
+        var width = _ohdSystemAir.is_alive && _ohdSystemAir.curr_channel_width_mhz > 0
+                ? _ohdSystemAir.curr_channel_width_mhz : _ohdSystemGround.curr_channel_width_mhz;
+        if (_ohdSystemGround.artosyn_link_detected && width > 0)
+            return freq + "/" + width + "MHz";
         return freq + "MHz";
     }
 
