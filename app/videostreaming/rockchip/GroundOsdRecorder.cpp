@@ -361,6 +361,7 @@ GroundOsdRecorder::~GroundOsdRecorder() {
 }
 
 bool GroundOsdRecorder::available() const {
+    if (QFile::exists(QStringLiteral("/etc/openhd/ascent-vrx-pro"))) return true;
     if (qEnvironmentVariableIntValue("QOPENHD_ZERO3W_OSD_RECORDING") == 1) return true;
     QFile compatible(QStringLiteral("/proc/device-tree/compatible"));
     if (!compatible.open(QIODevice::ReadOnly)) return false;

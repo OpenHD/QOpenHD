@@ -1,3 +1,4 @@
+#include <QFile>
 #include <QSysInfo>
 #include "util/settingsbackup.h"
 #include "util/uisimulator.h"
@@ -417,6 +418,12 @@ int main(int argc, char *argv[]) {
     }
     
     QSettings settings;
+#ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
+    if (QFile::exists(QStringLiteral("/etc/openhd/ascent-vrx-pro")) &&
+        !settings.contains(QStringLiteral("show_ground_battery"))) {
+        settings.setValue(QStringLiteral("show_ground_battery"), true);
+    }
+#endif
 #if defined(__linux__) && !defined(__android__)
     g_log_warnings_only.store(settings.value("log_warnings_only", true).toBool(),
                               std::memory_order_relaxed);

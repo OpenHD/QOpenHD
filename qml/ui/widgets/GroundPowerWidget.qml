@@ -12,7 +12,9 @@ BaseWidget {
     width: 96
     height: 55
 
-    visible: settings.show_ground_battery && settings.show_widgets && previewTelemetry("_ohdSystemGround", "ina219_current_milliamps", _ohdSystemGround.ina219_current_milliamps) !== -1
+    readonly property bool voltageOnly: previewTelemetry("_ohdSystemGround", "ina219_current_milliamps", _ohdSystemGround.ina219_current_milliamps) === -1
+    visible: settings.show_ground_battery && settings.show_widgets &&
+             (!voltageOnly || previewTelemetry("_ohdSystemGround", "ina219_voltage_millivolt", _ohdSystemGround.ina219_voltage_millivolt) > 0)
 
     // Follow telemetry directly; do not poll or persist a live value in settings.
     readonly property bool percentageReported: previewTelemetry("_ohdSystemGround", "ina219_current_milliamps", _ohdSystemGround.ina219_current_milliamps) === 1337
@@ -244,6 +246,7 @@ BaseWidget {
 
         Text {
             id: battery_percent
+            visible: !groundPowerWidget.voltageOnly
             y: 0
             color: settings.color_text
             text: groundPowerWidget.batteryPercentage + "%"
@@ -263,7 +266,7 @@ BaseWidget {
 
         Text {
             id: battery_amp_text
-            visible: !groundPowerWidget.percentageReported
+            visible: !groundPowerWidget.percentageReported && !groundPowerWidget.voltageOnly
             y: 0
             text: previewTelemetry("_ohdSystemGround", "ina219_current_milliamps", _ohdSystemGround.ina219_current_milliamps) + "mA"
             color: settings.color_text
@@ -284,15 +287,16 @@ BaseWidget {
             id: battery_volt_text
             visible: !groundPowerWidget.percentageReported
             text: {
-                if (settings.ground_battery_show_single_cell) {
+                if (!groundPowerWidget.voltageOnly && settings.ground_battery_show_single_cell) {
                     return (previewTelemetry("_ohdSystemGround", "ina219_voltage_millivolt", _ohdSystemGround.ina219_voltage_millivolt) / settings.ground_battery_cells / 1000).toFixed(2) + "mVpC";
                 } else {
                     return (previewTelemetry("_ohdSystemGround", "ina219_voltage_millivolt", _ohdSystemGround.ina219_voltage_millivolt) / 1000).toFixed(2) + "V";
                 }
             }
             color: settings.color_text
-            anchors.top: battery_percent.bottom
-            anchors.left: batteryGauge.right
+            anchors.top: groundPowerWidget.voltageOnly ? undefined : battery_percent.bottom
+            anchors.verticalCenter: groundPowerWidget.voltageOnly ? parent.verticalCenter : undefined
+            anchors.left: groundPowerWidget.voltageOnly ? gndTag.right : batteryGauge.right
             anchors.leftMargin: 0
             clip: !widgetGalleryPreview
             verticalAlignment: Text.AlignVCenter
@@ -306,6 +310,7 @@ BaseWidget {
 
         Text {
             id: batteryGauge
+            visible: !groundPowerWidget.voltageOnly
             y: 8
             width: 36
             height: 48
