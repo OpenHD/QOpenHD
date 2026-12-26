@@ -114,11 +114,13 @@ BaseWidget {
     }
 
     function get_frequency_text() {
-        var freq = _ohdSystemAir.is_alive ? previewTelemetry("_ohdSystemAir", "curr_channel_mhz", _ohdSystemAir.curr_channel_mhz) : previewTelemetry("_ohdSystemGround", "curr_channel_mhz", _ohdSystemGround.curr_channel_mhz);
+        var freq = _ohdSystemAir.is_alive && _ohdSystemAir.curr_channel_mhz > 0 ? previewTelemetry("_ohdSystemAir", "curr_channel_mhz", _ohdSystemAir.curr_channel_mhz) : previewTelemetry("_ohdSystemGround", "curr_channel_mhz", _ohdSystemGround.curr_channel_mhz);
         if (freq <= 0) {
             return "N/A";
         }
-        return freq + "Mhz";
+        if (_ohdSystemGround.artosyn_link_detected && _ohdSystemGround.curr_channel_width_mhz > 0)
+            return freq + "/" + _ohdSystemGround.curr_channel_width_mhz + "MHz";
+        return freq + "MHz";
     }
 
     function bitrate_to_mbit_text(text) {

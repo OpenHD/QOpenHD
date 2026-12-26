@@ -80,10 +80,34 @@ BaseWidget {
     }
 
     function active_system() {
-        if (_ohdSystemAir.is_alive) {
+        if (_ohdSystemGround.is_alive && _ohdSystemGround.artosyn_debug_stats_available)
+            return _ohdSystemGround;
+        if (_ohdSystemAir.is_alive && _ohdSystemAir.artosyn_debug_stats_available)
             return _ohdSystemAir;
-        }
         return _ohdSystemGround;
+    }
+
+    function txMcs() {
+        return _ohdSystemAir.is_alive && _ohdSystemAir.curr_mcs_index >= 0
+                ? _ohdSystemAir.curr_mcs_index : active_system().artosyn_rx_mcs;
+    }
+
+    function mcsText(value) { return value >= 0 ? String(value) : qsTr("N/A"); }
+
+    function txKbits() {
+        return _ohdSystemAir.is_alive ? _ohdSystemAir.sent_link_bitrate_bps / 1000 : -1;
+    }
+
+    function rxKbits() {
+        var sys = active_system();
+        return sys.artosyn_debug_stats_available ? sys.artosyn_rx_rate_kbits
+                : _ohdSystemGround.received_link_bitrate_bps / 1000;
+    }
+
+    function capacityMbps() {
+        if (_ohdSystemAir.is_alive && _ohdSystemAir.curr_bitrate_kbits > 0)
+            return _ohdSystemAir.curr_bitrate_kbits / 1000;
+        return active_system().artosyn_tx_phy_rate_mbps;
     }
 
     function link_connected() {
@@ -120,10 +144,9 @@ BaseWidget {
     }
 
     function sampleRates() {
-        var sys = active_system();
-        txRateHistory = pushSample(txRateHistory, kbits_to_mbits(sys.curr_bitrate_kbits));
-        rxRateHistory = pushSample(rxRateHistory, kbits_to_mbits(sys.artosyn_rx_rate_kbits));
-        phyRateHistory = pushSample(phyRateHistory, sys.artosyn_tx_phy_rate_mbps > 0 ? sys.artosyn_tx_phy_rate_mbps : 0);
+        txRateHistory = pushSample(txRateHistory, kbits_to_mbits(txKbits()));
+        rxRateHistory = pushSample(rxRateHistory, kbits_to_mbits(rxKbits()));
+        phyRateHistory = pushSample(phyRateHistory, Math.max(0, capacityMbps()));
         compactGraph.requestPaint();
         actionGraph.requestPaint();
     }
@@ -253,15 +276,15 @@ BaseWidget {
                     elide: Text.ElideRight
                 }
                 Text { text: qsTr("TX MCS"); color: "white"; font.pixelSize: 13; Layout.preferredWidth: 132 }
-                Text { text: active_system().curr_mcs_index; color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
+                Text { text: mcsText(txMcs()); color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
                 Text { text: qsTr("RX MCS"); color: "white"; font.pixelSize: 13; Layout.preferredWidth: 132 }
-                Text { text: active_system().artosyn_rx_mcs; color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
+                Text { text: mcsText(active_system().artosyn_rx_mcs); color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
                 Text { text: qsTr("TX link rate"); color: "#05ff00"; font.pixelSize: 13; Layout.preferredWidth: 132 }
-                Text { text: kbits_to_mbits_text(active_system().curr_bitrate_kbits); color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
+                Text { text: kbits_to_mbits_text(txKbits()); color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
                 Text { text: qsTr("RX link rate"); color: "#ffcc00"; font.pixelSize: 13; Layout.preferredWidth: 132 }
-                Text { text: kbits_to_mbits_text(active_system().artosyn_rx_rate_kbits); color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
-                Text { text: qsTr("TX PHY rate"); color: "white"; font.pixelSize: 13; Layout.preferredWidth: 132 }
-                Text { text: mbits_text(active_system().artosyn_tx_phy_rate_mbps); color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
+                Text { text: kbits_to_mbits_text(rxKbits()); color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
+                Text { text: qsTr("Capacity"); color: "white"; font.pixelSize: 13; Layout.preferredWidth: 132 }
+                Text { text: mbits_text(capacityMbps()); color: settings.color_text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
                 Text { text: qsTr("Debug stats"); color: "white"; font.pixelSize: 13; Layout.preferredWidth: 132 }
                 Text {
                     text: active_system().artosyn_debug_stats_available ? qsTr("ON") : qsTr("OFF")
@@ -337,7 +360,7 @@ BaseWidget {
                 Text {
                     width: parent.width / 2 - 3
                     height: parent.height
-                    text: qsTr("tx %1").arg(kbits_to_mbits_text(active_system().curr_bitrate_kbits))
+                    text: qsTr("tx %1").arg(kbits_to_mbits_text(txKbits()))
                     color: "#ff05ff00"
                     font.pixelSize: 11
                     verticalAlignment: Text.AlignVCenter
@@ -346,7 +369,7 @@ BaseWidget {
                 Text {
                     width: parent.width / 2 - 3
                     height: parent.height
-                    text: qsTr("rx %1").arg(kbits_to_mbits_text(active_system().artosyn_rx_rate_kbits))
+                    text: qsTr("rx %1").arg(kbits_to_mbits_text(rxKbits()))
                     color: "#ffcc00"
                     font.pixelSize: 11
                     verticalAlignment: Text.AlignVCenter
@@ -362,7 +385,7 @@ BaseWidget {
                 Text {
                     width: parent.width / 2 - 3
                     height: parent.height
-                    text: qsTr("mcs %1/%2").arg(active_system().curr_mcs_index).arg(active_system().artosyn_rx_mcs)
+                    text: qsTr("mcs %1/%2").arg(mcsText(txMcs())).arg(mcsText(active_system().artosyn_rx_mcs))
                     color: settings.color_text
                     font.pixelSize: 11
                     verticalAlignment: Text.AlignVCenter
@@ -371,7 +394,7 @@ BaseWidget {
                 Text {
                     width: parent.width / 2 - 3
                     height: parent.height
-                    text: qsTr("phy %1").arg(mbits_text(active_system().artosyn_tx_phy_rate_mbps))
+                    text: qsTr("cap %1").arg(mbits_text(capacityMbps()))
                     color: "white"
                     font.pixelSize: 11
                     verticalAlignment: Text.AlignVCenter

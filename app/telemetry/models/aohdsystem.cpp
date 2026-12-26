@@ -774,13 +774,14 @@ void AOHDSystem::process_x0(const mavlink_openhd_stats_monitor_mode_wifi_card_t 
 }
 
 void AOHDSystem::process_x1(const mavlink_openhd_stats_monitor_mode_wifi_link_t &msg){
+    set_sent_link_bitrate_bps(msg.curr_tx_bps >= 0 ? msg.curr_tx_bps : -1);
     set_received_link_bitrate_bps(msg.curr_rx_bps >= 0 ? msg.curr_rx_bps : -1);
     m_received_link_bitrate_update_ms = QOpenHDMavlinkHelper::getTimeMilliseconds();
     //qDebug()<<"Got mavlink_openhd_stats_monitor_mode_wifi_link_t";
     set_curr_rx_packet_loss_perc(msg.curr_rx_packet_loss_perc);
     set_count_tx_inj_error_hint(msg.count_tx_inj_error_hint);
     set_count_tx_dropped_packets(msg.count_tx_dropped_packets);
-    const int new_mcs_index=msg.curr_tx_mcs_index;
+    const int new_mcs_index = msg.curr_tx_mcs_index == 255 ? -1 : msg.curr_tx_mcs_index;
     if(m_is_air){
         // We are only interested in the mcs index of the air unit
         if(m_curr_mcs_index!=-1 && new_mcs_index!=m_curr_mcs_index){
@@ -997,8 +998,20 @@ void AOHDSystem::update_alive()
 {
     update_radio_temperature();
     if(m_received_link_bitrate_update_ms < 0 ||
-       QOpenHDMavlinkHelper::getTimeMilliseconds()-m_received_link_bitrate_update_ms > 4000)
+       QOpenHDMavlinkHelper::getTimeMilliseconds()-m_received_link_bitrate_update_ms > 4000) {
         set_received_link_bitrate_bps(-1);
+        set_sent_link_bitrate_bps(-1);
+        if (m_artosyn_link_detected) {
+            set_artosyn_debug_stats_available(false);
+            set_curr_rx_last_packet_status_good(false);
+            set_curr_rx_packet_loss_perc(-1);
+            set_curr_mcs_index(-1);
+            set_curr_bitrate_kbits(-1);
+            set_artosyn_rx_mcs(-1);
+            set_artosyn_rx_rate_kbits(-1);
+            set_artosyn_tx_phy_rate_mbps(-1);
+        }
+    }
     if(!m_link_usage.isEmpty()) {
         const auto now = QOpenHDMavlinkHelper::getTimeMilliseconds();
         bool changed = false;

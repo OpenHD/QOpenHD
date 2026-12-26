@@ -31,8 +31,10 @@ BaseWidget {
     bw_background_color_identifier: "link_overview_widget_bg_color"
     bw_opacity_identifier: "link_overview_widget_opacity"
 
-    property int m_curr_mcs_index: previewTelemetry("_ohdSystemAir", "curr_mcs_index", _ohdSystemAir.curr_mcs_index)
-    property int m_channel_width_mhz: previewTelemetry("_ohdSystemAir", "curr_channel_width_mhz", _ohdSystemAir.curr_channel_width_mhz)
+    property int m_curr_mcs_index: use_artosyn_quality && _ohdSystemGround.artosyn_debug_stats_available && _ohdSystemGround.artosyn_rx_mcs >= 0
+                                   ? _ohdSystemGround.artosyn_rx_mcs : previewTelemetry("_ohdSystemAir", "curr_mcs_index", _ohdSystemAir.curr_mcs_index)
+    property int m_channel_width_mhz: use_artosyn_quality && _ohdSystemGround.artosyn_debug_stats_available && _ohdSystemGround.curr_channel_width_mhz > 0
+                                      ? _ohdSystemGround.curr_channel_width_mhz : previewTelemetry("_ohdSystemAir", "curr_channel_width_mhz", _ohdSystemAir.curr_channel_width_mhz)
     property int m_best_snr_db: get_best_snr_db()
     property int m_snr_value: get_quality_percent_value()
     property int snr_min_db: settings.link_snr_min_db
@@ -143,7 +145,7 @@ BaseWidget {
         if (dbm <= -127) {
             return "N/A";
         }
-        return "" + dbm;
+        return (use_artosyn_quality ? "≈" : "") + dbm;
     }
 
     function get_rx_loss_text() {
@@ -387,7 +389,7 @@ BaseWidget {
         if (dbm <= -127) {
             return "N/A";
         }
-        return "" + dbm;
+        return (use_artosyn_quality ? "≈" : "") + dbm;
     }
 
     function get_mcs_color() {

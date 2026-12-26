@@ -143,6 +143,7 @@ public:
     //
     L_RO_PROP(QString,tx_packets_per_second_and_bits_per_second,set_tx_packets_per_second_and_bits_per_second,"N/A")
     // Valid received OpenHD traffic across all streams, including FEC.
+    L_RO_PROP(qint64,sent_link_bitrate_bps,set_sent_link_bitrate_bps,-1)
     L_RO_PROP(qint64,received_link_bitrate_bps,set_received_link_bitrate_bps,-1)
     qint64 m_received_link_bitrate_update_ms = -1;
     L_RO_PROP(QString,rx_packets_per_second_and_bits_per_second,set_rx_packets_per_second_and_bits_per_second,"N/A")
