@@ -64,6 +64,7 @@ static constexpr auto AR_MCS_VAL = "AR_MCS_VAL";
 static constexpr auto AR_MCS_MIN = "AR_MCS_MIN";
 static constexpr auto AR_MCS_MAX = "AR_MCS_MAX";
 static constexpr auto AR_BW_MD = "AR_BW_MD";
+static constexpr auto AR_V_MAX = "AR_V_MAX";
 static constexpr auto AR_BW_VAL = "AR_BW_VAL";
 static constexpr auto AR_CHN_MD = "AR_CHN_MD";
 static constexpr auto AR_CHN_IDX = "AR_CHN_IDX";

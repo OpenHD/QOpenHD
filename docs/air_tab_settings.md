@@ -161,7 +161,8 @@ Firmware and detection details remain read-only. Developer mode is off at applic
 | `AR_MCS_MIN` | Auto MCS minimum limit (bb_phy_mcs_e). -1 disables the limit. |
 | `AR_MCS_MAX` | Auto MCS maximum limit (bb_phy_mcs_e). -1 disables the limit. |
 | `AR_BW_MD` | Bandwidth mode. Manual uses AR_BW_VAL; Auto uses internal adaptation. |
-| `AR_BW_VAL` | Manual bandwidth selection (bb_bandwidth_e). |
+| `AR_BW_VAL` | Manual bandwidth, or the maximum width on Ascent Caddx Auto. |
+| `AR_V_MAX` | Lite+ video ceiling in Mbps. Zero follows radio capacity. |
 | `AR_CHN_MD` | Channel mode. Manual uses AR_CHN_IDX; Auto uses internal adaptation. |
 | `AR_CHN_IDX` | Manual channel index. -1 keeps current. |
 | `AR_PWR_ATO` | Power control mode. Manual uses AR_PWR_DBM. |
