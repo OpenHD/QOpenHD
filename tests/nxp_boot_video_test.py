@@ -1,4 +1,4 @@
-"""Check the bundled boot movie's B-frame timing and bounds without a decoder."""
+"""Check boot movie timing, bounds and native rendering configuration without a decoder."""
 import importlib.util
 from pathlib import Path
 import struct
@@ -32,6 +32,25 @@ class BootVideoTests(unittest.TestCase):
         ordered = sorted(timestamps)
         self.assertTrue(all(41665 <= b-a <= 41668 for a, b in zip(ordered, ordered[1:])))
         self.assertAlmostEqual((max(timestamps)+durations[-1])/1e6, 141/24, places=4)
+
+    def test_native_video_sampler_has_at_least_mediump_precision(self):
+        # Both Qt 5's direct scene-graph shader and Qt 6's RGBA conversion
+        # must preserve the 8-bit color levels of the decoded NV12 movie.
+        shader = (ROOT / 'app/videostreaming/nxp/NxpVideoItem.cpp').read_text()
+        self.assertEqual(shader.count('samplerExternalOES video;'), 2)
+        self.assertEqual(shader.count('mediump samplerExternalOES video;'), 2)
+        self.assertIn('uniform mediump float qt_Opacity;', shader)
+
+    def test_vrx_pro_requests_eight_bit_rgb_and_alpha_before_qt_startup(self):
+        source = (ROOT / 'app/main.cpp').read_text()
+        start = source.index('    QSurfaceFormat nxpFormat;')
+        end = source.index('    QSurfaceFormat::setDefaultFormat(nxpFormat);', start)
+        config = source[start:end]
+        self.assertIn('nxpFormat.setAlphaBufferSize(8);', config)
+        vrx_config = config.split('if (isAscentVrxPro) {', 1)[1].split('}', 1)[0]
+        for channel in ('Red', 'Green', 'Blue'):
+            self.assertIn(f'nxpFormat.set{channel}BufferSize(8);', vrx_config)
+        self.assertLess(end, source.index('QApplication app(argc, argv);'))
 
     def test_rejects_chunk_pointing_outside_the_movie(self):
         data = bytearray((ROOT / 'qml/boot-video.mp4').read_bytes())
