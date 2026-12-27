@@ -57,8 +57,12 @@ public:
                "void main(){ uv=texcoord; gl_Position=qt_Matrix*position; }";
     }
     const char* fragmentShader() const override {
+        // An unqualified external sampler defaults to lowp in GLES.
+        // On Mali this can quantize the NV12-to-RGB result before compositing.
+        // mediump preserves 8-bit video levels on GLES 2 as well as GLES 3.
         return "#extension GL_OES_EGL_image_external : require\n"
-               "uniform samplerExternalOES video; uniform lowp float qt_Opacity;"
+               "precision mediump float;"
+               "uniform mediump samplerExternalOES video; uniform mediump float qt_Opacity;"
                "varying highp vec2 uv;"
                "void main(){ gl_FragColor=texture2D(video,uv)*qt_Opacity; }";
     }
@@ -120,7 +124,7 @@ struct VideoMaterial : QSGMaterial {
                 "void main(){uv=texcoord;gl_Position=vec4(position,0.0,1.0);}";
             const char* fragment =
                 "#extension GL_OES_EGL_image_external : require\n"
-                "precision mediump float; uniform samplerExternalOES video;"
+                "precision mediump float; uniform mediump samplerExternalOES video;"
                 "varying highp vec2 uv;"
                 "void main(){gl_FragColor=vec4(texture2D(video,uv).rgb,1.0);}";
             if (!conversion.addShaderFromSourceCode(QOpenGLShader::Vertex, vertex) ||
