@@ -3,6 +3,7 @@ import QtQuick 2.12
 import OpenHD 1.0
 
 SurfaceTexture {
+        stretchVideo: settings.primary_video_scale_to_fit
     id: secondaryAndroidVideo
     anchors.fill: parent
     // Ensure the surface follows the container sizing logic from the surrounding

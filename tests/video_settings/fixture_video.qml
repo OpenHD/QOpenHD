@@ -37,6 +37,9 @@ Item {
   property int qopenhd_secondary_video_rtp_input_port:5601
   property int dev_secondary_video_input_mode:0
   property bool dev_disable_primary_video:false
+  property bool android_native_avc:true
+  property bool android_video_first:true
+  property bool android_avc_stats:false
   property int dev_test_video_mode:0
   property int dev_limit_fps_on_test_file:-1
   property bool dev_use_low_latency_parser_when_possible:true
@@ -107,6 +110,9 @@ Item {
    toggle("videoRpiDecode",false);verify(isShown("videoSoftware"));verify(isShown("videoKms"));toggle("videoKms",true);compare(settings.enable_kms_renderer,true)
    _qopenhd.platform="android";testCapabilities.avcodec=false;testCapabilities.androidVideo=true;testCapabilities.mobile=true;settings.secondary_camera_available=true
    verify(isShown("videoAndroidInput"));verify(isShown("videoDisablePrimary"));verify(!isShown("videoParser"));verify(!isShown("videoCursorStyle"));verify(!isShown("videoFullscreen"));verify(!isShown("videoSwapInterval"));verify(!isShown("videoTestMode"))
+   toggle("android_native_avc",false);compare(settings.android_native_avc,false)
+   toggle("android_video_first",false);compare(settings.android_video_first,false)
+   toggle("android_avc_stats",true);compare(settings.android_avc_stats,true)
    choice("videoAndroidInput",2);compare(settings.dev_secondary_video_input_mode,2);toggle("videoDisablePrimary",true);compare(settings.dev_disable_primary_video,true)
   }
   function test_native_and_no_backend(){

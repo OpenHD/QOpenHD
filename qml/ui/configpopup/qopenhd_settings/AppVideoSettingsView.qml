@@ -271,6 +271,21 @@ FocusScope {
             objectName:"videoDecoderGroup"; width:root.columnWidth; height:implicitHeight
             title:qsTr("Decoder Settings"); subtitle:qsTr("Codec and local decoding options"); icon:"\uf2db"; collapsible:true
             VideoSettingsRow {
+                objectName:"android_native_avcRow"; width:parent.width; height:implicitHeight; visible:root.android && root.androidVideo
+                label:qsTr("Native H.264 receiver"); hint:qsTr("Use direct RTP for primary H.264. Turn off for GStreamer. Restart required."); icon:""
+                WidgetToggle { objectName:"android_native_avc"; anchors.fill:parent; checked:settings.android_native_avc; onToggled:root.commit("android_native_avc",checked,true) }
+            }
+            VideoSettingsRow {
+                objectName:"android_video_firstRow"; width:parent.width; height:implicitHeight; visible:root.android && root.androidVideo
+                label:qsTr("Prioritize video over HUD"); hint:qsTr("Sample attitude at 30 Hz and speed and altitude at 10 Hz. Boost native decoder priority. Restart required."); icon:""
+                WidgetToggle { objectName:"android_video_first"; anchors.fill:parent; checked:settings.android_video_first; onToggled:root.commit("android_video_first",checked,true) }
+            }
+            VideoSettingsRow {
+                objectName:"android_avc_statsRow"; width:parent.width; height:implicitHeight; visible:root.android && root.androidVideo
+                label:qsTr("Log native video statistics"); hint:qsTr("Write one summary per second to Android logcat."); icon:""
+                WidgetToggle { objectName:"android_avc_stats"; anchors.fill:parent; checked:settings.android_avc_stats; onToggled:root.commit("android_avc_stats",checked,false) }
+            }
+            VideoSettingsRow {
                 objectName:"videoPrimaryCodecRow"; width:parent.width; height:implicitHeight; visible:true
                 label:qsTr("Primary video codec"); hint:qsTr("Codec of the incoming primary stream."); icon:""; controlWidth:210; minimumControlWidth:180
                 CompactLinkComboBox { objectName:"videoPrimaryCodec"; anchors.fill:parent; model:root.codecs(settings.qopenhd_primary_video_codec); textRole:"text"; currentIndex:root.indexOfValue(model,settings.qopenhd_primary_video_codec); displayText:currentIndex>=0?currentText:qsTr("Unsupported selection"); onActivated:root.commit("qopenhd_primary_video_codec",model[currentIndex].value,false) }

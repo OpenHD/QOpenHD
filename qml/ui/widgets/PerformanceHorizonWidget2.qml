@@ -94,12 +94,12 @@ BaseWidget {
                 Rotation {
                     origin.x: horizon_item.width/2;
                     origin.y: horizon_item.height/2;
-                    angle: previewTelemetry("_fcMavlinkSystem", "roll", _fcMavlinkSystem.roll)*-1
+                    angle: previewTelemetry("_fcMavlinkSystem", "roll", instrumentData.roll)*-1
                     //angle: 0
                 },
                 // Then translate (pitch)
                 Translate{
-                    y: previewTelemetry("_fcMavlinkSystem", "pitch", _fcMavlinkSystem.pitch)*4
+                    y: previewTelemetry("_fcMavlinkSystem", "pitch", instrumentData.pitch)*4
                 }
             ]
         }

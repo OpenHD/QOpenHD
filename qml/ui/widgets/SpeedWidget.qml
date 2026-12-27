@@ -30,7 +30,7 @@ BaseWidget {
     m_show_grid_when_dragging: true
 
     function get_speed_number(){
-        var speed_m_per_second=settings.speed_ladder_use_groundspeed ? previewTelemetry("_fcMavlinkSystem", "ground_speed_meter_per_second", _fcMavlinkSystem.ground_speed_meter_per_second) : previewTelemetry("_fcMavlinkSystem", "air_speed_meter_per_second", _fcMavlinkSystem.air_speed_meter_per_second);
+        var speed_m_per_second=settings.speed_ladder_use_groundspeed ? previewTelemetry("_fcMavlinkSystem", "ground_speed_meter_per_second", instrumentData.ground_speed_meter_per_second) : previewTelemetry("_fcMavlinkSystem", "air_speed_meter_per_second", instrumentData.air_speed_meter_per_second);
         if(settings.enable_imperial){
             return speed_m_per_second*2.23694;
         }
@@ -252,7 +252,7 @@ BaseWidget {
                 glow: settings.color_glow
                 speedMinimum: settings.speed_ladder_minimum
                 speedRange: settings.speed_ladder_range
-                Behavior on speed {NumberAnimation { duration: settings.smoothing }}
+                Behavior on speed { enabled: !sampleInstruments; NumberAnimation { duration: settings.smoothing }}
                 speed: get_speed_number()
                 fontFamily: settings.font_text
                 custom_font_scale: bw_qquickpainteditem_font_scale

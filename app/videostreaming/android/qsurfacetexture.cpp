@@ -199,7 +199,7 @@ QSGNode *QSurfaceTexture::updatePaintNode(QSGNode *n, QQuickItem::UpdatePaintNod
     }
     QRectF rect(boundingRect());
     if(m_texture_width_px>0 && m_texture_height_px>0){
-        auto coords=helper::ratio::calculate_viewport(boundingRect().width(),boundingRect().height(),m_texture_width_px,m_texture_height_px,QOpenHDVideoHelper::get_primary_video_scale_to_fit());
+        auto coords=helper::ratio::calculate_viewport(boundingRect().width(),boundingRect().height(),m_texture_width_px,m_texture_height_px,m_stretchVideo);
         rect=QRectF(coords.x,coords.y,coords.width,coords.height);
     }
     // flip vertical - for some reason video by default is upside down on android otherwise

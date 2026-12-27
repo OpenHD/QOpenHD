@@ -2,7 +2,9 @@
 #define GSTRTPRECEIVER_H
 
 #include "QOpenHDVideoHelper.hpp"
-#include <gst/gst.h>
+#include <functional>
+#include <memory>
+typedef struct _GstElement GstElement;
 #include <thread>
 
 /**

@@ -17,6 +17,10 @@ BaseWidgetForm {
     Drag.dragType: Drag.Internal
 
     // Used to uniquely identify persistent settings for this widget. Should only contain lowercase letters and "_" (aka no blank space, extra characters and more)
+    // Only visual instruments opt into sampling. Alerts keep their live model.
+    readonly property bool sampleInstruments: typeof phoneHud !== "undefined" && phoneHud.running
+    readonly property var instrumentData: sampleInstruments
+                                          ? phoneHud : (typeof _fcMavlinkSystem !== "undefined" ? _fcMavlinkSystem : null)
     property string widgetIdentifier
     property int widgetPreviewRequests: 0
     readonly property bool widgetGalleryPreview: widgetPreviewRequests > 0 &&

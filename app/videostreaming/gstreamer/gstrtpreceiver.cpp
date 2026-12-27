@@ -1,3 +1,4 @@
+#include <gst/gst.h>
 #include "gstrtpreceiver.h"
 #include "gst/gstparse.h"
 #include "gst/gstpipeline.h"

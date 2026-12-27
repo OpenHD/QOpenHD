@@ -9,6 +9,7 @@
 #include "../gstreamer/gstrtpreceiver.h"
 #include "../vscommon/QOpenHDVideoHelper.hpp"
 
+namespace phoneavc { class Video; }
 class QSurfaceTexture;
 class QAndroidMediaPlayer : public QObject
 {
@@ -34,6 +35,11 @@ signals:
 private:
     QPointer<QSurfaceTexture> m_videoOut;
 private:
+    std::unique_ptr<phoneavc::Video> m_phone;
+    int m_port=5600;
+    bool m_useNative=false;
+    void startNative();
+    void sampleNative();
     bool m_primaryVideoEnabled = true;
     std::unique_ptr<LowLagDecoder> m_low_lag_decoder=nullptr;
     std::unique_ptr<GstRtpReceiver> m_receiver=nullptr;

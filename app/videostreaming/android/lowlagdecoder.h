@@ -91,6 +91,7 @@ private:
     //Debug log
     void printAvgLog();
     void resetStatistics();
+    std::atomic<bool> stopOutput{false};
     std::unique_ptr<std::thread> mCheckOutputThread= nullptr;
     bool USE_SW_DECODER_INSTEAD=false;
     //Holds the AMediaCodec instance, as well as the state (configured or not configured)

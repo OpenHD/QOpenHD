@@ -329,6 +329,35 @@ ApplicationWindow {
     AppSettings {
         id: settings
     }
+    // Only sample display values. Flight telemetry, alarms and video remain independent.
+    Timer {
+        id: phoneHud
+        property real roll: 0
+        property real pitch: 0
+        running: Qt.platform.os === "android" && settings.android_video_first && applicationWindow.visible
+        property real hdg: 0
+        property real ground_speed_meter_per_second: 0
+        property real air_speed_meter_per_second: 0
+        property real altitude_msl_m: 0
+        property real altitude_rel_m: 0
+        property int tick: 0
+        interval: 33
+        repeat: true
+        triggeredOnStart: true
+        onRunningChanged: tick = 0
+        onTriggered: {
+            roll = _fcMavlinkSystem.roll
+            pitch = _fcMavlinkSystem.pitch
+            hdg = _fcMavlinkSystem.hdg
+            if (tick === 0) {
+                ground_speed_meter_per_second = _fcMavlinkSystem.ground_speed_meter_per_second
+                air_speed_meter_per_second = _fcMavlinkSystem.air_speed_meter_per_second
+                altitude_msl_m = _fcMavlinkSystem.altitude_msl_m
+                altitude_rel_m = _fcMavlinkSystem.altitude_rel_m
+            }
+            tick = (tick + 1) % 3
+        }
+    }
     CameraAutoDetection { settingsObject: settings }
     HealthWarningAnnouncements { radioSilenced: radioTemperatureWarningBanner.silenced }
     RadioTemperatureWarning {

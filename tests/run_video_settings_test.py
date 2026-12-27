@@ -21,6 +21,6 @@ with tempfile.TemporaryDirectory(prefix='qopenhd-video-settings-') as temp:
     env=os.environ.copy();env.update(QT_QUICK_BACKEND='software',QT_QUICK_CONTROLS_STYLE='Material',QT_FORCE_STDERR_LOGGING='1',QT_SCALE_FACTOR='1')
     env['PATH']=str(args.qt_bin)+os.pathsep+env.get('PATH','')
     log=ROOT/'build'/('video-settings-'+args.qt_bin.parent.name+'.txt')
-    result=subprocess.run([str(args.qt_bin/'qmltestrunner.exe'),'-input',str(folder),'-o',str(log)+',txt'],cwd=ROOT,env=env,timeout=60)
+    result=subprocess.run([str(args.qt_bin/('qmltestrunner.exe' if os.name=='nt' else 'qmltestrunner')),'-input',str(folder),'-o',str(log)+',txt'],cwd=ROOT,env=env,timeout=60)
     print(log.read_text(encoding='utf-8') if log.exists() else 'No test log produced')
     raise SystemExit(result.returncode)

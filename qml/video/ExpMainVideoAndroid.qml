@@ -11,6 +11,7 @@ import OpenHD 1.0
 
 // Written in c++ and exposed to qml
 SurfaceTexture {
+        stretchVideo: settings.primary_video_scale_to_fit
         id: videoItem
         anchors.fill: parent
         width:parent.width

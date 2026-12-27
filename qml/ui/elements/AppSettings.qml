@@ -66,6 +66,9 @@ Settings {
     property bool qopenhd_switch_primary_secondary: false
 
     // Android debugging helper: disable the primary video renderer while keeping the secondary stream available
+    property bool android_native_avc: true
+    property bool android_video_first: true
+    property bool android_avc_stats: false
     property bool dev_disable_primary_video: false
     property bool color_preview_enabled: false
     property int color_preview_temperature: 6500

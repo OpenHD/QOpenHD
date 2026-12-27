@@ -117,7 +117,7 @@ BaseWidget {
                 showHorizonHome: settings.show_heading_ladder //you dont want a floating home icon
                 //turned off data smoothing because of compass wrapping issue
                 //Behavior on heading {NumberAnimation { duration: settings.smoothing }}
-                heading: previewTelemetry("_fcMavlinkSystem", "hdg", _fcMavlinkSystem.hdg)
+                heading: previewTelemetry("_fcMavlinkSystem", "hdg", instrumentData.hdg)
                 //Behavior on homeHeading {NumberAnimation { duration: settings.smoothing }}
                 homeHeading: previewTelemetry("_fcMavlinkSystem", "home_heading", _fcMavlinkSystem.home_heading)
                 color: settings.color_shape
@@ -143,7 +143,7 @@ BaseWidget {
                 xScale: m_extra_size
                 yScale: m_extra_size
             }
-            text: Number(previewTelemetry("_fcMavlinkSystem", "hdg", _fcMavlinkSystem.hdg)).toLocaleString(Qt.locale(), 'f', 0)
+            text: Number(previewTelemetry("_fcMavlinkSystem", "hdg", instrumentData.hdg)).toLocaleString(Qt.locale(), 'f', 0)
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             style: Text.Outline

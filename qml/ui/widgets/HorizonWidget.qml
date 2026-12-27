@@ -391,13 +391,13 @@ BaseWidget {
                 show_center_indicator: settings.horizon_show_center_indicator
                 //line_stroke_strength_perc: settings.horizon_line_stroke_strength_perc
 
-                Behavior on pitch {NumberAnimation { duration: settings.smoothing }}
-                pitch: previewTelemetry("_fcMavlinkSystem", "pitch", _fcMavlinkSystem.pitch)
-                Behavior on roll {NumberAnimation { duration: settings.smoothing }}
-                roll: previewTelemetry("_fcMavlinkSystem", "roll", _fcMavlinkSystem.roll)
+                Behavior on pitch { enabled: !sampleInstruments; NumberAnimation { duration: settings.smoothing }}
+                pitch: previewTelemetry("_fcMavlinkSystem", "pitch", instrumentData.pitch)
+                Behavior on roll { enabled: !sampleInstruments; NumberAnimation { duration: settings.smoothing }}
+                roll: previewTelemetry("_fcMavlinkSystem", "roll", instrumentData.roll)
                 //turned off data smoothing because of compass wrapping issue
                 //Behavior on heading {NumberAnimation { duration: settings.smoothing }}
-                heading: previewTelemetry("_fcMavlinkSystem", "hdg", _fcMavlinkSystem.hdg)
+                heading: previewTelemetry("_fcMavlinkSystem", "hdg", instrumentData.hdg)
                 //Behavior on homeHeading {NumberAnimation { duration: settings.smoothing }}
                 homeHeading: previewTelemetry("_fcMavlinkSystem", "home_heading", _fcMavlinkSystem.home_heading)
 

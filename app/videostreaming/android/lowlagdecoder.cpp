@@ -67,6 +67,8 @@ void LowLagDecoder::releaseDecoderResourcesLocked(bool releaseWindow)
 {
     inputPipeClosed=true;
     if(decoder.configured){
+        stopOutput=true;
+        if(mCheckOutputThread && mCheckOutputThread->joinable()) mCheckOutputThread->join();
         if (decoder.codec) {
             AMediaCodec_stop(decoder.codec);
             AMediaCodec_delete(decoder.codec);
@@ -74,9 +76,6 @@ void LowLagDecoder::releaseDecoderResourcesLocked(bool releaseWindow)
         }
         mKeyFrameFinder.reset();
         decoder.configured=false;
-        if(mCheckOutputThread && mCheckOutputThread->joinable()){
-            mCheckOutputThread->join();
-        }
         mCheckOutputThread.reset();
     }
     if (releaseWindow && decoder.window) {
@@ -217,6 +216,7 @@ void LowLagDecoder::configureStartDecoder(){
         return;
     }
     AMediaCodec_start(decoder.codec);
+    stopOutput=false;
     mCheckOutputThread=std::make_unique<std::thread>(&LowLagDecoder::checkOutputLoop,this);
     //NDKThreadHelper::setName(mCheckOutputThread->native_handle(),"LLDCheckOutput");
     decoder.configured=true;
@@ -278,7 +278,7 @@ void LowLagDecoder::checkOutputLoop() {
     AMediaCodecBufferInfo info;
     bool decoderSawEOS=false;
     bool decoderProducedUnknown=false;
-    while(!decoderSawEOS && !decoderProducedUnknown) {
+    while(!stopOutput && !decoderSawEOS && !decoderProducedUnknown) {
         const ssize_t index=AMediaCodec_dequeueOutputBuffer(decoder.codec,&info,BUFFER_TIMEOUT_US);
         if (index >= 0) {
             const auto now=steady_clock::now();

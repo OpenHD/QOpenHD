@@ -7,6 +7,8 @@
 class QSurfaceTexture : public QQuickItem
 {
     Q_OBJECT
+    Q_PROPERTY(bool stretchVideo MEMBER m_stretchVideo)
+    bool m_stretchVideo=false;
 public:
     QSurfaceTexture(QQuickItem *parent = nullptr);
     ~QSurfaceTexture();

@@ -32,7 +32,7 @@ BaseWidget {
     m_show_grid_when_dragging: true
 
     function get_altitude_value(){
-        var altitude_m_or_foot = settings.altitude_ladder_use_msl ? previewTelemetry("_fcMavlinkSystem", "altitude_msl_m", _fcMavlinkSystem.altitude_msl_m) : previewTelemetry("_fcMavlinkSystem", "altitude_rel_m", _fcMavlinkSystem.altitude_rel_m);
+        var altitude_m_or_foot = settings.altitude_ladder_use_msl ? previewTelemetry("_fcMavlinkSystem", "altitude_msl_m", instrumentData.altitude_msl_m) : previewTelemetry("_fcMavlinkSystem", "altitude_rel_m", instrumentData.altitude_rel_m);
         if((settings.enable_imperial || settings.enable_hybrid)){
             altitude_m_or_foot *= 3.28;
         }
@@ -193,7 +193,7 @@ BaseWidget {
                 glow: settings.color_glow
                 altitude: get_altitude_value()
                 altitudeRange: settings.altitude_ladder_range
-                Behavior on altitude {NumberAnimation { duration: settings.smoothing }}
+                Behavior on altitude { enabled: !sampleInstruments; NumberAnimation { duration: settings.smoothing }}
                 fontFamily: settings.font_text
                 custom_font_scale: bw_qquickpainteditem_font_scale
             }

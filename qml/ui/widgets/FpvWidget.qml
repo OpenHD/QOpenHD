@@ -289,14 +289,14 @@ BaseWidget {
                 fpvActual:
                 fpvPipper:
 */
-                Behavior on pitch {NumberAnimation { duration: settings.smoothing }}
-                pitch: settings.fpv_dynamic ? previewTelemetry("_fcMavlinkSystem", "pitch", _fcMavlinkSystem.pitch) : 0.0
-                Behavior on roll {NumberAnimation { duration: settings.smoothing }}
-                roll: settings.fpv_dynamic ? previewTelemetry("_fcMavlinkSystem", "roll", _fcMavlinkSystem.roll) : 0.0
+                Behavior on pitch { enabled: !sampleInstruments; NumberAnimation { duration: settings.smoothing }}
+                pitch: settings.fpv_dynamic ? previewTelemetry("_fcMavlinkSystem", "pitch", instrumentData.pitch) : 0.0
+                Behavior on roll { enabled: !sampleInstruments; NumberAnimation { duration: settings.smoothing }}
+                roll: settings.fpv_dynamic ? previewTelemetry("_fcMavlinkSystem", "roll", instrumentData.roll) : 0.0
 
-                Behavior on lateral {NumberAnimation { duration: settings.smoothing }}
+                Behavior on lateral { enabled: !sampleInstruments; NumberAnimation { duration: settings.smoothing }}
                 lateral: settings.fpv_dynamic ? previewTelemetry("_fcMavlinkSystem", "vehicle_vx_angle", _fcMavlinkSystem.vehicle_vx_angle) : 0.0
-                Behavior on vertical {NumberAnimation { duration: settings.smoothing }}
+                Behavior on vertical { enabled: !sampleInstruments; NumberAnimation { duration: settings.smoothing }}
                 vertical: settings.fpv_dynamic ? previewTelemetry("_fcMavlinkSystem", "vehicle_vz_angle", _fcMavlinkSystem.vehicle_vz_angle) : 0.0
 
                 // referencing the horizon so that fpv moves accurately
