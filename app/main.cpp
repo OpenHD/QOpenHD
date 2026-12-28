@@ -419,8 +419,8 @@ int main(int argc, char *argv[]) {
     
     QSettings settings;
 #ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
-    if (QFile::exists(QStringLiteral("/etc/openhd/ascent-vrx-pro")) &&
-        !settings.contains(QStringLiteral("show_ground_battery"))) {
+    const bool isAscentVrxPro = QFile::exists(QStringLiteral("/etc/openhd/ascent-vrx-pro"));
+    if (isAscentVrxPro && !settings.contains(QStringLiteral("show_ground_battery"))) {
         settings.setValue(QStringLiteral("show_ground_battery"), true);
     }
 #endif
@@ -495,6 +495,15 @@ int main(int argc, char *argv[]) {
     nxpFormat.setRenderableType(QSurfaceFormat::OpenGLES);
     nxpFormat.setVersion(2, 0);
     nxpFormat.setAlphaBufferSize(8);
+#ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
+    if (isAscentVrxPro) {
+        // The vendor EGL implementation must not select a reduced-color
+        // config for the persistent boot movie / transparent HUD window.
+        nxpFormat.setRedBufferSize(8);
+        nxpFormat.setGreenBufferSize(8);
+        nxpFormat.setBlueBufferSize(8);
+    }
+#endif
     QSurfaceFormat::setDefaultFormat(nxpFormat);
 #endif
 #ifdef QOPENHD_X86_KMS_AVAILABLE
@@ -539,6 +548,11 @@ int main(int argc, char *argv[]) {
         timeout.start(5000);
         firstFrame.exec();
         qWarning() << "QOpenHD startup splash: early first frame";
+#ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
+        if (isAscentVrxPro) {
+            qWarning() << "QOpenHD VRX Pro startup surface:" << window->format();
+        }
+#endif
     }
 
 
@@ -799,8 +813,7 @@ int main(int argc, char *argv[]) {
 
     engine.rootContext()->setContextProperty("QOPENHD_GPS_PREVIEW", app.arguments().contains("--gps-preview"));
 #ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
-    engine.rootContext()->setContextProperty("_vrxRecordKey",
-        QFile::exists(QStringLiteral("/etc/openhd/ascent-vrx-pro")));
+    engine.rootContext()->setContextProperty("_vrxRecordKey", isAscentVrxPro);
     GroundOsdRecorder groundOsdRecorder;
     engine.rootContext()->setContextProperty("_groundOsdRecorder", &groundOsdRecorder);
 #else
