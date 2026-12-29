@@ -1,3 +1,4 @@
+import "WaveHud.js" as WaveHud
 import QtQuick 2.12
 import QtQuick.Controls 2.12
 import QtQuick.Layouts 1.12
@@ -31,16 +32,16 @@ BaseWidget {
     bw_background_color_identifier: "link_overview_widget_bg_color"
     bw_opacity_identifier: "link_overview_widget_opacity"
 
-    property int m_curr_mcs_index: use_artosyn_quality && _ohdSystemGround.artosyn_debug_stats_available && _ohdSystemGround.artosyn_rx_mcs >= 0
+    property int m_curr_mcs_index: waveLive ? (waveSample.mcs === undefined ? -1 : waveSample.mcs) : use_artosyn_quality && _ohdSystemGround.artosyn_debug_stats_available && _ohdSystemGround.artosyn_rx_mcs >= 0
                                    ? _ohdSystemGround.artosyn_rx_mcs : previewTelemetry("_ohdSystemAir", "curr_mcs_index", _ohdSystemAir.curr_mcs_index)
-    property int m_channel_width_mhz: use_artosyn_quality && _ohdSystemAir.curr_channel_width_mhz <= 0
+    property int m_channel_width_mhz: waveLive ? (waveSample.width || 0) : use_artosyn_quality && _ohdSystemAir.curr_channel_width_mhz <= 0
                                       ? _ohdSystemGround.curr_channel_width_mhz : previewTelemetry("_ohdSystemAir", "curr_channel_width_mhz", _ohdSystemAir.curr_channel_width_mhz)
     readonly property bool artVideo: downlinkLive && _ohdSystemGround.received_link_bitrate_bps > 64000
     readonly property int artScore: Quality.artLink(artVideo, m_curr_mcs_index, m_channel_width_mhz, m_packet_loss_perc)
     readonly property color artColor: artScore < 0 ? "#a5b3bf" : artScore < 38 ? "#ff5454" : artScore < 63 ? "#ffbe38" : "#51ed92"
     readonly property string artRating: !downlinkLive ? qsTr("No link") : !artVideo ? qsTr("No video") :
         artScore < 0 ? qsTr("Unknown") : artScore < 38 ? qsTr("Weak") : artScore < 63 ? qsTr("Fair") : qsTr("Good")
-    property int m_best_snr_db: get_best_snr_db()
+    property real m_best_snr_db: get_best_snr_db()
     property int m_snr_value: get_quality_percent_value()
     property int snr_min_db: settings.link_snr_min_db
     property int snr_max_db: settings.link_snr_max_db
@@ -48,7 +49,9 @@ BaseWidget {
     property string m_tx_temperature_text: _ohdSystemAir.is_alive ? previewTelemetry("_ohdSystemAir", "radio_temperature_display_text", _ohdSystemAir.radio_temperature_display_text) : "N/A"
     property int m_rx_temperature_state: previewTelemetry("_ohdSystemGround", "radio_temperature_state", _ohdSystemGround.radio_temperature_state)
     property string m_rx_temperature_text: _ohdSystemGround.is_alive ? previewTelemetry("_ohdSystemGround", "radio_temperature_display_text", _ohdSystemGround.radio_temperature_display_text) : "N/A"
-    property int m_packet_loss_perc: previewTelemetry("_ohdSystemGround", "curr_rx_packet_loss_perc", _ohdSystemGround.curr_rx_packet_loss_perc)
+    readonly property var waveSample: _ohdSystemGround.wave_rx
+    readonly property bool waveLive: !widgetGalleryPreview && !!waveSample && waveSample.cards !== undefined
+    property int m_packet_loss_perc: (waveLive ? (waveSample.loss === undefined ? -1 : Math.round(waveSample.loss)) : previewTelemetry("_ohdSystemGround", "curr_rx_packet_loss_perc", _ohdSystemGround.curr_rx_packet_loss_perc))
     property bool use_calculated_quality: settings.downlink_calc_quality_enabled
     property bool use_artosyn_quality: previewTelemetry("_ohdSystemGround", "artosyn_link_detected", _ohdSystemGround.artosyn_link_detected)
     property real m_quality_raw: calculate_quality_raw()
@@ -146,7 +149,7 @@ BaseWidget {
     }
 
     function get_dbm_text() {
-        var dbm = previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi);
+        var dbm = (waveLive ? (WaveHud.best(waveSample.cards, "rssi")) : previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi));
         if (dbm <= -127) {
             return "N/A";
         }
@@ -154,6 +157,7 @@ BaseWidget {
     }
 
     function get_rx_loss_text() {
+        if (waveLive) return WaveHud.loss(waveSample)
         return _ohdSystemGround.is_alive && m_packet_loss_perc >= 0
                 ? clamp(m_packet_loss_perc, 0, 100) + "%" : "N/A";
     }
@@ -188,7 +192,7 @@ BaseWidget {
         return Math.max(minValue, Math.min(maxValue, value));
     }
 
-    readonly property bool downlinkLive: widgetGalleryPreview ||
+    readonly property bool downlinkLive: waveLive ? waveSample.video : widgetGalleryPreview ||
         (_ohdSystemGround.is_alive && (_ohdSystemAir.is_alive ||
          _ohdSystemGround.curr_rx_last_packet_status_good))
     property real recentBlockLoss: -1
@@ -219,7 +223,7 @@ BaseWidget {
         }
         if (use_artosyn_quality) return artScore
         if (!downlinkLive) return -1
-        var rssi = previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi)
+        var rssi = (waveLive ? (WaveHud.best(waveSample.cards, "rssi")) : previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi))
         var fec = previewTelemetry("_cameraStreamModelPrimary", "curr_fec_percentage", _cameraStreamModelPrimary.curr_fec_percentage)
         return Quality.estimate(m_curr_mcs_index, m_channel_width_mhz, rssi,
             m_best_snr_db, m_packet_loss_perc, fec, recentBlockLoss,
@@ -335,6 +339,7 @@ BaseWidget {
     }
 
     function get_best_snr_db() {
+        if (waveLive) return WaveHud.best(waveSample.cards, "snr")
         var card = get_best_card();
         return card.alive ? best_snr_for_card(card) : -128;
     }
@@ -369,6 +374,7 @@ BaseWidget {
     }
 
     function text_for_card(card_idx) {
+        if (waveLive) return WaveHud.describe(waveSample.cards[card_idx])
         var card = _wifi_card_gnd0;
         if (card_idx == 1) card = _wifi_card_gnd1;
         if (card_idx == 2) card = _wifi_card_gnd2;
@@ -391,7 +397,7 @@ BaseWidget {
     }
 
     function get_text_dbm() {
-        var dbm = previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi);
+        var dbm = (waveLive ? (WaveHud.best(waveSample.cards, "rssi")) : previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi));
         if (dbm <= -127) {
             return "N/A";
         }
@@ -443,7 +449,7 @@ BaseWidget {
                     width: parent.width
                     height: 28
                     Text {
-                        text: qsTr("SNR A1/A2 (Card %1): %2 / %3")
+                        text: waveLive ? qsTr("Best SNR %1").arg(snr_text(m_best_snr_db)) : qsTr("SNR A1/A2 (Card %1): %2 / %3")
                             .arg(get_best_card_index() + 1)
                             .arg(snr_text(get_best_card().rx_snr_antenna1))
                             .arg(snr_text(get_best_card().rx_snr_antenna2))
@@ -682,7 +688,7 @@ BaseWidget {
                 Item {
                     width: parent.width
                     height: 28
-                    visible: previewTelemetry("_wifi_card_gnd0", "alive", _wifi_card_gnd0.alive)
+                    visible: (waveLive ? !!(waveSample.cards[0] && waveSample.cards[0].fresh) : previewTelemetry("_wifi_card_gnd0", "alive", _wifi_card_gnd0.alive))
                     Text {
                         text: text_for_card(0)
                         color: "white"
@@ -697,7 +703,7 @@ BaseWidget {
                 Item {
                     width: parent.width
                     height: 28
-                    visible: previewTelemetry("_wifi_card_gnd1", "alive", _wifi_card_gnd1.alive)
+                    visible: (waveLive ? !!(waveSample.cards[1] && waveSample.cards[1].fresh) : previewTelemetry("_wifi_card_gnd1", "alive", _wifi_card_gnd1.alive))
                     Text {
                         text: text_for_card(1)
                         color: "white"
@@ -712,7 +718,7 @@ BaseWidget {
                 Item {
                     width: parent.width
                     height: 28
-                    visible: previewTelemetry("_wifi_card_gnd2", "alive", _wifi_card_gnd2.alive)
+                    visible: (waveLive ? !!(waveSample.cards[2] && waveSample.cards[2].fresh) : previewTelemetry("_wifi_card_gnd2", "alive", _wifi_card_gnd2.alive))
                     Text {
                         text: text_for_card(2)
                         color: "white"
@@ -727,7 +733,7 @@ BaseWidget {
                 Item {
                     width: parent.width
                     height: 28
-                    visible: previewTelemetry("_wifi_card_gnd3", "alive", _wifi_card_gnd3.alive)
+                    visible: (waveLive ? !!(waveSample.cards[3] && waveSample.cards[3].fresh) : previewTelemetry("_wifi_card_gnd3", "alive", _wifi_card_gnd3.alive))
                     Text {
                         text: text_for_card(3)
                         color: "white"

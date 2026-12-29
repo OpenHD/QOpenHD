@@ -1,6 +1,7 @@
 #ifndef WIFICARD_H
 #define WIFICARD_H
 
+#include "../models/radio_status.h"
 #include <memory>
 #include <qobject.h>
 #include <qtimer.h>
@@ -67,7 +68,7 @@ public:
     static WiFiCard& instance_air();
     static WiFiCard& instance_air(int index);
     //
-    void process_mavlink(const mavlink_openhd_stats_monitor_mode_wifi_card_t &msg);
+    void process_mavlink(const RadioStatus::Card &msg);
     // Decode CARD_TYPE_n parameters with the same names as live card statistics.
     Q_INVOKABLE QString cardTypeName(int type) const;
 

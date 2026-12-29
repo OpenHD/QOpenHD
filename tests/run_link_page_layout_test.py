@@ -24,6 +24,7 @@ Item {
         property color panelBackground: "#102235"
         property color lineColor: "#26394c"
         property color errorColor: "red"
+        property color goodColor: "#4bdf90"
         function side_bar_regain_focus() {}
     }
     QtObject {
@@ -37,6 +38,7 @@ Item {
     }
     QtObject {
         id: _ohdSystemAir
+        property var wave_rx: ({})
         property bool is_alive: false
         property int primary_link_type: 0
         property int microhard_enabled: 0
@@ -55,11 +57,12 @@ Item {
         property int update_count: 0
         property bool has_params_fetched: false
         property bool ui_is_busy: false
+        function system_is_alive() { return false }
         property bool staleEthernet: false
         property bool multi: false
         property int ethernetValue: 0
-        function param_int_exists(id) { return id === "WFB_LINK_EN" || (staleEthernet && id === "ETH_LINK_EN") || (multi && id === "MULTI_LINK_EN") }
-        function get_cached_int(id) { return id === "WFB_LINK_EN" || id === "MULTI_LINK_EN" ? 1 : ethernetValue }
+        function param_int_exists(id) { return (staleEthernet && id === "ETH_LINK_EN") || (multi && id === "MULTI_LINK_EN") }
+        function get_cached_int(id) { return id === "MULTI_LINK_EN" ? 1 : ethernetValue }
     }
     property var _ohdSystemGroundSettings: _ohdSystemAirSettingsModel
     QtObject { id: _wbLinkSettingsHelper; property int ui_rebuild_models: 0; property int curr_channel_mhz: 5805 }
@@ -67,6 +70,18 @@ Item {
     LinkQuickPanel { id: page; anchors.fill: parent }
     TestCase {
         name: "LinkPageLayout"; when: windowShown
+        function test_wave_card() {
+            _ohdSystemAir.wave_rx = ({cards:[{fresh:true,seen:17,video:12,parity:2,rssi:-61,snr:18}],mcs:3,width:20,recovered:1,loss:2.5})
+            wait(100)
+            var cards = findChild(page, "linkTransportCards")
+            var wave = cards.children[0].loadedCard
+            compare(wave.objectName, "waveLinkCard")
+            compare(wave.profile, "MCS 3 · 20 MHz")
+            compare(wave.activeCards, 1)
+            _ohdSystemAir.wave_rx = ({})
+            wait(50)
+            compare(cards.children[0].loadedCard.objectName, "waveLinkCard")
+        }
         function test_developer_link_visibility() {
             settings_form.showDeveloperSettings=false
             _qopenhd.debugMenuPreview=true
@@ -79,7 +94,7 @@ Item {
             for(var i=0;i<kinds.length;i++) compare(page.linkVisible(kinds[i]),false,kinds[i])
             compare(findChild(page,"linkRoutingSection").visible,false)
             var cards=findChild(page,"linkTransportCards")
-            compare(cards.children[0].loadedCard.objectName,"testWifiBroadcastLinkCard")
+            compare(cards.children[0].loadedCard.objectName,"waveLinkCard")
             settings_form.showDeveloperSettings=true
             wait(30)
             compare(findChild(page,"linkRoutingSection").visible,true)
@@ -142,13 +157,13 @@ Item {
             _ohdSystemAir.primary_link_type=0
             settings_form.showDeveloperSettings=true
         }
-        function test_normal_wifibroadcast_usage() {
+        function test_normal_wave_usage() {
             settings_form.showDeveloperSettings=false
             _qopenhd.debugMenuPreview=false
             _ohdSystemAir.link_usage=[{id:1,total_bps:1000000,capacity_bps:40000000,categories:[]}]
             wait(60)
             var cards=findChild(page,"linkTransportCards")
-            compare(cards.children[0].loadedCard.objectName,"testWifiBroadcastLinkCard")
+            compare(cards.children[0].loadedCard.objectName,"waveLinkCard")
             compare(findChild(page,"totalLinkUsageSection").visible,true)
             compare(page.visibleReportedUsage.length,1)
             compare(page.visibleReportedUsage[0].id,1)
@@ -181,7 +196,12 @@ Item {
             var usage=findChild(page,"totalLinkUsageSection")
             verify(scroll !== null && cards !== null && usage !== null)
             verify(scroll.height >= scene.height-20, "Usage must not consume a separate fixed viewport")
-            verify(cards.height >= 650, "Transport controls must retain their full height")
+            verify(cards.height > 0)
+            for (var i = 0; i < cards.children.length; ++i) {
+                var cell = cards.children[i]
+                if (cell.loadedCard)
+                    verify(cell.height >= cell.loadedCard.implicitHeight, "Transport controls must retain their full height")
+            }
             verify(usage.y >= cards.y+cards.height, "Usage must follow, never cover, transport controls")
             verify(scroll.contentHeight >= usage.y+usage.height, "Usage must be reachable by scrolling")
             verify(usage.height < 260, "Offline and live summaries must remain compact")
@@ -203,7 +223,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="qopenhd-link-layout-") as temp:
         folder = Path(temp)
         source = ROOT / "qml/ui/configpopup/openhd_settings"
-        for name in ("LinkQuickPanel", "LinkUsageMeter", "LinkSegmentsBar", "LinkAllocationPopup", "LinkAllocationSection", "LinkEncryptionControl"):
+        for name in ("WaveLinkCard", "LinkQuickPanel", "LinkUsageMeter", "LinkSegmentsBar", "LinkAllocationPopup", "LinkAllocationSection", "LinkEncryptionControl"):
             content = (source / (name + ".qml")).read_text(encoding="utf-8")
             (folder / (name + ".qml")).write_text(content.replace('../MenuTypography.js', 'MenuTypography.js'), encoding="utf-8")
         shutil.copy(source.parent / "MenuTypography.js", folder)
@@ -222,7 +242,7 @@ Item {
     function animateScan() {}
 }
 '''
-        for name in ("WifiBroadcastLinkCard", "SimulatedLinkCard", "MicrohardLinkCard", "ArtosynLinkCard", "MLRSLinkCard", "FleetControlLinkCard"):
+        for name in ("SimulatedLinkCard", "MicrohardLinkCard", "ArtosynLinkCard", "MLRSLinkCard", "FleetControlLinkCard"):
             (folder / (name + ".qml")).write_text(stub.replace("implicitHeight: 650", 'objectName: "test' + name + '"; implicitHeight: 650'), encoding="utf-8")
         for name in ("PopupScanChannels", "PopupAnalyzeChannels", "DialoqueFreqChangeGndOnly", "DialoqueFreqChangeAirGnd"):
             (folder / (name + ".qml")).write_text("import QtQuick.Controls 2.12\nPopup {}\n", encoding="utf-8")
@@ -237,7 +257,7 @@ Item {
                    QML_DISABLE_DISK_CACHE="1",
                    QML2_IMPORT_PATH=str(args.qt_bin.parent / "qml"),
                    QT_QPA_PLATFORM_PLUGIN_PATH=str(args.qt_bin.parent / "plugins/platforms"))
-        return subprocess.run([str(args.qt_bin / "qmltestrunner.exe"), "-input", str(folder), "-import", str(folder)], env=env).returncode
+        return subprocess.run([str(args.qt_bin / ("qmltestrunner.exe" if os.name == "nt" else "qmltestrunner")), "-input", str(folder), "-import", str(folder)], env=env).returncode
 
 
 if __name__ == "__main__":

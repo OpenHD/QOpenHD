@@ -42,7 +42,7 @@ and a 20/40 MHz scan width; an unavailable backend rejects the request.
 Storage IDs are short-lived inventory handles. Refresh immediately before an
 operation. Sysutils revalidates every handle and never includes the disk
 containing the root filesystem.
-- Progress and results are streamed through the `openhd_wifbroadcast_*` messages (supported channels, analyze progress, scan progress). These are consumed in `WBLinkSettingsHelper` to rebuild UI state; external tools should watch the same messages to render progress and discovered channels.【F:app/telemetry/settings/wblinksettingshelper.cpp†L89-L181】
+- See [OpenHD 4.0 link telemetry](../../docs/wave.md) for Wave, channel surveys and Ascent.
 
 ## F2 – Link
 Use MAVLink extended parameters against system 101 (air) component 191 to change the live link, then optionally mirror to system 100.
@@ -76,6 +76,6 @@ Most camera ISP controls are exposed as extended parameters. Values depend on th
 ## Implementation checklist for external clients
 1. Open a MAVLink session to the ground station (TCP `5760` preferred) and subscribe to the OpenHD dialect.
 2. Use the system/component IDs above when issuing `PARAM_EXT_` requests and `COMMAND_LONG` calls.
-3. Track `openhd_wifbroadcast_*` telemetry to mirror scan/analyze workflows and rebuild your menu options when supported channels change.
+3. Track WVC1 scan progress and WVS1 survey results.
 4. Apply parameter writes to the air unit first, then mirror to the ground unit if you need deterministic synchronization.
 

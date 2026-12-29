@@ -13,7 +13,7 @@ PopupBigGeneric {
     m_modern_style: true
     focus: visible
 
-    property bool scanning: _ohdSystemGround.is_alive && _ohdSystemGround.wb_gnd_operating_mode === 1
+    property bool scanning: _ohdSystemGround.is_alive && _ohdSystemGround.link_operation === 1
     property int scanProgress: Math.max(0, Math.min(100, _wbLinkSettingsHelper.scan_progress_perc))
     property bool scanFinished: !scanning && scanProgress >= 100 && scanError.length === 0
     property string scanError: ""
@@ -157,7 +157,7 @@ PopupBigGeneric {
                 Layout.fillWidth: true
                 text: checked ? qsTr("Passive (Nexmon)") : qsTr("Normal (Devourer radio)")
                 checked: settings.scan_passive_nexmon
-                enabled: _ohdSystemGround.is_alive && _ohdSystemGround.wb_gnd_operating_mode === 0
+                enabled: _ohdSystemGround.is_alive && _ohdSystemGround.link_operation === 0
                 onToggled: settings.scan_passive_nexmon = checked
                 Keys.onPressed: root.handleHorizontalKey(scanModeSwitch, event)
             }
@@ -251,7 +251,7 @@ PopupBigGeneric {
                         Layout.preferredHeight: MenuTypography.controlHeight
                         text: root.scanning ? qsTr("SCANNING…") : qsTr("START SCAN")
                         enabled: _ohdSystemGround.is_alive && !root.scanning &&
-                                 _ohdSystemGround.wb_gnd_operating_mode === 0
+                                 _ohdSystemGround.link_operation === 0
                         onClicked: root.startScan()
                         Keys.onPressed: root.handleHorizontalKey(startButton, event)
                         background: Rectangle {

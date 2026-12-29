@@ -110,7 +110,7 @@ Item {
     QtObject {
         id: _ohdSystemGround
         property bool is_alive: true
-        property int wb_gnd_operating_mode: 0
+        property int link_operation: 0
         property int curr_soc_temp_degree: 46
         property int curr_cpuload_perc: 21
         property int current_rx_rssi: -58
@@ -595,9 +595,9 @@ Item {
             mouseClick(start)
             verify(feedback.text.indexOf("Scan could not start") === -1)
 
-            _ohdSystemGround.wb_gnd_operating_mode = 1
+            _ohdSystemGround.link_operation = 1
             verify(!start.enabled)
-            _ohdSystemGround.wb_gnd_operating_mode = 0
+            _ohdSystemGround.link_operation = 0
             sidebar.close()
         }
         function test_sidebar_status_navigation() {

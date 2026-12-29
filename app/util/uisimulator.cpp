@@ -261,7 +261,7 @@ void UiSimulator::refresh() {
         unit->set_onboard_uptime_ms((300+m_seconds)*1000);unit->set_onboard_ram_usage_mib(i?24:12);unit->set_onboard_ram_total_mib((platform==21?8192:4096)*1024);
         unit->set_curr_space_left_mb(24576);unit->set_wifi_hotspot_state((i?m_airParams:m_groundParams)->get_cached_int("WIFI_HOTSPOT_E")==1?1:2);
         unit->set_wifi_hotspot_frequency(2412);unit->set_n_openhd_cameras(enabled);unit->set_dirty_air_has_secondary_cam(enabled>1);
-        unit->set_wb_gnd_operating_mode(0);unit->set_primary_link_type(m_profile["link"].toInt()==4?3:m_profile["link"].toInt()==5?4:m_profile["link"].toInt()<=2?m_profile["link"].toInt():0);unit->set_current_rx_rssi(-48);unit->set_current_rx_signal_quality(98);
+        unit->set_link_operation(0);unit->set_primary_link_type(m_profile["link"].toInt()==4?3:m_profile["link"].toInt()==5?4:m_profile["link"].toInt()<=2?m_profile["link"].toInt():0);unit->set_current_rx_rssi(-48);unit->set_current_rx_signal_quality(98);
         unit->set_curr_channel_mhz((i?m_airParams:m_groundParams)->get_cached_int("WB_FREQUENCY"));unit->set_curr_channel_width_mhz((i?m_airParams:m_groundParams)->get_cached_int("WB_CHANNEL_W"));
         unit->set_curr_mcs_index(m_airParams->get_cached_int("WB_MCS_INDEX"));unit->set_last_ping_result_openhd("4 ms");unit->set_wb_link_pollution_perc(2);unit->set_wb_link_curr_foreign_pps(12);
         unit->set_ina219_voltage_millivolt(15800);unit->set_battery_percent(72);

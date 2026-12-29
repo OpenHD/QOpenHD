@@ -300,9 +300,15 @@ void MavlinkTelemetry::process_mavlink_message(const mavlink_message_t& msg, uin
             return;
         }
     }
-    if (msg.msgid == MAVLINK_MSG_ID_OPENHD_STATS_MONITOR_MODE_WIFI_CARD &&
-        (source_sysid == OHD_SYS_ID_GROUND || source_sysid == OHD_SYS_ID_AIR))
-        ++m_diagnostic_card_messages[source_sysid == OHD_SYS_ID_AIR ? 1 : 0];
+    if (msg.msgid == MAVLINK_MSG_ID_DATA96 && msg.compid == MAV_COMP_ID_ONBOARD_COMPUTER &&
+        (source_sysid == OHD_SYS_ID_GROUND || source_sysid == OHD_SYS_ID_AIR)) {
+        mavlink_data96_t status{};
+        mavlink_msg_data96_decode(&msg, &status);
+        if ((status.type == 0x57 && ((status.len == 56 && !memcmp(status.data,"WVR1",4)) ||
+                                    (status.len == 12 && !memcmp(status.data,"WVT1",4)))) ||
+            (status.type == 0x41 && status.len == 96 && !memcmp(status.data,"OHL1",4)))
+            ++m_diagnostic_card_messages[source_sysid == OHD_SYS_ID_AIR ? 1 : 0];
+    }
     // mLRS is its own MAVLink system, not a flight controller. Consume its
     // radio component before the generic FC discovery/routing below.
     if (MLRSController::instance().process_message(msg)) {

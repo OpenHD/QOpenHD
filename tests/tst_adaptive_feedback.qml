@@ -31,136 +31,31 @@ Item {
     }
     property Model _ohdSystemGroundSettings: Model { id: ground }
     property Model _ohdSystemAirSettingsModel: Model { id: air }
-    WifiBroadcastLinkCard {
-        id: card; width: 640; height: implicitHeight
-        host: ({usageFor:function(){return null},showIndividualLinkUsage:false,linkRouted:function(){return true},
-            formatFrequency:function(){return "5745"}})
+    WaveLinkCard {
+        id: card
+        width: 640
+        air: _ohdSystemAirSettingsModel
+        ground: _ohdSystemGroundSettings
+        airAlive: true
+        groundAlive: true
+        localExpanded: true
     }
     TestCase {
         name: "AdaptiveFeedback"; when: windowShown
-        property var toggle
-        function locate(item, key) {
-            if (item.paramId === key) return item
-            for (var i = 0; i < item.children.length; ++i) {
-                var result = locate(item.children[i], key)
-                if (result) return result
-            }
-        }
-        function init() {
-            ground.values = {WB_FAST_REPAIR:0, WB_AUTO_RATE:0, WB_UART_FB:0, OHD_UART_EN:0, WB_PASSIVE_MODE:0}
-            air.values = {WB_REPAIR_CAP:1, WB_AUTO_CAP:1, WB_UART_CAP:1, OHD_UART_EN:1, V_AUTO_BITRATE:0}
-            ground.failId = ""
-            air.failId = ""
-            ground.update_count++
+        function test_smartlink() {
+            air.values = {WAVE_MAX_KBITS:30000, V_AUTO_BITRATE:0}
             air.update_count++
-            writes = []
-            toggle = findChild(card, "adaptiveLinkSwitch")
-            verify(!!toggle)
-            wait(40)
-        }
-        function test_one_click() {
+            wait(80)
+            var toggle = findChild(card, "switch_V_AUTO_BITRATE")
             verify(toggle.visible && toggle.enabled)
             mouseClick(toggle)
-            tryCompare(ground.values, "WB_AUTO_RATE", 1)
-            compare(writes.join(","), "V_AUTO_BITRATE,WB_FAST_REPAIR,WB_AUTO_RATE")
-            verify(toggle.checked)
-            verify(!locate(card, "WB_FAST_REPAIR"))
+            tryCompare(toggle, "checked", true)
+            compare(writes.join(","), "V_AUTO_BITRATE")
+            air.failId = "V_AUTO_BITRATE"
             mouseClick(toggle)
-            compare(ground.values.WB_AUTO_RATE, 0)
-            tryCompare(ground.values, "WB_FAST_REPAIR", 0)
-            compare(writes.slice(-2).join(","), "WB_AUTO_RATE,WB_FAST_REPAIR")
-            compare(air.values.V_AUTO_BITRATE, 1)
-            verify(!toggle.checked)
-        }
-        function test_drag() {
-            air.values.V_AUTO_BITRATE = 1
-            air.update_count++
-            ground.update_count++
-            var indicator = toggle.indicator
-            mouseDrag(toggle, indicator.x + indicator.width * 0.2,
-                      indicator.y + indicator.height / 2, indicator.width * 0.7, 0)
-            tryCompare(ground.values, "WB_AUTO_RATE", 1, 1500)
-            mouseDrag(toggle, indicator.x + indicator.width * 0.8,
-                      indicator.y + indicator.height / 2, -indicator.width * 0.7, 0)
-            tryCompare(ground.values, "WB_AUTO_RATE", 0, 1500)
-            tryCompare(ground.values, "WB_FAST_REPAIR", 0)
-        }
-
-        function test_no_unnecessary_writes() {
-            air.values.V_AUTO_BITRATE = 1
-            air.update_count++
-            ground.update_count++
-            mouseClick(toggle)
-            tryCompare(ground.values, "WB_AUTO_RATE", 1)
-            compare(writes.join(","), "WB_FAST_REPAIR,WB_AUTO_RATE")
-        }
-        function test_legacy_repair_only() {
-            ground.values.WB_FAST_REPAIR = 1
-            ground.update_count++
-            verify(toggle.checked)
-            compare(toggle.text, "Partial")
-            mouseClick(toggle)
-            compare(ground.values.WB_FAST_REPAIR, 0)
-            compare(writes.join(","), "WB_FAST_REPAIR")
-        }
-        function test_rollback() {
-            ground.failId = "WB_AUTO_RATE"
-            mouseClick(toggle)
-            tryCompare(toggle, "checked", false)
-            compare(ground.values.WB_FAST_REPAIR, 0)
-            compare(writes.join(","), "V_AUTO_BITRATE,WB_FAST_REPAIR,WB_AUTO_RATE,WB_FAST_REPAIR")
-        }
-        function test_failed_disable() {
-            mouseClick(toggle)
-            tryCompare(ground.values, "WB_AUTO_RATE", 1)
-            ground.failId = "WB_FAST_REPAIR"
-            mouseClick(toggle)
-            tryCompare(toggle, "text", "Partial")
-            ground.failId = ""
-            mouseClick(toggle)
-            compare(ground.values.WB_FAST_REPAIR, 0)
-        }
-        function test_failed_prerequisite() {
-            ground.failId = "WB_FAST_REPAIR"
-            mouseClick(toggle)
-            tryCompare(toggle, "checked", false)
-            compare(writes.join(","), "V_AUTO_BITRATE,WB_FAST_REPAIR")
-            compare(ground.values.WB_AUTO_RATE, 0)
-            ground.failId = ""
-            mouseClick(toggle)
-            tryCompare(ground.values, "WB_AUTO_RATE", 1)
-        }
-        function test_blocks_incompatible() {
-            ground.values.WB_PASSIVE_MODE = 1
-            ground.update_count++
+            tryCompare(toggle, "checked", true)
+            card.sample = ({passive:true,cards:[],recovered:0})
             verify(!toggle.enabled)
-            ground.values.WB_PASSIVE_MODE = 0
-            ground.update_count++
-            air.values.WB_AUTO_CAP = 0
-            air.update_count++
-            verify(!toggle.enabled)
-            ground.values.WB_AUTO_RATE = 1
-            ground.update_count++
-            verify(toggle.enabled)
-            mouseClick(toggle)
-            compare(ground.values.WB_AUTO_RATE, 0)
-        }
-        function test_uart() {
-            ground.values.WB_FAST_REPAIR = 1
-            ground.update_count++
-            var uart = locate(card, "WB_UART_FB")
-            verify(uart.visible && !uart.editorEnabled)
-            ground.values.OHD_UART_EN = 1
-            ground.update_count++
-            verify(uart.editorEnabled)
-            wait(40)
-            mouseClick(uart.focusControl.parent.children[1])
-            compare(uart.cachedValue, 1)
-            ground.values.OHD_UART_EN = 0
-            ground.update_count++
-            verify(uart.editorEnabled)
-            mouseClick(uart.focusControl.parent.children[0])
-            compare(uart.cachedValue, 0)
         }
     }
 }

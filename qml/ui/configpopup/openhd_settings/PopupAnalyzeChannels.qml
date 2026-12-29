@@ -17,7 +17,7 @@ PopupBigGeneric {
     property int chartMinimumWidth: 1080
     property int displayedChannelCount: 0
     property bool analyzing: _wbLinkSettingsHelper.analyze_request_pending ||
-                             (_ohdSystemGround.is_alive && _ohdSystemGround.wb_gnd_operating_mode === 2)
+                             (_ohdSystemGround.is_alive && _ohdSystemGround.link_operation === 2)
     property int analyzeProgress: Math.max(0, Math.min(100, _wbLinkSettingsHelper.analyze_progress_perc))
 
     property int surveyRevision: _wbLinkSettingsHelper.analyze_results_revision
@@ -176,7 +176,7 @@ PopupBigGeneric {
                         Layout.preferredHeight: MenuTypography.controlHeight
                         text: root.analyzing ? qsTr("ANALYZING…") : qsTr("START ANALYSIS")
                         enabled: _ohdSystemGround.is_alive && !root.analyzing &&
-                                 _ohdSystemGround.wb_gnd_operating_mode === 0
+                                 _ohdSystemGround.link_operation === 0
                         onClicked: root.startAnalysis()
                         Keys.onPressed: root.handleKey(startButton, event)
                         background: Rectangle {

@@ -2,6 +2,7 @@
 Q_LOGGING_CATEGORY(ohdUnhandledLog, "qopenhd.mavlink.unhandled.openhd", QtWarningMsg)
 
 #include "aohdsystem.h"
+#include "wave_rx.h"
 
 #include "../../common/StringHelper.hpp"
 #include "../../common/TimeHelper.hpp"
@@ -220,34 +221,52 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
             process_openhd_microhard_status(parsedMsg);
             consumed=true;
         }break;
-        case MAVLINK_MSG_ID_OPENHD_STATS_MONITOR_MODE_WIFI_CARD:{
-            mavlink_openhd_stats_monitor_mode_wifi_card_t parsedMsg;
-            mavlink_msg_openhd_stats_monitor_mode_wifi_card_decode(&msg,&parsedMsg);
-            //qDebug()<<"Got MAVLINK_MSG_ID_OPENHD_WIFI_CARD"<<(int)parsedMsg.card_index<<" "<<(int)parsedMsg.rx_rssi;
-            process_x0(parsedMsg);
-            consumed=true;
-        }break;
-        case MAVLINK_MSG_ID_OPENHD_STATS_MONITOR_MODE_WIFI_LINK:{
-            mavlink_openhd_stats_monitor_mode_wifi_link_t parsedMsg;
-            mavlink_msg_openhd_stats_monitor_mode_wifi_link_decode(&msg,&parsedMsg);
-            process_x1(parsedMsg);
-            consumed=true;
-        }break;
-        case MAVLINK_MSG_ID_OPENHD_STATS_TELEMETRY:{
-            mavlink_openhd_stats_telemetry_t parsedMsg;
-            mavlink_msg_openhd_stats_telemetry_decode(&msg,&parsedMsg);
-            process_x2(parsedMsg);
-            consumed=true;
-        }break;
-        case MAVLINK_MSG_ID_OPENHD_STATS_WB_VIDEO_AIR:{
-            mavlink_openhd_stats_wb_video_air_t parsedMsg;
-            mavlink_msg_openhd_stats_wb_video_air_decode(&msg,&parsedMsg);
-            process_x3(parsedMsg);
-            consumed=true;
-        }break;
         case MAVLINK_MSG_ID_DATA96:{
             mavlink_data96_t parsed{};
             mavlink_msg_data96_decode(&msg, &parsed);
+            if (msg.compid == MAV_COMP_ID_ONBOARD_COMPUTER && parsed.type == 0x41) {
+                RadioStatus::Status status;
+                if (!RadioStatus::decode(parsed.data, parsed.len, m_is_air, status)) break;
+                if (status.hasCard) process_x0(status.card);
+                process_x1(status.link);
+                process_x2(status.telemetry);
+                if (status.hasVideo) {
+                    if (m_is_air) process_x3(status.tx);
+                    else process_x4(status.rx);
+                }
+                consumed = true;
+                break;
+            }
+            if (msg.compid == MAV_COMP_ID_ONBOARD_COMPUTER && parsed.type == 0x57) {
+                const auto b = parsed.data;
+                if (m_is_air && parsed.len == 12 && !std::memcmp(b, "WVT1", 4) &&
+                    b[4] >= 1 && b[4] <= 12 && b[5] <= 2 && b[6] <= 1) {
+                    m_wave_received = std::chrono::steady_clock::now();
+                    set_curr_mcs_index((b[4]-1) % 6);
+                    set_curr_channel_width_mhz(b[4] > 6 ? 40 : 20);
+                    set_count_tx_dropped_packets(qFromLittleEndian<quint32>(b+8));
+                    consumed = true;
+                    break;
+                }
+                if (!m_is_air && parsed.len == 9 && !std::memcmp(b, "WVC1", 4)) {
+                    set_link_operation(b[4] < 100 ? 1 : 0);
+                    WBLinkSettingsHelper::instance().process_scan(
+                        {b[4], qFromLittleEndian<quint16>(b+5), b[7], bool(b[8])});
+                    consumed = true;
+                    break;
+                }
+            }
+            if (!m_is_air && parsed.type == 0x57 &&
+                    msg.compid == MAV_COMP_ID_ONBOARD_COMPUTER) {
+                auto sample = WaveRx::decode(parsed.data, parsed.len);
+                if (sample.isEmpty()) break;
+                m_wave_received = std::chrono::steady_clock::now();
+                set_tx_operating_mode(sample.value("passive").toBool() ? 1 : 0);
+                m_wave_rx = std::move(sample);
+                emit wave_rx_changed();
+                consumed = true;
+                break;
+            }
             if (m_is_air && msg.compid == MAV_COMP_ID_ONBOARD_COMPUTER &&
                 process_primary_detections(parsed)) {
                 consumed = true;
@@ -273,12 +292,6 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
             if(!m_is_air && parsed.data[5] != 2) break;
             process_link_usage(parsed);
             consumed = true;
-        }break;
-        case MAVLINK_MSG_ID_OPENHD_STATS_WB_VIDEO_AIR_FEC_PERFORMANCE:{
-            mavlink_openhd_stats_wb_video_air_fec_performance_t parsedMsg;
-            mavlink_msg_openhd_stats_wb_video_air_fec_performance_decode(&msg,&parsedMsg);
-            process_x3b(parsedMsg);
-            consumed=true;
         }break;
         case MAVLINK_MSG_ID_NAMED_VALUE_INT:{
             if(!m_is_air) break;
@@ -317,18 +330,6 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
                 set_n_openhd_cameras(2);
 
             }
-            consumed=true;
-        }break;
-        case MAVLINK_MSG_ID_OPENHD_STATS_WB_VIDEO_GROUND:{
-            mavlink_openhd_stats_wb_video_ground_t parsedMsg;
-            mavlink_msg_openhd_stats_wb_video_ground_decode(&msg,&parsedMsg);
-            process_x4(parsedMsg);
-            consumed=true;
-        }break;
-        case MAVLINK_MSG_ID_OPENHD_STATS_WB_VIDEO_GROUND_FEC_PERFORMANCE:{
-            mavlink_openhd_stats_wb_video_ground_fec_performance_t parsedMsg;
-            mavlink_msg_openhd_stats_wb_video_ground_fec_performance_decode(&msg,&parsedMsg);
-            process_x4b(parsedMsg);
             consumed=true;
         }break;
         case MAVLINK_MSG_ID_OPENHD_ONBOARD_COMPUTER_STATUS_EXTENSION:{
@@ -383,41 +384,30 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
              }
             consumed=true;
         }break;
-        case MAVLINK_MSG_ID_OPENHD_WIFBROADCAST_SUPPORTED_CHANNELS:{
-            mavlink_openhd_wifbroadcast_supported_channels_t parsedMsg;
-            mavlink_msg_openhd_wifbroadcast_supported_channels_decode(&msg,&parsedMsg);
-            if(!m_is_air){
-                WBLinkSettingsHelper::instance().process_message_openhd_wifibroadcast_supported_channels(parsedMsg);
+        case MAVLINK_MSG_ID_V2_EXTENSION: {
+            mavlink_v2_extension_t ext{};
+            mavlink_msg_v2_extension_decode(&msg, &ext);
+            auto b = ext.payload;
+            if (msg.compid != MAV_COMP_ID_ONBOARD_COMPUTER || ext.message_type != 0x5753 ||
+                std::memcmp(b, "WVS1", 4) || b[5] > 2 || (m_is_air && b[5] != 1)) break;
+            RadioStatus::Survey page;
+            page.progress_perc = b[4];
+            page.source = b[5] == 2 ? 0x4456 : b[5] == 1 ? 0x4553 : 0x504b;
+            page.batch = qFromLittleEndian<qint32>(b+6);
+            page.page = qFromLittleEndian<quint32>(b+10);
+            for (int i = 0; i < 30; ++i) {
+                page.channels_mhz[i] = qFromLittleEndian<quint16>(b+14+6*i);
+                page.foreign_packets[i] = qFromLittleEndian<quint16>(b+16+6*i);
+                page.metrics[i] = qFromLittleEndian<quint16>(b+18+6*i);
             }
-            consumed=true;
-        }break;
-        case MAVLINK_MSG_ID_OPENHD_WIFBROADCAST_ANALYZE_CHANNELS_PROGRESS:{
-            mavlink_openhd_wifbroadcast_analyze_channels_progress_t parsedMsg;
-            mavlink_msg_openhd_wifbroadcast_analyze_channels_progress_decode(&msg,&parsedMsg);
-            if(!m_is_air || parsedMsg.dummy0==0x4553){
-                WBLinkSettingsHelper::instance().process_message_openhd_wifibroadcast_analyze_channels_progress(parsedMsg);
-            }
-            consumed=true;
-        }break;
-        case MAVLINK_MSG_ID_OPENHD_WIFBROADCAST_SCAN_CHANNELS_PROGRESS:{
-            mavlink_openhd_wifbroadcast_scan_channels_progress_t parsedMsg;
-            mavlink_msg_openhd_wifbroadcast_scan_channels_progress_decode(&msg,&parsedMsg);
-            if(!m_is_air){
-                WBLinkSettingsHelper::instance().process_message_openhd_wifibroadcast_scan_channels_progress(parsedMsg);
-            }
-            consumed=true;
+            if (!m_is_air) set_link_operation(page.progress_perc < 100 ? 2 : 0);
+            WBLinkSettingsHelper::instance().process_survey(page);
+            consumed = true;
         }break;
         case MAVLINK_MSG_ID_OPENHD_SYS_STATUS1:{
             mavlink_openhd_sys_status1_t parsed;
             mavlink_msg_openhd_sys_status1_decode(&msg,&parsed);
             process_sys_status1(parsed);
-            consumed=true;
-        }break;
-        case MAVLINK_MSG_ID_OPENHD_WIFBROADCAST_GND_OPERATING_MODE:{
-            if(m_is_air) qDebug()<<"Message mismatch"; // only ground reports operating mode
-            mavlink_openhd_wifbroadcast_gnd_operating_mode_t parsed;
-            mavlink_msg_openhd_wifbroadcast_gnd_operating_mode_decode(&msg,&parsed);
-            process_op_mode(parsed);
             consumed=true;
         }break;
         default:{
@@ -742,7 +732,7 @@ void AOHDSystem::update_radio_temperature()
     set_radio_temperature_warnings(warnings);
 }
 
-void AOHDSystem::process_x0(const mavlink_openhd_stats_monitor_mode_wifi_card_t &msg){
+void AOHDSystem::process_x0(const RadioStatus::Card &msg){
     if(msg.card_index >= WiFiCard::N_CARDS){
         qDebug()<<"Invalid Wi-Fi card index"<<msg.card_index;
         return;
@@ -773,11 +763,11 @@ void AOHDSystem::process_x0(const mavlink_openhd_stats_monitor_mode_wifi_card_t 
     }
 }
 
-void AOHDSystem::process_x1(const mavlink_openhd_stats_monitor_mode_wifi_link_t &msg){
+void AOHDSystem::process_x1(const RadioStatus::Link &msg){
     set_sent_link_bitrate_bps(msg.curr_tx_bps >= 0 ? msg.curr_tx_bps : -1);
     set_received_link_bitrate_bps(msg.curr_rx_bps >= 0 ? msg.curr_rx_bps : -1);
     m_received_link_bitrate_update_ms = QOpenHDMavlinkHelper::getTimeMilliseconds();
-    //qDebug()<<"Got mavlink_openhd_stats_monitor_mode_wifi_link_t";
+    //qDebug()<<"Got RadioStatus::Link";
     set_curr_rx_packet_loss_perc(msg.curr_rx_packet_loss_perc);
     set_count_tx_inj_error_hint(msg.count_tx_inj_error_hint);
     set_count_tx_dropped_packets(msg.count_tx_dropped_packets);
@@ -857,9 +847,9 @@ void AOHDSystem::process_x1(const mavlink_openhd_stats_monitor_mode_wifi_link_t 
     set_wb_link_pollution_perc(msg.pollution_perc);
 }
 
-void AOHDSystem::process_x2(const mavlink_openhd_stats_telemetry_t &msg)
+void AOHDSystem::process_x2(const RadioStatus::Telemetry &msg)
 {
-    //qDebug()<<"Got mavlink_openhd_stats_telemetry_t";
+    //qDebug()<<"Got RadioStatus::Telemetry";
     set_curr_telemetry_rx_pps(Telemetryutil::pps_to_string(msg.curr_rx_pps));
     set_curr_telemetry_tx_pps(Telemetryutil::pps_to_string(msg.curr_tx_pps));
     set_curr_telemetry_rx_bps(Telemetryutil::bitrate_bps_to_qstring(msg.curr_rx_bps));
@@ -868,17 +858,17 @@ void AOHDSystem::process_x2(const mavlink_openhd_stats_telemetry_t &msg)
     set_rx_tele_packets_per_second_and_bits_per_second(StringHelper::bitrate_and_pps_to_string(msg.curr_rx_bps,msg.curr_rx_pps).c_str());
 }
 
-void AOHDSystem::process_x3(const mavlink_openhd_stats_wb_video_air_t &msg){
-    //qDebug()<<"Got mavlink_openhd_stats_wb_video_air_t";
+void AOHDSystem::process_x3(const RadioStatus::AirVideo &msg){
+    //qDebug()<<"Got RadioStatus::AirVideo";
     if(!m_is_air){
-        qDebug()<<"warning got mavlink_openhd_stats_wb_video_air from ground";
+        qDebug()<<"warning got AirVideo from ground";
         return;
     }
     // We use parts of this message ourself, but mostly, we just forward it to the right CameraStreamModel
     // (it is
     if(msg.link_index==0 || msg.link_index==1){
         auto& cam=CameraStreamModel::instance(msg.link_index);
-        cam.update_mavlink_openhd_stats_wb_video_air(msg);
+        cam.update_AirVideo(msg);
     }
     // dirty
     if(msg.link_index!=0)return;
@@ -901,39 +891,15 @@ void AOHDSystem::process_x3(const mavlink_openhd_stats_wb_video_air_t &msg){
     set_thermal_protection_level(msg.dummy0);
 }
 
-void AOHDSystem::process_x3b(const mavlink_openhd_stats_wb_video_air_fec_performance_t &msg)
-{
-    if(!m_is_air){
-        qDebug()<<"warning got mavlink_openhd_stats_wb_video_air_fec_performance_t from ground";
-        return;
-    }
-    if(msg.link_index==0 || msg.link_index==1){
-        auto& cam=CameraStreamModel::instance(msg.link_index);
-        cam.update_mavlink_openhd_stats_wb_video_air_fec_performance(msg);
-    }
-}
-
-void AOHDSystem::process_x4(const mavlink_openhd_stats_wb_video_ground_t &msg){
-    //qDebug()<<"Got mavlink_openhd_stats_wb_video_ground_t";
+void AOHDSystem::process_x4(const RadioStatus::GroundVideo &msg){
+    //qDebug()<<"Got RadioStatus::GroundVideo";
     if(m_is_air){
-         qDebug()<<"warning got mavlink_openhd_stats_wb_video_ground from air";
+         qDebug()<<"warning got GroundVideo from air";
          return;
     }
     if(msg.link_index==0 || msg.link_index==1){
         auto& cam=CameraStreamModel::instance(msg.link_index);
-        cam.update_mavlink_openhd_stats_wb_video_ground(msg);
-    }
-}
-
-void AOHDSystem::process_x4b(const mavlink_openhd_stats_wb_video_ground_fec_performance_t &msg)
-{
-    if(m_is_air){
-        qDebug()<<"warning got mavlink_openhd_stats_wb_video_ground_fec_performance_ from air";
-        return;
-    }
-    if(msg.link_index==0 || msg.link_index==1){
-        auto& cam=CameraStreamModel::instance(msg.link_index);
-        cam.update_mavlink_openhd_stats_wb_video_ground_fec_performance(msg);
+        cam.update_GroundVideo(msg);
     }
 }
 
@@ -944,12 +910,6 @@ void AOHDSystem::process_sys_status1(const mavlink_openhd_sys_status1_t &msg)
     set_external_devices_count(msg.external_devices_count);
 }
 
-void AOHDSystem::process_op_mode(const mavlink_openhd_wifbroadcast_gnd_operating_mode_t &msg)
-{
-    set_wb_gnd_operating_mode(msg.operating_mode);
-    set_tx_operating_mode(msg.tx_passive_mode_is_enabled);
-}
-
 void AOHDSystem::autofech_params_if_apropriate()
 {
     QSettings settings;
@@ -957,7 +917,7 @@ void AOHDSystem::autofech_params_if_apropriate()
     if(dev_disable_autofetch)return;
     if(!m_is_air){
         // Ground - auto-fetch IF ;)
-        if(m_wb_gnd_operating_mode==0){
+        if(m_link_operation==0){
             // Link is active
             if(!MavlinkSettingsModel::is_air_or_cam_param_busy()){
                 // None of the air param set(s) are currently busy
@@ -973,7 +933,8 @@ void AOHDSystem::autofech_params_if_apropriate()
         if(!MavlinkSettingsModel::instanceGround().is_x_busy()){
             // Ground is currently not fetching params
             const bool direct_air_tcp = MavlinkTelemetry::instance().is_direct_air_connection();
-            if(m_curr_rx_last_packet_status_good || direct_air_tcp){
+            if(m_curr_rx_last_packet_status_good || direct_air_tcp ||
+               std::chrono::steady_clock::now() - m_wave_received < std::chrono::milliseconds(1250)){
                 // Direct TCP reaches the air unit without a radio uplink.
                 if(!MavlinkSettingsModel::is_air_or_cam_param_busy()){
                     // None of the (up to 3) air param set(s) are currently fetching params
@@ -1011,6 +972,19 @@ void AOHDSystem::update_alive()
             set_artosyn_rx_rate_kbits(-1);
             set_artosyn_tx_phy_rate_mbps(-1);
         }
+    }
+    if (m_is_air && m_wave_received != std::chrono::steady_clock::time_point{} &&
+            std::chrono::steady_clock::now() - m_wave_received > std::chrono::milliseconds(1250)) {
+        m_wave_received = {};
+        if (!m_artosyn_link_detected) {
+            set_curr_mcs_index(-1);
+            set_curr_channel_width_mhz(-1);
+        }
+    }
+    if (!m_wave_rx.isEmpty() && std::chrono::steady_clock::now() -
+            m_wave_received > std::chrono::milliseconds(1250)) {
+        m_wave_rx.clear();
+        emit wave_rx_changed();
     }
     if(!m_link_usage.isEmpty()) {
         const auto now = QOpenHDMavlinkHelper::getTimeMilliseconds();

@@ -119,7 +119,8 @@ Rectangle {
     }
     function linkRouted(kind) {
         var id = kind === "wifi" ? 1 : 2
-        var param = kind === "wifi" ? "WFB_LINK_EN" : "ETH_LINK_EN"
+        if (kind === "wifi") return waveActive || primaryLinkActive(1) || hasReportedUsage(1)
+        var param = "ETH_LINK_EN"
         if (bothMultiEnabled && _ohdSystemGroundSettings.param_int_exists(param))
             return _ohdSystemGroundSettings.get_cached_int(param) === 1
         if (primaryLinkActive(id)) return true
@@ -128,7 +129,16 @@ Rectangle {
             return _ohdSystemGroundSettings.get_cached_int(param) === 1
         return hasReportedUsage(id)
     }
+    readonly property bool waveActive: {
+        linkRevision
+        return !_qopenhd.debugMenuPreview && !simulatedSystem &&
+            ((_ohdSystemGround.wave_rx && _ohdSystemGround.wave_rx.cards !== undefined) ||
+             (_ohdSystemGround.is_alive && _ohdSystemGroundSettings.param_int_exists("WAVE_CUR_CH")) ||
+             (_ohdSystemAir.is_alive && _ohdSystemAirSettingsModel.param_int_exists("WAVE_MCS")))
+    }
+    onWaveActiveChanged: rebuildLinks()
     function wifiActive() {
+        if (waveActive) return true
         if (simulatedSystem) return hasReportedUsage(1)
         if (settings.dev_simulate_wifibroadcast_link) return true
         if (primaryLinkActive(1)) return true
@@ -136,7 +146,6 @@ Rectangle {
         // Parameters and card models can still describe the previous backend
         // session after its transport changes. Live link telemetry wins.
         if (!bothMultiEnabled && primaryLinkKnown()) return false
-        if (_ohdSystemGroundSettings.param_int_exists("WFB_LINK_EN")) return true
         var card = (_wifi_card_gnd0.alive && _wifi_card_gnd0.card_type_as_string !== "ARTOSYN") ||
                    (_wifi_card_air.alive && _wifi_card_air.card_type_as_string !== "ARTOSYN")
         return card
@@ -218,7 +227,7 @@ Rectangle {
     function microhardActive() { if (simulatedSystem) return hasReportedUsage(4); return hasReportedUsage(4) || _ohdSystemGround.microhard_enabled > 0 || _ohdSystemAir.microhard_enabled > 0 }
 
     readonly property var cardSources: ({
-        wifi: "WifiBroadcastLinkCard.qml",
+        wifi: "WaveLinkCard.qml",
         ethernet: "SimulatedLinkCard.qml",
         uart: "SimulatedLinkCard.qml",
         microhard: "MicrohardLinkCard.qml",
@@ -368,8 +377,7 @@ Rectangle {
     }
     function gainFocus() { if (activeLinks.count) focusCard(0); else settings_form.side_bar_regain_focus() }
     function user_quidance_animate_channel_scan() {
-        for (var i = 0; i < activeLinks.count; ++i)
-            if (activeLinks.get(i).kind === "wifi" && cards.itemAt(i).loadedCard) cards.itemAt(i).loadedCard.animateScan()
+        if (wifiActive()) focusCard(0)
     }
 
     onDeveloperChanged: { rebuildLinks(); allocationPopup.close() }
@@ -428,7 +436,7 @@ Rectangle {
                     RowLayout {
                         Layout.fillWidth: true
                         AdvancedActionButton { font.family: MenuTypography.family; font.pixelSize: MenuTypography.body;
-                            text: root.wifiActive() ? qsTr("WiFiBroadcast only + UART") : qsTr("One link + UART")
+                            text: root.wifiActive() ? qsTr("Wave + UART") : qsTr("One link + UART")
                             highlighted: root.bothSingleEnabled
                             enabled: root.linkModeAvailable &&
                                      !_ohdSystemGroundSettings.ui_is_busy &&
@@ -469,6 +477,20 @@ Rectangle {
                             source: root.cardSources[kind]
                             onLoaded: {
                                 if (kind === "ethernet" || kind === "uart") item.linkKind = kind
+                                if (kind === "wifi") {
+                                    item.preview = Qt.binding(function() { return _qopenhd.debugMenuPreview || root.simulatedSystem })
+                                    item.sample = Qt.binding(function() { return _ohdSystemGround.wave_rx })
+                                    item.air = _ohdSystemAirSettingsModel
+                                    item.ground = _ohdSystemGroundSettings
+                                    item.airAlive = Qt.binding(function() { return _ohdSystemAir.is_alive })
+                                    item.groundAlive = Qt.binding(function() { return _ohdSystemGround.is_alive })
+                                    item.ink = Qt.binding(function() { return settings_form.primaryText })
+                                    item.muted = Qt.binding(function() { return settings_form.secondaryText })
+                                    item.panel = Qt.binding(function() { return settings_form.panelBackgroundRaised })
+                                    item.edge = Qt.binding(function() { return settings_form.lineColor })
+                                    item.accent = Qt.binding(function() { return settings_form.accentColor })
+                                    item.good = Qt.binding(function() { return settings_form.goodColor })
+                                }
                                 item.host = root
                                 item.cardIndex = index
                                 item.keyboardSelected = Qt.binding(function() { return cell.activeFocus })
@@ -498,7 +520,7 @@ Rectangle {
                         anchors.centerIn: parent; spacing: 8
                         Text { anchors.horizontalCenter: parent.horizontalCenter; text: "\uf1eb"; font.family: "Font Awesome 5 Free"; font.pixelSize: MenuTypography.sectionIcon; color: settings_form.secondaryText }
                         Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("No active links yet"); color: settings_form.primaryText; font.pixelSize: MenuTypography.body; font.family: MenuTypography.family; font.bold: true }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Connect an OpenHD unit using WiFiBroadcast or Ethernet."); color: settings_form.secondaryText; font.pixelSize: MenuTypography.helper; font.family: MenuTypography.family }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Connect an OpenHD unit to view available links."); color: settings_form.secondaryText; font.pixelSize: MenuTypography.helper; font.family: MenuTypography.family }
                     }
                 }
             }

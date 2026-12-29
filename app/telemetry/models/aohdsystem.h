@@ -1,6 +1,7 @@
 #ifndef AOHDSYSTEM_H
 #define AOHDSYSTEM_H
 
+#include "../models/radio_status.h"
 #include <QObject>
 #include <QDebug>
 #include <QTimer>
@@ -37,6 +38,8 @@ public:
     // Returns true if the passed message was processed (known message id), false otherwise
     bool process_message(const mavlink_message_t& msg);
 public: // public for QT
+    Q_PROPERTY(QVariantMap wave_rx READ wave_rx NOTIFY wave_rx_changed)
+    QVariantMap wave_rx() const { return m_wave_rx; }
     Q_PROPERTY(QVariantList link_usage READ link_usage NOTIFY link_usage_changed)
     Q_PROPERTY(int ethernet_speed_mbit READ ethernet_speed_mbit NOTIFY link_usage_changed)
     Q_PROPERTY(QVariantMap primary_detections READ primary_detections NOTIFY primary_detections_changed)
@@ -45,6 +48,7 @@ public: // public for QT
     int ethernet_speed_mbit() const;
     void setSimulationLinkUsage(const QVariantList& usage) { m_link_usage=usage; emit link_usage_changed(); }
 signals:
+    void wave_rx_changed();
     void link_usage_changed();
     void primary_detections_changed();
 public:
@@ -167,7 +171,7 @@ public:
     L_RO_PROP(int,wifi_hotspot_frequency,set_wifi_hotspot_frequency,-1)
     L_RO_PROP(int,external_devices_count,set_external_devices_count,-1)
     //
-    L_RO_PROP(int,wb_gnd_operating_mode,set_wb_gnd_operating_mode,-1)
+    L_RO_PROP(int,link_operation,set_link_operation,0)
     //
     L_RO_PROP(int,air_reported_fc_sys_id,set_air_reported_fc_sys_id,-1)
     //
@@ -212,15 +216,12 @@ private:
      void process_openhd_core_status(const mavlink_openhd_core_status_t& msg);
      void process_openhd_power_status(const mavlink_openhd_power_status_t& msg);
      void process_openhd_microhard_status(const mavlink_openhd_microhard_status_t& msg);
-     void process_x0(const mavlink_openhd_stats_monitor_mode_wifi_card_t& msg);
-     void process_x1(const mavlink_openhd_stats_monitor_mode_wifi_link_t& msg);
-     void process_x2(const mavlink_openhd_stats_telemetry_t& msg);
-     void process_x3(const mavlink_openhd_stats_wb_video_air_t& msg);
-     void process_x3b(const mavlink_openhd_stats_wb_video_air_fec_performance_t& msg);
-     void process_x4(const mavlink_openhd_stats_wb_video_ground_t& msg);
-     void process_x4b(const mavlink_openhd_stats_wb_video_ground_fec_performance_t& msg);
+     void process_x0(const RadioStatus::Card& msg);
+     void process_x1(const RadioStatus::Link& msg);
+     void process_x2(const RadioStatus::Telemetry& msg);
+     void process_x3(const RadioStatus::AirVideo& msg);
+     void process_x4(const RadioStatus::GroundVideo& msg);
      void process_sys_status1(const mavlink_openhd_sys_status1_t& msg);
-     void process_op_mode(const mavlink_openhd_wifbroadcast_gnd_operating_mode_t& msg);
      void process_onboard_computer_status(const mavlink_onboard_computer_status_t& msg);
      void process_link_usage(const mavlink_data96_t& msg);
      // When apropriate, auto-fecth params until success
@@ -230,6 +231,8 @@ private:
      QVariantMap m_primary_detections;
      QTimer* m_detection_expiry = nullptr;
      quint32 m_detection_sequence = 0;
+     QVariantMap m_wave_rx;
+     std::chrono::steady_clock::time_point m_wave_received{};
      QVariantList m_link_usage;
      std::map<int, int64_t> m_link_usage_last_ms;
      std::atomic<int64_t> m_last_heartbeat_ms = -1;

@@ -1,6 +1,7 @@
 #ifndef SynchronizedSettings_H
 #define SynchronizedSettings_H
 
+#include "../models/radio_status.h"
 #include <QObject>
 #include <qsettings.h>
 #include "../../../lib/lqtutils_master/lqtutils_prop.h"
@@ -57,9 +58,8 @@ public:
     L_RO_PROP(int,analyze_progress_perc,set_analyze_progress_perc,0)
     L_RO_PROP(int,current_analyze_frequency,set_current_analyze_frequency,-1);
 public:
-    void process_message_openhd_wifibroadcast_supported_channels(const mavlink_openhd_wifbroadcast_supported_channels_t& msg);
-    void process_message_openhd_wifibroadcast_analyze_channels_progress(const mavlink_openhd_wifbroadcast_analyze_channels_progress_t& msg);
-    void process_message_openhd_wifibroadcast_scan_channels_progress(const mavlink_openhd_wifbroadcast_scan_channels_progress_t& msg);
+    void process_survey(const RadioStatus::Survey& msg);
+    void process_scan(const RadioStatus::Scan& msg);
     void validate_and_set_gnd_channel_mhz(int channel);
     void validate_and_set_gnd_channel_width_mhz(int channel_width_mhz);
     void validate_and_set_air_channel_width_mhz(int channel_width_mhz);

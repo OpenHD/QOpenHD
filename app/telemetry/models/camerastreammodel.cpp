@@ -115,7 +115,7 @@ QString CameraStreamModel::make_resolution_fps_verbose(QString input)
     return input;
 }
 
-void CameraStreamModel::update_mavlink_openhd_stats_wb_video_air(const mavlink_openhd_stats_wb_video_air_t &msg)
+void CameraStreamModel::update_AirVideo(const RadioStatus::AirVideo &msg)
 {
     m_has_recent_wb_video_air_stats=true;
     m_last_wb_video_air_stats=std::chrono::steady_clock::now();
@@ -358,38 +358,7 @@ bool CameraStreamModel::process_openhd_pipeline_debug_message(const std::string&
     return true;
 }
 
-void CameraStreamModel::update_mavlink_openhd_stats_wb_video_air_fec_performance(const mavlink_openhd_stats_wb_video_air_fec_performance_t &msg)
-{
-    // Smart Link v1 uses the spare fields of the primary Air FEC report.
-    // Older senders and manual mode leave these zero.
-    const int state = msg.dummy1 & 0xff;
-    const int limit = (msg.dummy1 >> 8) & 0xff;
-    if (m_camera_index == 0 && msg.dummy0 == 1 && state >= 1 && state <= 6 &&
-        limit <= 5 && msg.dummy2 > 0) {
-        const QString states[] = {QString(), tr("Tracking"), tr("No feedback"),
-            tr("RF incomplete"), tr("Loss"), tr("Signal"), tr("Recovering")};
-        const QString limits[] = {tr("Unknown"), tr("Link"), tr("TX queue"),
-            tr("Encoder"), tr("Shared"), tr("Fixed rate")};
-        set_smart_link_status(states[state]);
-        set_smart_link_limit(limits[limit]);
-        set_smart_link_budget(Telemetryutil::bitrate_kbits_to_qstring(msg.dummy2));
-        set_smart_link_sample_ms(QDateTime::currentMSecsSinceEpoch());
-    } else {
-        set_smart_link_sample_ms(0);
-    }
-    set_curr_fec_encode_time_avg_min_max(
-        Telemetryutil::us_min_max_avg_to_string(msg.curr_fec_encode_time_min_us,msg.curr_fec_encode_time_max_us,msg.curr_fec_encode_time_avg_us));
-    set_curr_fec_block_length_min_max_avg(
-        Telemetryutil::min_max_avg_to_string(msg.curr_fec_block_size_min,msg.curr_fec_block_size_max,msg.curr_fec_block_size_avg));
-    set_curr_time_until_tx_min_max_avg(
-        Telemetryutil::us_min_max_avg_to_string(msg.curr_tx_delay_min_us,msg.curr_tx_delay_max_us,msg.curr_tx_delay_avg_us));
-    if (msg.curr_tx_delay_max_us > 0) {
-        set_tx_handoff_avg_us(msg.curr_tx_delay_avg_us);
-        set_air_fec_sample_ms(QDateTime::currentMSecsSinceEpoch());
-    }
-}
-
-void CameraStreamModel::update_mavlink_openhd_stats_wb_video_ground(const mavlink_openhd_stats_wb_video_ground_t &msg)
+void CameraStreamModel::update_GroundVideo(const RadioStatus::GroundVideo &msg)
 {
     set_curr_received_bitrate_with_fec_bps(msg.curr_incoming_bitrate);
     set_curr_received_bitrate_with_fec(Telemetryutil::bitrate_bps_to_qstring(msg.curr_incoming_bitrate));
@@ -401,16 +370,6 @@ void CameraStreamModel::update_mavlink_openhd_stats_wb_video_ground(const mavlin
     set_curr_retransmission_requests_per_second(msg.dummy1);
     set_curr_retransmission_packets_per_second(msg.dummy0);
     //set_gnd_rx_packets_per_second_and_bits_per_second(StringHelper::bitrate_and_pps_to_string(msg.curr_incoming_bitrate,msg.cur_).c_str());
-}
-
-void CameraStreamModel::update_mavlink_openhd_stats_wb_video_ground_fec_performance(const mavlink_openhd_stats_wb_video_ground_fec_performance_t &msg)
-{
-    set_repair_requested_count(msg.dummy0 == 1 ? msg.dummy2 : -1);
-    set_repair_received_count(msg.dummy0 == 1 ? msg.dummy1 : -1);
-    if (msg.curr_fec_decode_time_max_us == 0) return;
-    set_curr_fec_decode_time_avg_min_max(
-        Telemetryutil::us_min_max_avg_to_string(msg.curr_fec_decode_time_min_us,msg.curr_fec_decode_time_max_us,msg.curr_fec_decode_time_avg_us));
-    set_ground_fec_sample_ms(QDateTime::currentMSecsSinceEpoch());
 }
 
 void CameraStreamModel::set_curr_recommended_bitrate_from_message(const int64_t curr_recommended_bitrate_kbits)

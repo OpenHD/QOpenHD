@@ -1,0 +1,34 @@
+name: Wave receiver
+on:
+  push:
+    branches: [openhd-4.0]
+  pull_request:
+    branches: [openhd-4.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  receiver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+      QT_QUICK_CONTROLS_STYLE: Basic
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Qt 6
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qt6-base-dev qt6-declarative-dev-tools qml6-module-qttest \
+            qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+            qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript
+      - name: Decode captured Ground telemetry
+        run: |
+          g++ -std=c++17 tests/wave/test_wave_rx.cpp $(pkg-config --cflags --libs Qt6Core) -o /tmp/wave-rx
+          /tmp/wave-rx
+      - name: Exercise the Wave card, HUD and Link page
+        run: |
+          /usr/lib/qt6/bin/qmltestrunner -input tests/wave
+          /usr/lib/qt6/bin/qmltestrunner -input tests/tst_adaptive_feedback.qml
+          python3 tests/run_link_page_layout_test.py --qt-bin /usr/lib/qt6/bin

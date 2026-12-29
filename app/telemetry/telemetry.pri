@@ -57,6 +57,8 @@ HEADERS += \
     $$PWD/tutil/mavlink_include.h \
     $$PWD/models/fcmapmodel.h \
     $$PWD/settings/wblinksettingshelper.h \
+    app/telemetry/models/wave_rx.h \
+    app/telemetry/models/radio_status.h \
     app/telemetry/models/aohdsystem.h \
     app/telemetry/models/camerastreammodel.h \
     app/telemetry/models/rcchannelsmodel.h \

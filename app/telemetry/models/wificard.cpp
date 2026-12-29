@@ -137,7 +137,7 @@ WiFiCard &WiFiCard::instance_air(int index)
     return air;
 }
 
-void WiFiCard::process_mavlink(const mavlink_openhd_stats_monitor_mode_wifi_card_t &msg)
+void WiFiCard::process_mavlink(const RadioStatus::Card &msg)
 {
     m_last_mavlink_message=QOpenHDMavlinkHelper::getTimeMilliseconds();
     set_alive(true);

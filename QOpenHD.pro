@@ -343,7 +343,7 @@ MacBuild {
     DISTFILES += mac/Info.plist
     LIBS += -framework ApplicationServices
     LIBS += -framework VideoToolbox -framework CoreVideo -framework CoreMedia
-    CONFIG += EnableSpeech
+    qtHaveModule(texttospeech): CONFIG += EnableSpeech
 }
 
 LinuxBuild {

@@ -104,24 +104,7 @@ void WBLinkSettingsHelper::validate_and_set_air_channel_width_mhz(int channel_wi
     set_curr_air_channel_width_mhz(channel_width_mhz);
 }
 
-void WBLinkSettingsHelper::process_message_openhd_wifibroadcast_supported_channels(const mavlink_openhd_wifbroadcast_supported_channels_t &msg)
-{
-    std::vector<uint16_t> channels;
-    for(int i=0;i<60;i++){
-        if(msg.channels[i]==0)break;
-        channels.push_back(msg.channels[i]);
-    }
-    if(channels.empty()){
-        qDebug()<<"No valid channels from ground station - should never happen";
-        return;
-    }
-    if(FrequencyHelper::instance().set_hw_supported_frequencies_threadsafe(channels)){
-        qDebug()<<"Supported channels changed";
-        signal_ui_rebuild_model_when_possible();
-    }
-}
-
-void WBLinkSettingsHelper::process_message_openhd_wifibroadcast_analyze_channels_progress(const mavlink_openhd_wifbroadcast_analyze_channels_progress_t &msg)
+void WBLinkSettingsHelper::process_survey(const RadioStatus::Survey &msg)
 {
     std::vector<PollutionHelper::PollutionElement> analyzed_channels;
     for(int i=0;i<30;i++){
@@ -130,15 +113,15 @@ void WBLinkSettingsHelper::process_message_openhd_wifibroadcast_analyze_channels
         }
         PollutionHelper::PollutionElement tmp{};
         tmp.frequency_mhz=msg.channels_mhz[i];
-        tmp.rf_sampled_busy=msg.dummy0==0x4553;
+        tmp.rf_sampled_busy=msg.source==0x4553;
         tmp.n_foreign_packets=msg.foreign_packets[i];
         if (tmp.rf_sampled_busy) {
             // ESP measures RF occupancy, not decoded Wi-Fi packets.
-            tmp.busy_percent=std::min(100,(int)msg.dummy[i]/100);
+            tmp.busy_percent=std::min(100,(int)msg.metrics[i]/100);
             tmp.n_foreign_packets=-1;
         }
-        tmp.devourer_survey=msg.dummy0==0x4456;
-        if (tmp.devourer_survey) PollutionHelper::decode_survey_metrics(tmp, msg.dummy[i]);
+        tmp.devourer_survey=msg.source==0x4456;
+        if (tmp.devourer_survey) PollutionHelper::decode_survey_metrics(tmp, msg.metrics[i]);
         analyzed_channels.push_back(tmp);
     }
     if(analyzed_channels.size()==0){
@@ -146,15 +129,15 @@ void WBLinkSettingsHelper::process_message_openhd_wifibroadcast_analyze_channels
         return;
     }
     int effective_progress=msg.progress_perc;
-    if((msg.dummy0==0x4553 || msg.dummy0==0x4456 || msg.dummy0==0x504b) && msg.dummy2!=0) {
+    if((msg.source==0x4553 || msg.source==0x4456 || msg.source==0x504b) && msg.page!=0) {
         static int32_t batch=-1;
         static int total=0;
         static uint16_t source=0;
         static std::map<int,PollutionHelper::PollutionElement> pages;
-        const int offset=static_cast<uint32_t>(msg.dummy2)&0xffff;
-        const int expected=static_cast<uint32_t>(msg.dummy2)>>16;
+        const int offset=static_cast<uint32_t>(msg.page)&0xffff;
+        const int expected=static_cast<uint32_t>(msg.page)>>16;
         if(expected<1 || expected>256 || offset+static_cast<int>(analyzed_channels.size())>expected) return;
-        if(batch!=msg.dummy1 || total!=expected || source!=msg.dummy0) { batch=msg.dummy1;total=expected;source=msg.dummy0;pages.clear(); }
+        if(batch!=msg.batch || total!=expected || source!=msg.source) { batch=msg.batch;total=expected;source=msg.source;pages.clear(); }
         for(size_t i=0;i<analyzed_channels.size();i++) pages[offset+i]=analyzed_channels[i];
         analyzed_channels.clear();
         for(const auto& entry:pages) analyzed_channels.push_back(entry.second);
@@ -175,8 +158,8 @@ void WBLinkSettingsHelper::process_message_openhd_wifibroadcast_analyze_channels
     //qDebug()<<"Got progress "<<msg.channel_mhz<<"@"<<msg.channel_width_mhz<<"Mhz "<<msg.progress<<"%";
     std::stringstream ss;
     ss<<"Analyzed "<<(int)curr_channel_mhz<<"@"<<(int)curr_channel_width_mhz<<"Mhz, ";
-    if(msg.dummy0==0x4553) ss<<" RF sampled busy:"<<analyzed_channels.back().busy_percent<<"% ";
-    else if(msg.dummy0==0x4456) {
+    if(msg.source==0x4553) ss<<" RF sampled busy:"<<analyzed_channels.back().busy_percent<<"% ";
+    else if(msg.source==0x4456) {
         const auto& sample = analyzed_channels.back();
         ss<<" Energy above floor:"<<sample.nhm_env_percent<<"%, busy:"<<sample.busy_percent<<"%, packets:"<<curr_foreign_packets<<" ";
     }
@@ -197,7 +180,7 @@ void WBLinkSettingsHelper::process_message_openhd_wifibroadcast_analyze_channels
     // Analysis has its own revision; do not rebuild the radio/settings models.
 }
 
-void WBLinkSettingsHelper::process_message_openhd_wifibroadcast_scan_channels_progress(const mavlink_openhd_wifbroadcast_scan_channels_progress_t &msg)
+void WBLinkSettingsHelper::process_scan(const RadioStatus::Scan &msg)
 {
     {
         std::stringstream ss;

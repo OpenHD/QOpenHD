@@ -138,7 +138,7 @@ private slots:
             "property color secondaryText: '#aebdcb'; property color panelBackground: '#102235'; "
             "property color panelBackgroundRaised: '#15283b'; property color lineColor: '#33485d'; "
             "property color errorColor: '#e75f68' } "
-            "property var _ohdSystemGround: QtObject { property bool is_alive: true; property int wb_gnd_operating_mode: 0 } "
+            "property var _ohdSystemGround: QtObject { property bool is_alive: true; property int link_operation: 0 } "
             "property var _wbLinkSettingsHelper: QtObject { property int analyze_progress_perc: 100; "
             "property bool analyze_request_pending: false; property int analyze_results_revision: 0; property int analyzed_channel_count: 7; property int current_analyze_frequency: -1; property int requestedProfile: -1; function start_analyze_channels(i, profile) { requestedProfile = profile; return true; } } "
             "property var _frequencyHelper: QtObject { function get_analyze_frequencies(i) { return [5745,5765,5785,5805,5825,5845,5865]; } } "
@@ -185,7 +185,7 @@ private slots:
         link->setProperty("analyze_request_pending", false);
         link->setProperty("analyze_progress_perc", 14);
         link->setProperty("analyzed_channel_count", 1);
-        ground->setProperty("wb_gnd_operating_mode", 2);
+        ground->setProperty("link_operation", 2);
         QTRY_VERIFY(status->property("text").toString().contains("1 channels"));
         link->setProperty("analyze_results_revision", 1);
         QTRY_COMPARE(chart->property("measuredChannels").toInt(), 1);
@@ -201,7 +201,7 @@ private slots:
         QTRY_VERIFY(sweepStatus->property("text").toString().contains("Second sweep"));
         QVERIFY(status->property("text").toString().contains("Analyzing"));
         duration->setProperty("currentIndex", 1);
-        ground->setProperty("wb_gnd_operating_mode", 0);
+        ground->setProperty("link_operation", 0);
         link->setProperty("analyze_progress_perc", 100);
         for (int index = 0; index < 4; ++index) {
             metric->setProperty("currentIndex", index);

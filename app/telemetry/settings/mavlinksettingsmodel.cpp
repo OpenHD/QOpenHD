@@ -211,7 +211,8 @@ void MavlinkSettingsModel::ensure_parameters_available(bool even_if_fetched)
     if (even_if_fetched && QSettings().value("dev_disable_autofetch",false).toBool()) return;
     if ((m_has_params_fetched && !even_if_fetched) || !m_is_ready || m_is_currently_busy || !system_is_alive()) return;
     const auto& ground = AOHDSystem::instanceGround();
-    if (ground.is_alive() && ground.wb_gnd_operating_mode() != 0) return;
+    if (ground.is_alive() && ground.link_operation() != 0) return;
+    if (m_sys_id == OHD_SYS_ID_AIR && ground.tx_operating_mode() == 1) return;
     if (MavlinkSettingsModel::is_air_or_cam_param_busy() ||
         MavlinkSettingsModel::instanceGround().is_x_busy()) return;
     const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(

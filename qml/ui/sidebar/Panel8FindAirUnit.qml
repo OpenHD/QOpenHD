@@ -31,8 +31,8 @@ SideBarBasePanel {
     headerIcon: "\uf002"
 
     readonly property bool groundOnline: _ohdSystemGround.is_alive
-    readonly property bool radioIdle: groundOnline && _ohdSystemGround.wb_gnd_operating_mode === 0
-    readonly property bool scanning: groundOnline && _ohdSystemGround.wb_gnd_operating_mode === 1
+    readonly property bool radioIdle: groundOnline && _ohdSystemGround.link_operation === 0
+    readonly property bool scanning: groundOnline && _ohdSystemGround.link_operation === 1
     readonly property bool passive: settings.scan_passive_nexmon
     readonly property bool allow10MHz: !passive && _wbLinkSettingsHelper.ground_supports_10mhz
     readonly property int selectedBandwidth: settings.scan_channel_width_mhz === 40 ? 40
