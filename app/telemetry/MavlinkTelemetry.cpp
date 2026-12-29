@@ -40,6 +40,13 @@ MavlinkTelemetry::MavlinkTelemetry(QObject *parent):QObject(parent)
                 << "ground_cards=" << m_diagnostic_card_messages[0]
                 << "air_cards=" << m_diagnostic_card_messages[1]
                 << "ground_alive=" << ground.is_alive() << "ground_rssi=" << ground.current_rx_rssi()
+                << "ground_loss=" << ground.curr_rx_packet_loss_perc()
+                << "ground_fec=" << ground.link_fragments_recovered()
+                << "air_mcs=" << air.curr_mcs_index() << "air_width=" << air.curr_channel_width_mhz()
+                << "air_parity=" << air.link_parity()
+                << "air_bps=" << air.sent_link_bitrate_bps()
+                << "video1_bps=" << CameraStreamModel::instance(0).curr_video_link_calculated_bitrate_bps()
+                << "video2_bps=" << CameraStreamModel::instance(1).curr_video_link_calculated_bitrate_bps()
                 << "air_alive=" << air.is_alive() << "air_rssi=" << air.current_rx_rssi();
         m_diagnostic_max_delivery_ms = 0;
     });
@@ -304,8 +311,8 @@ void MavlinkTelemetry::process_mavlink_message(const mavlink_message_t& msg, uin
         (source_sysid == OHD_SYS_ID_GROUND || source_sysid == OHD_SYS_ID_AIR)) {
         mavlink_data96_t status{};
         mavlink_msg_data96_decode(&msg, &status);
-        if ((status.type == 0x57 && ((status.len == 56 && !memcmp(status.data,"WVR1",4)) ||
-                                    (status.len == 12 && !memcmp(status.data,"WVT1",4)))) ||
+        if ((status.type == 0x57 && ((source_sysid == OHD_SYS_ID_GROUND && status.len == 56 && !memcmp(status.data,"WVR1",4)) ||
+                                    (source_sysid == OHD_SYS_ID_AIR && status.len == 12 && !memcmp(status.data,"WVT1",4)))) ||
             (status.type == 0x41 && status.len == 96 && !memcmp(status.data,"OHL1",4)))
             ++m_diagnostic_card_messages[source_sysid == OHD_SYS_ID_AIR ? 1 : 0];
     }

@@ -480,6 +480,7 @@ Rectangle {
                                 if (kind === "wifi") {
                                     item.preview = Qt.binding(function() { return _qopenhd.debugMenuPreview || root.simulatedSystem })
                                     item.sample = Qt.binding(function() { return _ohdSystemGround.wave_rx })
+                                    item.transmitter = _ohdSystemAir
                                     item.air = _ohdSystemAirSettingsModel
                                     item.ground = _ohdSystemGroundSettings
                                     item.airAlive = Qt.binding(function() { return _ohdSystemAir.is_alive })

@@ -227,6 +227,12 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
             if (msg.compid == MAV_COMP_ID_ONBOARD_COMPUTER && parsed.type == 0x41) {
                 RadioStatus::Status status;
                 if (!RadioStatus::decode(parsed.data, parsed.len, m_is_air, status)) break;
+                if (status.card.card_type == 16) clear_wave();
+                else if (m_wave_received != std::chrono::steady_clock::time_point{}) {
+                    // In multi-link mode the independent radio must not overwrite Wave signal.
+                    consumed = true;
+                    break;
+                }
                 if (status.hasCard) process_x0(status.card);
                 process_x1(status.link);
                 process_x2(status.telemetry);
@@ -239,12 +245,17 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
             }
             if (msg.compid == MAV_COMP_ID_ONBOARD_COMPUTER && parsed.type == 0x57) {
                 const auto b = parsed.data;
-                if (m_is_air && parsed.len == 12 && !std::memcmp(b, "WVT1", 4) &&
-                    b[4] >= 1 && b[4] <= 12 && b[5] <= 2 && b[6] <= 1) {
+                WaveRx::Transmitter tx{};
+                if (m_is_air && WaveRx::decodeTx(b, parsed.len, tx)) {
                     m_wave_received = std::chrono::steady_clock::now();
-                    set_curr_mcs_index((b[4]-1) % 6);
-                    set_curr_channel_width_mhz(b[4] > 6 ? 40 : 20);
-                    set_count_tx_dropped_packets(qFromLittleEndian<quint32>(b+8));
+                    set_artosyn_link_detected(false);
+                    set_curr_mcs_index(tx.mcs);
+                    set_curr_channel_width_mhz(tx.width);
+                    set_count_tx_dropped_packets(tx.rejected);
+                    set_link_parity(tx.parity);
+                    set_link_smart(tx.smart);
+                    for (int i = 0; i < 2; ++i)
+                        CameraStreamModel::instance(i).update_wave_parity(tx.parity);
                     consumed = true;
                     break;
                 }
@@ -260,10 +271,7 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
                     msg.compid == MAV_COMP_ID_ONBOARD_COMPUTER) {
                 auto sample = WaveRx::decode(parsed.data, parsed.len);
                 if (sample.isEmpty()) break;
-                m_wave_received = std::chrono::steady_clock::now();
-                set_tx_operating_mode(sample.value("passive").toBool() ? 1 : 0);
-                m_wave_rx = std::move(sample);
-                emit wave_rx_changed();
+                apply_wave_receiver(std::move(sample));
                 consumed = true;
                 break;
             }
@@ -289,7 +297,8 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
             }
             if(parsed.type != 0x4f || parsed.len < 16 || parsed.len > 96 ||
                     std::memcmp(parsed.data, "OHLU", 4) != 0 || parsed.data[4] != 1) break;
-            if(!m_is_air && parsed.data[5] != 2) break;
+            if (msg.compid != MAV_COMP_ID_ONBOARD_COMPUTER ||
+                (!m_is_air && parsed.data[5] != 2)) break;
             process_link_usage(parsed);
             consumed = true;
         }break;
@@ -732,6 +741,48 @@ void AOHDSystem::update_radio_temperature()
     set_radio_temperature_warnings(warnings);
 }
 
+void AOHDSystem::apply_wave_receiver(QVariantMap sample)
+{
+    const bool active = !sample.isEmpty();
+    const bool changed = sample.value("session") != m_wave_rx.value("session");
+    const auto rows = sample.value("cards").toList();
+    const bool passive = sample.value("passive").toBool();
+    if (active) {
+        m_wave_received = std::chrono::steady_clock::now();
+        set_artosyn_link_detected(false);
+        set_artosyn_debug_stats_available(false);
+        set_current_rx_signal_quality(-1);
+    }
+    for (int i = 0; i < 2; ++i)
+        WiFiCard::instance_gnd(i).update_wave(rows.value(i).toMap(), changed, !passive && i == 0);
+    set_current_rx_rssi(sample.value("rssi", -128).toInt());
+    set_curr_rx_packet_loss_perc(qRound(sample.value("loss", -1).toDouble()));
+    set_curr_rx_last_packet_status_good(sample.value("video").toBool());
+    set_curr_mcs_index(sample.value("mcs", -1).toInt());
+    set_curr_channel_width_mhz(sample.value("width", -1).toInt());
+    set_link_fragments_recovered(sample.value("recovered", -1).toLongLong());
+    set_tx_operating_mode(passive ? 1 : 0);
+    m_wave_rx = std::move(sample);
+    emit wave_rx_changed();
+}
+
+void AOHDSystem::clear_wave()
+{
+    if (m_wave_received == std::chrono::steady_clock::time_point{}) return;
+    m_wave_received = {};
+    if (!m_is_air) {
+        apply_wave_receiver({});
+        return;
+    }
+    set_curr_mcs_index(-1);
+    set_curr_channel_width_mhz(-1);
+    set_count_tx_dropped_packets(0);
+    set_link_parity(-1);
+    set_link_smart(-1);
+    for (int i = 0; i < 2; ++i)
+        CameraStreamModel::instance(i).update_wave_parity(-1);
+}
+
 void AOHDSystem::process_x0(const RadioStatus::Card &msg){
     if(msg.card_index >= WiFiCard::N_CARDS){
         qDebug()<<"Invalid Wi-Fi card index"<<msg.card_index;
@@ -973,25 +1024,20 @@ void AOHDSystem::update_alive()
             set_artosyn_tx_phy_rate_mbps(-1);
         }
     }
-    if (m_is_air && m_wave_received != std::chrono::steady_clock::time_point{} &&
-            std::chrono::steady_clock::now() - m_wave_received > std::chrono::milliseconds(1250)) {
-        m_wave_received = {};
-        if (!m_artosyn_link_detected) {
-            set_curr_mcs_index(-1);
-            set_curr_channel_width_mhz(-1);
-        }
-    }
-    if (!m_wave_rx.isEmpty() && std::chrono::steady_clock::now() -
-            m_wave_received > std::chrono::milliseconds(1250)) {
-        m_wave_rx.clear();
-        emit wave_rx_changed();
-    }
+    if (m_wave_received != std::chrono::steady_clock::time_point{} &&
+        std::chrono::steady_clock::now() - m_wave_received > std::chrono::milliseconds(1250))
+        clear_wave();
     if(!m_link_usage.isEmpty()) {
         const auto now = QOpenHDMavlinkHelper::getTimeMilliseconds();
         bool changed = false;
         for(int i = m_link_usage.size() - 1; i >= 0; --i) {
             const int id = m_link_usage[i].toMap().value("id").toInt();
             if(now - m_link_usage_last_ms[id] > 3000) {
+                if (m_is_air && id == 1 && !m_artosyn_link_detected) {
+                    set_sent_link_bitrate_bps(-1);
+                    for (int camera = 0; camera < 2; ++camera)
+                        CameraStreamModel::instance(camera).update_link_bitrate(0);
+                }
                 m_link_usage.removeAt(i);
                 m_link_usage_last_ms.erase(id);
                 changed = true;
@@ -1028,11 +1074,23 @@ void AOHDSystem::process_link_usage(const mavlink_data96_t& msg)
     const int id = msg.data[5];
     const int count = msg.data[6];
     if(id < 1 || id > 7 || count > 16 || msg.len < 16 + count * 5) return;
+    quint32 cameraBps[2]{};
     QVariantList categories;
     for(int i = 0; i < count; ++i) {
         const int offset = 16 + i * 5;
+        const int category = msg.data[offset];
+        if (category == 1 || category == 2)
+            cameraBps[category-1] = link_usage_u32(msg.data, offset+1);
         categories.append(QVariantMap{{"id", static_cast<int>(msg.data[offset])},
                                       {"bps", static_cast<qulonglong>(link_usage_u32(msg.data, offset + 1))}});
+    }
+    // OHLU reports payload rates at OpenHD's router, before radio coding.
+    if (m_is_air && id == 1 && !m_artosyn_link_detected) {
+        set_sent_link_bitrate_bps(link_usage_u32(msg.data, 8));
+        m_received_link_bitrate_update_ms = QOpenHDMavlinkHelper::getTimeMilliseconds();
+        for (int i = 0; i < 2; ++i)
+            CameraStreamModel::instance(i).update_link_bitrate(
+                cameraBps[i] <= INT_MAX ? int(cameraBps[i]) : 0);
     }
     QVariantMap usage{{"id", id},
                       {"total_bps", static_cast<qulonglong>(link_usage_u32(msg.data, 8))},

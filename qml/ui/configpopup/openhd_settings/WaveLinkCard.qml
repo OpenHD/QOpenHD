@@ -10,6 +10,7 @@ Rectangle {
     property int cardIndex: -1
     property bool keyboardSelected: false
     property var sample: ({})
+    property var transmitter
     property var air
     property var ground
     property bool airAlive: false
@@ -25,9 +26,9 @@ Rectangle {
     readonly property var rows: live ? sample.cards : []
     readonly property int revision: (air ? air.update_count : 0) + (ground ? ground.update_count : 0)
     readonly property int activeCards: rows.filter(function(c) { return c.fresh }).length
-    readonly property int smart: read(air, "WAVE_SMART")
+    readonly property int smart: transmitter && transmitter.link_smart >= 0 ? transmitter.link_smart : read(air, "WAVE_SMART")
     readonly property int channel: read(ground, "WAVE_CUR_CH")
-    readonly property int parity: read(air, "WAVE_CUR_FEC")
+    readonly property int parity: transmitter && transmitter.link_parity >= 0 ? transmitter.link_parity : read(air, "WAVE_CUR_FEC")
     readonly property string profile: live && sample.mcs !== undefined
                                       ? "MCS " + sample.mcs + " · " + sample.width + " MHz" : "—"
     function read(source, key) {

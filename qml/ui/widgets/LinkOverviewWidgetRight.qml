@@ -114,6 +114,15 @@ BaseWidget {
     }
 
     function get_frequency_text() {
+        if (!widgetGalleryPreview && _ohdSystemGround.wave_rx &&
+                _ohdSystemGround.wave_rx.cards !== undefined) {
+            var revision = _ohdSystemGroundSettings.update_count
+            if (_ohdSystemGroundSettings.param_int_exists("WAVE_CUR_CH")) {
+                var channel = _ohdSystemGroundSettings.get_cached_int("WAVE_CUR_CH")
+                if (channel > 0) return qsTr("CH %1").arg(channel)
+            }
+            return "—"
+        }
         var freq = _ohdSystemAir.is_alive && _ohdSystemAir.curr_channel_mhz > 0 ? previewTelemetry("_ohdSystemAir", "curr_channel_mhz", _ohdSystemAir.curr_channel_mhz) : previewTelemetry("_ohdSystemGround", "curr_channel_mhz", _ohdSystemGround.curr_channel_mhz);
         if (freq <= 0) {
             return "N/A";

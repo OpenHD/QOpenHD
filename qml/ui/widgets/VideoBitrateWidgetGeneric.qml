@@ -61,7 +61,11 @@ BaseWidget {
         return previewTelemetry(m_is_for_primary_camera ? "_cameraStreamModelPrimary" : "_cameraStreamModelSecondary", "total_n_tx_dropped_frames", m_camera_stream_model.total_n_tx_dropped_frames)+":"+previewTelemetry(m_is_for_primary_camera ? "_cameraStreamModelPrimary" : "_cameraStreamModelSecondary", "count_blocks_lost", m_camera_stream_model.count_blocks_lost);
     }
 
+    readonly property bool waveTelemetry: !widgetGalleryPreview &&
+        (_ohdSystemAir.link_smart >= 0 || (!!_ohdSystemGround.wave_rx &&
+         _ohdSystemGround.wave_rx.cards !== undefined))
     function get_display_bitrate(){
+        if (waveTelemetry) return m_camera_stream_model.curr_video_link_calculated_bitrate
         var ground_rx_bitrate = previewTelemetry(m_is_for_primary_camera ? "_cameraStreamModelPrimary" : "_cameraStreamModelSecondary", "curr_received_bitrate_with_fec", m_camera_stream_model.curr_received_bitrate_with_fec);
         if (ground_rx_bitrate !== "" && ground_rx_bitrate !== "N/A") {
             return ground_rx_bitrate;
@@ -238,30 +242,16 @@ BaseWidget {
                 visible: m_is_for_primary_camera
             }
             Column {
-                id: smartLink
                 Layout.preferredWidth: 200
                 spacing: 4
-                property double now: Date.now()
-                readonly property double sample: m_camera_stream_model.smart_link_sample_ms
-                visible: m_is_for_primary_camera && _ohdSystemAir.is_alive &&
-                         sample > 0 && now - sample < 3000
-                Timer {
-                    running: m_is_for_primary_camera && smartLink.sample > 0
-                    interval: 500
-                    repeat: true
-                    onTriggered: smartLink.now = Date.now()
+                visible: waveTelemetry && _ohdSystemAir.link_smart >= 0
+                SimpleLeftRightText {
+                    m_left_text: qsTr("Link mode")
+                    m_right_text: _ohdSystemAir.link_smart === 1 ? qsTr("SmartLink") : qsTr("Manual")
                 }
                 SimpleLeftRightText {
-                    m_left_text: qsTr("Smart Link")
-                    m_right_text: m_camera_stream_model.smart_link_status
-                }
-                SimpleLeftRightText {
-                    m_left_text: qsTr("Video budget")
-                    m_right_text: m_camera_stream_model.smart_link_budget
-                }
-                SimpleLeftRightText {
-                    m_left_text: qsTr("CAM1 limit")
-                    m_right_text: m_camera_stream_model.smart_link_limit
+                    m_left_text: qsTr("FEC profile")
+                    m_right_text: "8 + " + _ohdSystemAir.link_parity
                 }
             }
             SimpleLeftRightText{
@@ -275,12 +265,13 @@ BaseWidget {
             }
 
             SimpleLeftRightText{
-                m_left_text: qsTr("Injected(+FEC):")
-                m_right_text: previewTelemetry(m_is_for_primary_camera ? "_cameraStreamModelPrimary" : "_cameraStreamModelSecondary", "curr_video_injected_bitrate", m_camera_stream_model.curr_video_injected_bitrate)
+                m_left_text: waveTelemetry ? qsTr("Video before FEC") : qsTr("Injected(+FEC):")
+                m_right_text: waveTelemetry ? get_display_bitrate() : previewTelemetry(m_is_for_primary_camera ? "_cameraStreamModelPrimary" : "_cameraStreamModelSecondary", "curr_video_injected_bitrate", m_camera_stream_model.curr_video_injected_bitrate)
             }
 
 
             SimpleLeftRightText{
+                visible: !waveTelemetry
                 m_left_text: qsTr("TX Dropped/RX lost:")
                 m_right_text: get_drop_str_tx_rx()
             }

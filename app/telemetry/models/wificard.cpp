@@ -137,7 +137,41 @@ WiFiCard &WiFiCard::instance_air(int index)
     return air;
 }
 
-void WiFiCard::process_mavlink(const RadioStatus::Card &msg)
+void WiFiCard::update_wave(const QVariantMap& row, bool newSession, bool canTransmit)
+{
+    const bool fresh = row.value("fresh").toBool();
+    const auto seen = row.value("seen").toUInt();
+    if (newSession || !fresh || !alive() || m_last_packets_in_X_second_value > seen) {
+        m_last_packets_in_X_second_value = -1;
+        m_last_packets_in_X_second_recalculation = std::chrono::steady_clock::now();
+        set_n_received_packets_rolling(0);
+    }
+    if (!fresh) {
+        set_alive(false);
+        set_is_active_tx(false);
+        set_curr_rx_rssi_dbm(-128);
+        set_rx_snr_antenna1(-128);
+        set_n_received_packets(seen);
+        return;
+    }
+    // WVR1 carries adapter signal, no individual antenna RSSI or board model.
+    RadioStatus::Card card{};
+    card.card_index = m_card_idx;
+    card.card_type = openhd::wifi_card_type_to_int(openhd::WiFiCardType::UNKNOWN);
+    card.count_p_received = seen;
+    card.rx_rssi = row.value("rssi", -128).toInt();
+    card.rx_rssi_1 = card.rx_rssi_2 = -128;
+    card.rx_snr_antenna1 = qRound(row.value("snr", -128).toDouble());
+    card.rx_snr_antenna2 = -128;
+    card.rx_noise_adapter = card.rx_noise_antenna1 = card.rx_noise_antenna2 = -128;
+    card.curr_rx_packet_loss_perc = -1;
+    card.tx_power_current = card.tx_power_armed = card.tx_power_disarmed = -1;
+    card.card_temperature = -1;
+    process_mavlink(card, true);
+    set_is_active_tx(canTransmit);
+}
+
+void WiFiCard::process_mavlink(const RadioStatus::Card &msg, bool wave)
 {
     m_last_mavlink_message=QOpenHDMavlinkHelper::getTimeMilliseconds();
     set_alive(true);
@@ -236,6 +270,14 @@ void WiFiCard::process_mavlink(const RadioStatus::Card &msg)
             m_last_packets_in_X_second_recalculation=std::chrono::steady_clock::now();
         }
     }
+    if (wave) {
+        set_card_type(-1);
+        set_card_type_as_string("Wave RX");
+        set_card_type_supported(true);
+        set_card_sub_type(-1);
+        return;
+    }
+    set_is_active_tx(msg.tx_active);
     set_card_type(msg.card_type);
     set_card_type_as_string(wifi_card_type_to_string(msg.card_type).c_str());
     const int card_type=msg.card_type;

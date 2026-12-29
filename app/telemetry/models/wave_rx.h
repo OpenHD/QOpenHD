@@ -17,6 +17,7 @@ inline QVariantMap decode(const quint8* b, int size) {
         result["mcs"] = (b[48] - 1) % 6;
         result["width"] = b[48] > 6 ? 40 : 20;
     }
+    int bestRssi = -128;
     QVariantList cards;
     for (int i = 0; i < 2; ++i) {
         const int at = 16 + 16 * i;
@@ -27,11 +28,25 @@ inline QVariantMap decode(const quint8* b, int size) {
                          {"video", u32(at + 4)}, {"parity", u32(at + 8)}};
         if (fresh && power > 0 && power <= 110) {
             card["rssi"] = power - 110;
+            bestRssi = qMax(bestRssi, power - 110);
             if (snr != 0) card["snr"] = snr / 2.0;
         }
         cards.append(card);
     }
+    result["rssi"] = bestRssi;
     result["cards"] = cards;
     return result;
+}
+struct Transmitter {
+    int mcs, width, parity;
+    bool smart;
+    quint32 rejected;
+};
+inline bool decodeTx(const quint8* b, int size, Transmitter& tx) {
+    if (size != 12 || std::memcmp(b, "WVT1", 4) || b[4] < 1 ||
+        b[4] > 12 || b[5] > 2 || b[6] > 1) return false;
+    tx = {(b[4]-1) % 6, b[4] > 6 ? 40 : 20, b[5], bool(b[6]),
+          qFromLittleEndian<quint32>(b+8)};
+    return true;
 }
 }  // namespace WaveRx

@@ -115,10 +115,17 @@ QString CameraStreamModel::make_resolution_fps_verbose(QString input)
     return input;
 }
 
+void CameraStreamModel::update_link_bitrate(int bps)
+{
+    set_curr_video_link_calculated_bitrate_bps(qMax(0, bps));
+    set_curr_video_link_calculated_bitrate(bps > 0
+        ? Telemetryutil::bitrate_bps_to_qstring(bps) : QStringLiteral("N/A"));
+}
+
 void CameraStreamModel::update_AirVideo(const RadioStatus::AirVideo &msg)
 {
-    m_has_recent_wb_video_air_stats=true;
-    m_last_wb_video_air_stats=std::chrono::steady_clock::now();
+    m_has_recent_air_video_stats=true;
+    m_last_air_video_stats=std::chrono::steady_clock::now();
     const auto curr_recommended_bitrate_kbits=msg.curr_recommended_bitrate;
     set_curr_recommended_bitrate_from_message(curr_recommended_bitrate_kbits);
     if(msg.curr_measured_encoder_bitrate>0){
@@ -130,13 +137,7 @@ void CameraStreamModel::update_AirVideo(const RadioStatus::AirVideo &msg)
     }
     set_curr_video_injected_bitrate_bps(msg.curr_injected_bitrate);
     set_curr_video_injected_bitrate(Telemetryutil::bitrate_bps_to_qstring(msg.curr_injected_bitrate));
-    if(msg.dummy2>0){
-        set_curr_video_link_calculated_bitrate_bps(msg.dummy2);
-        set_curr_video_link_calculated_bitrate(Telemetryutil::bitrate_bps_to_qstring(msg.dummy2));
-    }else{
-        set_curr_video_link_calculated_bitrate_bps(0);
-        set_curr_video_link_calculated_bitrate("N/A");
-    }
+    update_link_bitrate(msg.dummy2);
     set_curr_video_injected_pps(Telemetryutil::pps_to_string(msg.curr_injected_pps));
     set_total_n_tx_dropped_frames(msg.curr_dropped_frames);
     if(m_last_tx_frame_drop_calculation_count<0){
@@ -182,11 +183,11 @@ void CameraStreamModel::update_AirVideo(const RadioStatus::AirVideo &msg)
 
 void CameraStreamModel::update_mavlink_openhd_camera_status_air(const mavlink_openhd_camera_status_air_t &msg)
 {
-    constexpr auto kWbVideoAirStaleThreshold=std::chrono::seconds(2);
+    constexpr auto kAirVideoStaleThreshold=std::chrono::seconds(2);
     const auto now=std::chrono::steady_clock::now();
-    const bool wb_video_air_stale=!m_has_recent_wb_video_air_stats ||
-            ((now-m_last_wb_video_air_stats)>kWbVideoAirStaleThreshold);
-    if(wb_video_air_stale && msg.dummy2 <= 0){
+    const bool air_video_stale=!m_has_recent_air_video_stats ||
+            ((now-m_last_air_video_stats)>kAirVideoStaleThreshold);
+    if(air_video_stale && msg.dummy2 <= 0){
         set_curr_video_measured_encoder_bitrate_bps(0);
         set_curr_video_measured_encoder_bitrate("N/A");
     }

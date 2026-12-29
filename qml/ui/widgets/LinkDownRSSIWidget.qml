@@ -37,7 +37,7 @@ BaseWidget {
 
     readonly property var waveSample: _ohdSystemGround.wave_rx
     readonly property bool waveLive: !widgetGalleryPreview && !!waveSample && waveSample.cards !== undefined
-    property int m_packet_loss_perc : (waveLive ? (waveSample.loss === undefined ? -1 : Math.round(waveSample.loss)) : previewTelemetry("_ohdSystemGround", "curr_rx_packet_loss_perc", _ohdSystemGround.curr_rx_packet_loss_perc))
+    property int m_packet_loss_perc : previewTelemetry("_ohdSystemGround", "curr_rx_packet_loss_perc", _ohdSystemGround.curr_rx_packet_loss_perc)
     function get_packet_loss_perc_warning_level(){
         if (m_packet_loss_perc>= settings.downlink_packet_loss_perc_warn) {
             return 2;
@@ -94,7 +94,7 @@ BaseWidget {
     readonly property int ethernetSpeed: _ohdSystemGround.ethernet_speed_mbit || _ohdSystemAir.ethernet_speed_mbit || 0
     function get_text_dbm(){
         if (ethernetLink) return ethernetSpeed > 0 ? String(ethernetSpeed) : qsTr("N/A")
-        var dbm=(waveLive ? (WaveHud.best(waveSample.cards, "rssi")) : previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi));
+        var dbm=previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi);
         if(dbm<=-127){
             return "N/A";
         }
@@ -333,7 +333,7 @@ BaseWidget {
             }
             Text {
                 //Layout.alignment: left
-                text: waveLive ? qsTr("FEC recovered %1").arg(waveSample.recovered) : qsTr("Fragments recovered: %1").arg(previewTelemetry("_cameraStreamModelPrimary", "count_fragments_recovered", _cameraStreamModelPrimary.count_fragments_recovered))
+                text: waveLive ? qsTr("FEC recovered %1").arg(_ohdSystemGround.link_fragments_recovered) : qsTr("Fragments recovered: %1").arg(previewTelemetry("_cameraStreamModelPrimary", "count_fragments_recovered", _cameraStreamModelPrimary.count_fragments_recovered))
                 color: "white"
                 font.bold: true
                 height: parent.height
@@ -547,7 +547,7 @@ BaseWidget {
             }
             // dBm and packets for card index 0
             Text {
-                visible: settings.downlink_show_dbm_and_packets_per_card  && (waveLive ? !!(waveSample.cards[0] && waveSample.cards[0].fresh) : previewTelemetry("_wifi_card_gnd0", "alive", _wifi_card_gnd0.alive))
+                visible: settings.downlink_show_dbm_and_packets_per_card  && previewTelemetry("_wifi_card_gnd0", "alive", _wifi_card_gnd0.alive)
                 text: text_for_card(0)
                 color: settings.color_text
                 verticalAlignment: Text.AlignVCenter
@@ -561,7 +561,7 @@ BaseWidget {
             }
             // dBm and packets for card index 1
             Text {
-                visible: settings.downlink_show_dbm_and_packets_per_card  && (waveLive ? !!(waveSample.cards[1] && waveSample.cards[1].fresh) : previewTelemetry("_wifi_card_gnd1", "alive", _wifi_card_gnd1.alive))
+                visible: settings.downlink_show_dbm_and_packets_per_card  && previewTelemetry("_wifi_card_gnd1", "alive", _wifi_card_gnd1.alive)
                 text: text_for_card(1)
                 color: settings.color_text
                 verticalAlignment: Text.AlignVCenter
@@ -575,7 +575,7 @@ BaseWidget {
             }
             // dBm and packets for card index 2
             Text {
-                visible: settings.downlink_show_dbm_and_packets_per_card && (waveLive ? !!(waveSample.cards[2] && waveSample.cards[2].fresh) : previewTelemetry("_wifi_card_gnd2", "alive", _wifi_card_gnd2.alive))
+                visible: settings.downlink_show_dbm_and_packets_per_card && previewTelemetry("_wifi_card_gnd2", "alive", _wifi_card_gnd2.alive)
                 text: text_for_card(2)
                 color: settings.color_text
                 verticalAlignment: Text.AlignVCenter
@@ -589,7 +589,7 @@ BaseWidget {
             }
             // dBm and packets for card index 3
             Text {
-                visible: settings.downlink_show_dbm_and_packets_per_card && (waveLive ? !!(waveSample.cards[3] && waveSample.cards[3].fresh) : previewTelemetry("_wifi_card_gnd3", "alive", _wifi_card_gnd3.alive))
+                visible: settings.downlink_show_dbm_and_packets_per_card && previewTelemetry("_wifi_card_gnd3", "alive", _wifi_card_gnd3.alive)
                 text: text_for_card(3)
                 color: settings.color_text
                 verticalAlignment: Text.AlignVCenter

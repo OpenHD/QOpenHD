@@ -3,18 +3,19 @@
 
 #include "../models/radio_status.h"
 #include <memory>
+#include <QVariantMap>
 #include <qobject.h>
 #include <qtimer.h>
 #include "util/lqutils_include.h"
 #include "../tutil/mavlink_include.h"
 
-// Stats unique per each connected (wifibroadcast) wfi card
+// Statistics for a single receiver adapter.
 // Air and Ground can each report up to four cards.
 class WiFiCard : public QObject
 {
     Q_OBJECT
     L_RO_PROP(bool,alive,set_alive,false)
-    L_RO_PROP(int,n_received_packets,set_n_received_packets,0)
+    L_RO_PROP(qint64,n_received_packets,set_n_received_packets,0)
     L_RO_PROP(int,curr_rx_rssi_dbm,set_curr_rx_rssi_dbm,-128)
     L_RO_PROP(int,packet_loss_perc,set_packet_loss_perc,-1)
     L_RO_PROP(bool,is_active_tx,set_is_active_tx,false)
@@ -68,7 +69,8 @@ public:
     static WiFiCard& instance_air();
     static WiFiCard& instance_air(int index);
     //
-    void process_mavlink(const RadioStatus::Card &msg);
+    void update_wave(const QVariantMap& row, bool newSession, bool canTransmit);
+    void process_mavlink(const RadioStatus::Card &msg, bool wave = false);
     // Decode CARD_TYPE_n parameters with the same names as live card statistics.
     Q_INVOKABLE QString cardTypeName(int type) const;
 

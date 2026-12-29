@@ -34,6 +34,10 @@ Item {
         function test_card() {
             compare(card.profile,"MCS 5 · 40 MHz")
             compare(card.activeCards,2)
+            card.transmitter = ({link_smart:1, link_parity:2})
+            compare(card.parity,2)
+            compare(card.smart,1)
+            card.transmitter = null
             compare(Hud.best(card.rows, "rssi"), -47)
             compare(Hud.best(card.rows, "snr"), 29.5)
             compare(Hud.best([{fresh:false,rssi:-24}], "rssi"), -128)

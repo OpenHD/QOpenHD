@@ -16,6 +16,22 @@ Ascent uses OHL1, with its own MCS, width and link quality. Update Ascent
 Air and Ground together. For all payloads see the
 [OpenHD link telemetry reference](https://github.com/OpenHD/OpenHD/blob/openhd-4.0/docs/mavlink-dialect.md).
 
+## Data path
+
+QOpenHD communicates exclusively with OpenHD over MAVLink. OpenHD owns
+the Wave service connection. The UI needs no Wave libraries or sockets.
+The system, adapter and camera models drive the existing HUD and status
+page. WVR1 supplies the Ground sample and WVT1 the selected Air profile.
+WVR1 recovery totals cover both cameras. They stay at link level to avoid
+counting the same recovery twice. Individual adapter observations can
+include duplicates and do not establish how many video packets arrived.
+
+OHLU link 1 carries the Air payload rate and separate camera categories
+1 and 2. The video widget shows those rates before FEC. Actual radio
+throughput, per-camera post-FEC losses and per-antenna RSSI cannot be
+deduced from these reports. A timeout clears the corresponding readings.
+Ascent reports continue through the independent OHL1 path.
+
 ## Verification
 
 Run the following on Linux with Qt 6 development packages installed and
@@ -33,3 +49,12 @@ python3 tests/run_link_page_layout_test.py --qt-bin "$(dirname "$(command -v qml
 The C++ fixtures cover a Ground capture with simulated adapters and a
 report from the Ascent Air encoder. Qt tests exercise the controls, failed
 writes, passive mode, stale samples and layout. Python is a test dependency.
+
+For a full desktop test, close other clients listening on UDP 14550 and run
+`tests/wave/test_replay.sh /absolute/path/to/QOpenHD` with the MAVLink
+headers submodule initialized. The test starts the app offscreen with
+temporary settings and sends synthetic OpenHD messages over localhost.
+It checks diversity, loss, aggregate recovery, MCS, width, parity and a
+30 Mbit/s payload split into two streams at 20 and 10 Mbit/s. It sends
+wrong-role and wrong-component messages, then stops sending and verifies
+that stale values disappear. These rates are test inputs.

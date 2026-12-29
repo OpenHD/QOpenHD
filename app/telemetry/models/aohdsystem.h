@@ -54,7 +54,10 @@ signals:
 public:
     // NOTE: I wrote this class before I knew about the lqutils macros, which is why they are used sparingly here
     //
-    // WB / Monitor mode link statistics, generic for both air and ground (incoming / outgoing)
+    // Wave recovery counts are station-wide, including both video streams.
+    L_RO_PROP(qint64,link_fragments_recovered,set_link_fragments_recovered,-1)
+    L_RO_PROP(int,link_parity,set_link_parity,-1)
+    L_RO_PROP(int,link_smart,set_link_smart,-1)
     L_RO_PROP(int,curr_rx_packet_loss_perc,set_curr_rx_packet_loss_perc,-1)
     L_RO_PROP(quint64,count_tx_inj_error_hint,set_count_tx_inj_error_hint,0)
     L_RO_PROP(quint64,count_tx_dropped_packets,set_count_tx_dropped_packets,0)
@@ -216,6 +219,8 @@ private:
      void process_openhd_core_status(const mavlink_openhd_core_status_t& msg);
      void process_openhd_power_status(const mavlink_openhd_power_status_t& msg);
      void process_openhd_microhard_status(const mavlink_openhd_microhard_status_t& msg);
+     void apply_wave_receiver(QVariantMap sample);
+     void clear_wave();
      void process_x0(const RadioStatus::Card& msg);
      void process_x1(const RadioStatus::Link& msg);
      void process_x2(const RadioStatus::Telemetry& msg);

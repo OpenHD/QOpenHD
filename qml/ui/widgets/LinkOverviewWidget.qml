@@ -32,9 +32,9 @@ BaseWidget {
     bw_background_color_identifier: "link_overview_widget_bg_color"
     bw_opacity_identifier: "link_overview_widget_opacity"
 
-    property int m_curr_mcs_index: waveLive ? (waveSample.mcs === undefined ? -1 : waveSample.mcs) : use_artosyn_quality && _ohdSystemGround.artosyn_debug_stats_available && _ohdSystemGround.artosyn_rx_mcs >= 0
+    property int m_curr_mcs_index: waveLive ? _ohdSystemGround.curr_mcs_index : use_artosyn_quality && _ohdSystemGround.artosyn_debug_stats_available && _ohdSystemGround.artosyn_rx_mcs >= 0
                                    ? _ohdSystemGround.artosyn_rx_mcs : previewTelemetry("_ohdSystemAir", "curr_mcs_index", _ohdSystemAir.curr_mcs_index)
-    property int m_channel_width_mhz: waveLive ? (waveSample.width || 0) : use_artosyn_quality && _ohdSystemAir.curr_channel_width_mhz <= 0
+    property int m_channel_width_mhz: waveLive ? _ohdSystemGround.curr_channel_width_mhz : use_artosyn_quality && _ohdSystemAir.curr_channel_width_mhz <= 0
                                       ? _ohdSystemGround.curr_channel_width_mhz : previewTelemetry("_ohdSystemAir", "curr_channel_width_mhz", _ohdSystemAir.curr_channel_width_mhz)
     readonly property bool artVideo: downlinkLive && _ohdSystemGround.received_link_bitrate_bps > 64000
     readonly property int artScore: Quality.artLink(artVideo, m_curr_mcs_index, m_channel_width_mhz, m_packet_loss_perc)
@@ -51,7 +51,7 @@ BaseWidget {
     property string m_rx_temperature_text: _ohdSystemGround.is_alive ? previewTelemetry("_ohdSystemGround", "radio_temperature_display_text", _ohdSystemGround.radio_temperature_display_text) : "N/A"
     readonly property var waveSample: _ohdSystemGround.wave_rx
     readonly property bool waveLive: !widgetGalleryPreview && !!waveSample && waveSample.cards !== undefined
-    property int m_packet_loss_perc: (waveLive ? (waveSample.loss === undefined ? -1 : Math.round(waveSample.loss)) : previewTelemetry("_ohdSystemGround", "curr_rx_packet_loss_perc", _ohdSystemGround.curr_rx_packet_loss_perc))
+    property int m_packet_loss_perc: previewTelemetry("_ohdSystemGround", "curr_rx_packet_loss_perc", _ohdSystemGround.curr_rx_packet_loss_perc)
     property bool use_calculated_quality: settings.downlink_calc_quality_enabled
     property bool use_artosyn_quality: previewTelemetry("_ohdSystemGround", "artosyn_link_detected", _ohdSystemGround.artosyn_link_detected)
     property real m_quality_raw: calculate_quality_raw()
@@ -149,7 +149,7 @@ BaseWidget {
     }
 
     function get_dbm_text() {
-        var dbm = (waveLive ? (WaveHud.best(waveSample.cards, "rssi")) : previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi));
+        var dbm = previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi);
         if (dbm <= -127) {
             return "N/A";
         }
@@ -223,7 +223,7 @@ BaseWidget {
         }
         if (use_artosyn_quality) return artScore
         if (!downlinkLive) return -1
-        var rssi = (waveLive ? (WaveHud.best(waveSample.cards, "rssi")) : previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi))
+        var rssi = previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi)
         var fec = previewTelemetry("_cameraStreamModelPrimary", "curr_fec_percentage", _cameraStreamModelPrimary.curr_fec_percentage)
         return Quality.estimate(m_curr_mcs_index, m_channel_width_mhz, rssi,
             m_best_snr_db, m_packet_loss_perc, fec, recentBlockLoss,
@@ -397,7 +397,7 @@ BaseWidget {
     }
 
     function get_text_dbm() {
-        var dbm = (waveLive ? (WaveHud.best(waveSample.cards, "rssi")) : previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi));
+        var dbm = previewTelemetry("_ohdSystemGround", "current_rx_rssi", _ohdSystemGround.current_rx_rssi);
         if (dbm <= -127) {
             return "N/A";
         }
@@ -688,7 +688,7 @@ BaseWidget {
                 Item {
                     width: parent.width
                     height: 28
-                    visible: (waveLive ? !!(waveSample.cards[0] && waveSample.cards[0].fresh) : previewTelemetry("_wifi_card_gnd0", "alive", _wifi_card_gnd0.alive))
+                    visible: previewTelemetry("_wifi_card_gnd0", "alive", _wifi_card_gnd0.alive)
                     Text {
                         text: text_for_card(0)
                         color: "white"
@@ -703,7 +703,7 @@ BaseWidget {
                 Item {
                     width: parent.width
                     height: 28
-                    visible: (waveLive ? !!(waveSample.cards[1] && waveSample.cards[1].fresh) : previewTelemetry("_wifi_card_gnd1", "alive", _wifi_card_gnd1.alive))
+                    visible: previewTelemetry("_wifi_card_gnd1", "alive", _wifi_card_gnd1.alive)
                     Text {
                         text: text_for_card(1)
                         color: "white"
@@ -718,7 +718,7 @@ BaseWidget {
                 Item {
                     width: parent.width
                     height: 28
-                    visible: (waveLive ? !!(waveSample.cards[2] && waveSample.cards[2].fresh) : previewTelemetry("_wifi_card_gnd2", "alive", _wifi_card_gnd2.alive))
+                    visible: previewTelemetry("_wifi_card_gnd2", "alive", _wifi_card_gnd2.alive)
                     Text {
                         text: text_for_card(2)
                         color: "white"
@@ -733,7 +733,7 @@ BaseWidget {
                 Item {
                     width: parent.width
                     height: 28
-                    visible: (waveLive ? !!(waveSample.cards[3] && waveSample.cards[3].fresh) : previewTelemetry("_wifi_card_gnd3", "alive", _wifi_card_gnd3.alive))
+                    visible: previewTelemetry("_wifi_card_gnd3", "alive", _wifi_card_gnd3.alive)
                     Text {
                         text: text_for_card(3)
                         color: "white"
@@ -783,6 +783,7 @@ BaseWidget {
                             Layout.fillWidth: true
                             spacing: 4
                             Text {
+                                visible: !waveLive
                                 text: qsTr("Blocks lost: %1").arg(previewTelemetry("_cameraStreamModelPrimary", "count_blocks_lost", _cameraStreamModelPrimary.count_blocks_lost))
                                 color: "white"
                                 font.bold: true
@@ -792,7 +793,7 @@ BaseWidget {
                                 wrapMode: Text.NoWrap
                             }
                             Text {
-                                text: qsTr("Fragments recovered: %1").arg(previewTelemetry("_cameraStreamModelPrimary", "count_fragments_recovered", _cameraStreamModelPrimary.count_fragments_recovered))
+                                text: waveLive ? qsTr("FEC recovered %1").arg(_ohdSystemGround.link_fragments_recovered) : qsTr("Fragments recovered: %1").arg(previewTelemetry("_cameraStreamModelPrimary", "count_fragments_recovered", _cameraStreamModelPrimary.count_fragments_recovered))
                                 color: "white"
                                 font.bold: true
                                 font.family: linkFont
