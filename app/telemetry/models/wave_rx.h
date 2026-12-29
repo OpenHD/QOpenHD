@@ -4,6 +4,25 @@
 #include <cstring>
 
 namespace WaveRx {
+inline QVariantMap diagnostics(const quint8* b, int size) {
+    const bool extended = size == 56 && !std::memcmp(b, "WVD2", 4);
+    if ((!extended && (size != 44 || std::memcmp(b, "WVD1", 4))) || !b[4] || b[6] > 1 || b[7] ||
+        !(b[8] | b[9]) || b[9] > 15) return {};
+    auto u32 = [b](int at) { return qFromLittleEndian<quint32>(b + at); };
+    QVariantMap result{{"channel", b[4]}, {"power", b[5]}, {"passive", bool(b[6])},
+            {"profiles", qFromLittleEndian<quint16>(b + 8)},
+            {"receivers", qFromLittleEndian<quint16>(b + 10)},
+            {"submitted", u32(12)}, {"busy", u32(16)}, {"expired", u32(20)},
+            {"driver", u32(24)}, {"other", u32(28)}, {"rxDrops", u32(32)},
+            {"usbFailed", u32(36)}, {"inflight", u32(40)}};
+    if (extended) {
+        result.insert("appRejected", u32(44));
+        result.insert("videoExpired", u32(48));
+        result.insert("videoCongested", u32(52));
+    }
+    return result;
+}
+
 inline QVariantMap decode(const quint8* b, int size) {
     if (size != 56 || std::memcmp(b, "WVR1", 4) != 0) return {};
     auto u32 = [b](int at) { return qFromLittleEndian<quint32>(b + at); };

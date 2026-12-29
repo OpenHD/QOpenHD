@@ -2,6 +2,21 @@
 #include "../../app/telemetry/models/wave_rx.h"
 #include <cassert>
 int main() {
+    quint8 diagnostic[44] = {'W', 'V', 'D', '1', 149, 10, 0, 0, 255, 15, 3};
+    diagnostic[33] = 1;
+    diagnostic[36] = 4;
+    auto d = WaveRx::diagnostics(diagnostic, 44);
+    assert(d["channel"].toInt() == 149 && d["receivers"].toInt() == 3);
+    assert(d["rxDrops"].toUInt() == 256 && d["usbFailed"].toUInt() == 4);
+    assert(WaveRx::diagnostics(diagnostic, 43).isEmpty());
+    diagnostic[9] = 16;
+    assert(WaveRx::diagnostics(diagnostic, 44).isEmpty());
+    quint8 extended[56] = {'W', 'V', 'D', '2', 149, 10, 0, 0, 63};
+    extended[49] = 1;
+    extended[52] = 9;
+    auto counters = WaveRx::diagnostics(extended, 56);
+    assert(counters["videoExpired"].toUInt() == 256 && counters["videoCongested"].toUInt() == 9);
+    assert(WaveRx::diagnostics(extended, 44).isEmpty());
     // Captured DATA96 payload from two simulated adapters and one recovered fragment.
     auto data = QByteArray::fromHex("5756523101000000000000000100000001000000010000000000000003463c0002000000010000000100000003463c00030000005938950e");
     auto p = reinterpret_cast<quint8*>(data.data());

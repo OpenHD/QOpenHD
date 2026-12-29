@@ -10,6 +10,22 @@ Rectangle {
     property int cardIndex: -1
     property bool keyboardSelected: false
     property var sample: ({})
+    property var receiver
+    function radioLine(name, d) {
+        if (!d || !d.channel) return ""
+        var parts = [name + " · " + qsTr("CH %1").arg(d.channel)]
+        if (d.appRejected) parts.push(qsTr("OpenHD rejected %1").arg(d.appRejected))
+        if (d.videoExpired) parts.push(qsTr("Video expired %1").arg(d.videoExpired))
+        if (d.videoCongested) parts.push(qsTr("Video congestion %1").arg(d.videoCongested))
+        if (d.busy) parts.push(qsTr("TX busy %1").arg(d.busy))
+        if (d.expired) parts.push(qsTr("TX expired %1").arg(d.expired))
+        if (d.driver) parts.push(qsTr("Driver errors %1").arg(d.driver))
+        if (d.other) parts.push(qsTr("Other TX errors %1").arg(d.other))
+        if (d.rxDrops) parts.push(qsTr("Local RX drops %1").arg(d.rxDrops))
+        // USB failures can overlap driver errors. Never sum them.
+        if (d.usbFailed) parts.push(qsTr("USB errors %1").arg(d.usbFailed))
+        return parts.join(" · ")
+    }
     property var transmitter
     property var air
     property var ground
@@ -119,6 +135,18 @@ Rectangle {
             }
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: root.edge }
+        Repeater {
+            model: [root.radioLine(qsTr("Air"), root.transmitter && root.transmitter.wave_radio),
+                    root.radioLine(qsTr("Ground"), root.receiver && root.receiver.wave_radio)]
+            Text {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: modelData
+                wrapMode: Text.Wrap
+                color: root.muted
+                font.pixelSize: Typography.helper
+            }
+        }
         Text {
             visible: !root.live || !root.activeCards
             text: !root.live ? qsTr("Waiting for Ground telemetry") : qsTr("No recent radio packets")

@@ -28,4 +28,6 @@ sleep 10
 grep telemetry-model-v1 "$tmp/log"
 grep -Eq 'ground_rssi= -45 ground_loss= 1 ground_fec= 39 air_mcs= 5 air_width= 40 air_parity= 2 air_bps= 30000000 video1_bps= 20000000 video2_bps= 10000000' "$tmp/log"
 grep telemetry-model-v1 "$tmp/log" | tail -1 | grep -q 'ground_rssi= -128 ground_loss= -1 ground_fec= -1 air_mcs= -1 air_width= -1 air_parity= -1 air_bps= -1 video1_bps= 0 video2_bps= 0'
+grep -q 'ground_rx_drops= 7 air_tx_busy= 3' "$tmp/log"
+grep telemetry-model-v1 "$tmp/log" | tail -1 | grep -q 'ground_rx_drops= -1 air_tx_busy= -1'
 if grep -E 'TypeError|ReferenceError|failed to load component' "$tmp/log"; then exit 1; fi

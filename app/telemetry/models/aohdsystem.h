@@ -38,6 +38,8 @@ public:
     // Returns true if the passed message was processed (known message id), false otherwise
     bool process_message(const mavlink_message_t& msg);
 public: // public for QT
+    Q_PROPERTY(QVariantMap wave_radio READ wave_radio NOTIFY wave_radio_changed)
+    QVariantMap wave_radio() const { return m_wave_radio; }
     Q_PROPERTY(QVariantMap wave_rx READ wave_rx NOTIFY wave_rx_changed)
     QVariantMap wave_rx() const { return m_wave_rx; }
     Q_PROPERTY(QVariantList link_usage READ link_usage NOTIFY link_usage_changed)
@@ -48,6 +50,7 @@ public: // public for QT
     int ethernet_speed_mbit() const;
     void setSimulationLinkUsage(const QVariantList& usage) { m_link_usage=usage; emit link_usage_changed(); }
 signals:
+    void wave_radio_changed();
     void wave_rx_changed();
     void link_usage_changed();
     void primary_detections_changed();
@@ -236,6 +239,8 @@ private:
      QVariantMap m_primary_detections;
      QTimer* m_detection_expiry = nullptr;
      quint32 m_detection_sequence = 0;
+     QVariantMap m_wave_radio;
+     std::chrono::steady_clock::time_point m_radio_received{};
      QVariantMap m_wave_rx;
      std::chrono::steady_clock::time_point m_wave_received{};
      QVariantList m_link_usage;

@@ -245,6 +245,16 @@ bool AOHDSystem::process_message(const mavlink_message_t &msg)
             }
             if (msg.compid == MAV_COMP_ID_ONBOARD_COMPUTER && parsed.type == 0x57) {
                 const auto b = parsed.data;
+                auto radio = WaveRx::diagnostics(b, parsed.len);
+                if (!radio.isEmpty()) {
+                    m_radio_received = std::chrono::steady_clock::now();
+                    if (radio != m_wave_radio) {
+                        m_wave_radio = std::move(radio);
+                        emit wave_radio_changed();
+                    }
+                    consumed = true;
+                    break;
+                }
                 WaveRx::Transmitter tx{};
                 if (m_is_air && WaveRx::decodeTx(b, parsed.len, tx)) {
                     m_wave_received = std::chrono::steady_clock::now();
@@ -1023,6 +1033,11 @@ void AOHDSystem::update_alive()
             set_artosyn_rx_rate_kbits(-1);
             set_artosyn_tx_phy_rate_mbps(-1);
         }
+    }
+    if (!m_wave_radio.isEmpty() &&
+        std::chrono::steady_clock::now() - m_radio_received > std::chrono::milliseconds(2500)) {
+        m_wave_radio.clear();
+        emit wave_radio_changed();
     }
     if (m_wave_received != std::chrono::steady_clock::time_point{} &&
         std::chrono::steady_clock::now() - m_wave_received > std::chrono::milliseconds(1250))

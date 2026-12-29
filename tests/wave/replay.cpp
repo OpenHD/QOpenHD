@@ -53,6 +53,24 @@ int main() {
         send(100, rx);
         send(101, tx);
         send(101, usage);
+        if (i % 5 == 0) {
+            mavlink_data96_t radio{};
+            radio.type = 0x57;
+            radio.len = 44;
+            std::memcpy(radio.data, "WVD1", 4);
+            radio.data[4] = 149;
+            radio.data[8] = 63;
+            radio.data[32] = 7;
+            send(100, radio);
+            radio.data[32] = 0;
+            radio.len = 56;
+            radio.data[3] = '2';
+            radio.data[52] = 9;
+            radio.data[16] = 3;
+            send(101, radio);
+            radio.data[16] = 99;
+            send(101, radio, 100);
+        }
         auto wrong = rx;
         wrong.data[45] = 100;
         send(100, wrong, 100);

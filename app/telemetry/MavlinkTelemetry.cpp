@@ -47,6 +47,8 @@ MavlinkTelemetry::MavlinkTelemetry(QObject *parent):QObject(parent)
                 << "air_bps=" << air.sent_link_bitrate_bps()
                 << "video1_bps=" << CameraStreamModel::instance(0).curr_video_link_calculated_bitrate_bps()
                 << "video2_bps=" << CameraStreamModel::instance(1).curr_video_link_calculated_bitrate_bps()
+                << "ground_rx_drops=" << ground.wave_radio().value("rxDrops", -1).toLongLong()
+                << "air_tx_busy=" << air.wave_radio().value("busy", -1).toLongLong()
                 << "air_alive=" << air.is_alive() << "air_rssi=" << air.current_rx_rssi();
         m_diagnostic_max_delivery_ms = 0;
     });

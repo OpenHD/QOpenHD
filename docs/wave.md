@@ -58,3 +58,14 @@ It checks diversity, loss, aggregate recovery, MCS, width, parity and a
 30 Mbit/s payload split into two streams at 20 and 10 Mbit/s. It sends
 wrong-role and wrong-component messages, then stops sending and verifies
 that stale values disappear. These rates are test inputs.
+
+
+## Local diagnostics
+
+OpenHD sends WVD1 (44 bytes) or WVD2 (56 bytes) via DATA96 type 0x57,
+component 191. The Wave card shows Air and Ground separately, including
+the channel and any nonzero local errors. WVD2 includes application
+rejections, expired video and video congestion. These are session counters.
+USB and driver errors can overlap. They are never added to radio loss.
+Each system clears its diagnostics after 2.5 seconds without a valid update.
+The UDP replay checks both systems and rejects an unrelated component.
