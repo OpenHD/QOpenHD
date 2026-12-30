@@ -13,7 +13,12 @@ Window {
     contentOrientation: nativeVideo ? Qt.PrimaryOrientation : flightContent.item && flightContent.item.screenRotation !== 0
                         ? Qt.LandscapeOrientation : Qt.PortraitOrientation
     readonly property bool hudReady: flightContent.item !== null && flightContent.item.hudReady
-    readonly property bool videoFinished: videoSplash.item !== null && videoSplash.item.finished
+    // Clear the parent before synchronous HUD creation so live Wayland
+    // buffers remain visible even if the stream starts during UI loading.
+    readonly property bool rockchipVideo: typeof QOPENHD_ENABLE_ROCKCHIP_VIDEO !== "undefined" && QOPENHD_ENABLE_ROCKCHIP_VIDEO
+    property bool liveVideoReady: false
+    readonly property bool videoFinished: liveVideoReady || (videoSplash.item !== null && videoSplash.item.finished)
+    readonly property bool revealVideo: rockchipVideo && videoFinished
     property bool hudPresented: false
     property int heldFrameCount: 0
     property int preparedHudFrameCount: 0
@@ -27,7 +32,7 @@ Window {
             else
                 startupWindow.update()
         } else if (hudReady && !hudPresented) {
-            // Prepare the HUD's graphics while the final movie frame covers it.
+            // Prepare the HUD's graphics before the final handover.
             preparedHudFrameCount++
             if (preparedHudFrameCount >= 2)
                 hudPresented = true
@@ -50,14 +55,14 @@ Window {
         anchors.fill: parent
         z: 10001
         active: false
-        visible: !startupWindow.hudPresented
+        visible: !startupWindow.revealVideo && !startupWindow.hudPresented
         source: startupWindow.nativeVideo ? "BootVideoNxp.qml" : "BootVideo.qml"
         onVisibleChanged: if (!visible && item) item.running = false
     }
     BootSplash {
         anchors.fill: parent
         z: 10000
-        visible: !flightContent.item || !flightContent.item.hudReady
+        visible: failed || (!startupWindow.revealVideo && !startupWindow.hudReady)
         failed: flightContent.status === Loader.Error || (flightContent.item && flightContent.item.hudFailed)
     }
 }

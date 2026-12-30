@@ -23,6 +23,26 @@ all VCL slices of a picture stay together. AFBC, tiled, 10-bit and interlaced
 output are rejected. The decoder checks fd, layout and storage extents before
 presentation.
 
+## First picture on Wayland
+
+The presenter asks Qt to commit its parent on setup and on layout changes.
+The one-second configuration and statistics poll no longer gates startup.
+On Rockchip a transparent 1×1 ARGB buffer maps the subsurface before HUD
+construction. This setup buffer has no video timestamp or presentation
+counter. If shared memory is unavailable, the first real buffer triggers
+the parent commit through Qt.
+
+The first live commit can end the startup movie early. At movie completion
+the window also clears the splash before loading the HUD, so a stream
+starting during that work can show through. Without a stream, the background
+may be blank during HUD construction. UI load failures still show an error.
+
+For a regression run, start the same 1080p60 RTP capture before, during and
+after HUD construction. Check the first **complete picture to presentation**
+interval separately from the gaps between later frames. Confirm the HUD
+loaded in each process. The offscreen Qt test covers the handover states.
+Only a compositor test exercises subsurface mapping and actual presentation.
+
 ## Live recovery and display timing
 
 The native Rockchip H.264 receiver accepts the standalone recovery-point SEI

@@ -53,7 +53,7 @@ NxpVideoController::~NxpVideoController() { input_.reset(); presenter_.reset(); 
 bool NxpVideoController::eventFilter(QObject* object, QEvent* event) {
     if (object == window_ && event->type() == QEvent::PlatformSurface &&
         static_cast<QPlatformSurfaceEvent*>(event)->surfaceEventType() == QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed) {
-        input_.reset(); presenter_.reset(); config_.clear(); parentUpdateRequested_ = false;
+        input_.reset(); presenter_.reset(); config_.clear();
     }
     return QObject::eventFilter(object, event);
 }
@@ -68,7 +68,25 @@ void NxpVideoController::refresh() {
         auto display = static_cast<wl_display*>(native->nativeResourceForIntegration("wl_display"));
         auto surface = static_cast<wl_surface*>(native->nativeResourceForWindow("surface", window_));
         if (!display || !surface) return; // Window has not been exposed yet.
-        presenter_ = std::make_unique<nxp::WaylandVideo>(display, surface);
+        presenter_ = std::make_unique<nxp::WaylandVideo>(display, surface, [this, surface] {
+            // Stacking and position are double-buffered on the parent. Queue
+            // only setup and layout changes on its Qt thread. The video thread
+            // can keep presenting even when the HUD is busy.
+            QMetaObject::invokeMethod(this, [this, surface] {
+                if (!window_ || !presenter_ || presenter_->state != 1) return;
+                auto native = nativeInterface();
+                if (native->nativeResourceForWindow("surface", window_) != surface) return;
+                auto display = static_cast<wl_display*>(native->nativeResourceForIntegration("wl_display"));
+                if (!display) return;
+                wl_surface_commit(surface);
+                wl_display_flush(display);
+                if (!input_) refresh();
+#ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
+                if (presenter_->committed.load() > 0) window_->setProperty("liveVideoReady", true);
+#endif
+                window_->update();
+            }, Qt::QueuedConnection);
+        });
     }
     auto settings = QOpenHDVideoHelper::read_config_from_settings();
     if (presenter_->state < 0) {
@@ -77,18 +95,6 @@ void NxpVideoController::refresh() {
         return;
     }
     if (presenter_->state == 0) return;
-    if (!parentUpdateRequested_ && presenter_->committed.load() > 0) {
-        // Subsurface stacking/position is applied by a parent wl_surface commit,
-        // even for a desynchronized child. QQuickWindow::update() may be elided
-        // when the static HUD has no scene-graph damage, leaving video unmapped.
-        // This timer runs on Qt's GUI thread, alongside its Wayland surface use.
-        auto native = nativeInterface();
-        auto surface = static_cast<wl_surface*>(native->nativeResourceForWindow("surface", window_));
-        if (!surface) return;
-        wl_surface_commit(surface);
-        wl_display_flush(static_cast<wl_display*>(native->nativeResourceForIntegration("wl_display")));
-        window_->update(); parentUpdateRequested_ = true;
-    }
     if (input_) {
         auto& stats = DecodingStatistcs::instance();
         const auto now = nxp::monotonicUs();

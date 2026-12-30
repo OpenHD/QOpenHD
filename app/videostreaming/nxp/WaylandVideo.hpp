@@ -1,5 +1,6 @@
 #pragma once
 #include "DecodedFrame.hpp"
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <atomic>
@@ -12,7 +13,7 @@ namespace nxp {
 // update(), scenegraph rendering, or a parent wl_surface.commit.
 class WaylandVideo {
 public:
-    WaylandVideo(wl_display* display, wl_surface* parent);
+    WaylandVideo(wl_display* display, wl_surface* parent, std::function<void()> notifyParent);
     ~WaylandVideo();
     void submit(std::shared_ptr<DecodedFrame> frame);
     void resize(int width, int height, bool stretch, int rotation);
@@ -30,7 +31,7 @@ public:
     std::atomic<bool> hasPresentationFeedback{false};
     std::atomic<int> state{0}; // 0: connecting, 1: ready, -1: failed
 private:
-    void run(wl_display* display, wl_surface* parent);
+    void run(wl_display* display, wl_surface* parent, const std::function<void()>& notifyParent);
     std::mutex mutex_;
     std::mutex timingMutex_;
     Timing timing_;

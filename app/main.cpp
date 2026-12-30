@@ -523,6 +523,9 @@ int main(int argc, char *argv[]) {
     // The permanent startup window selects native Hantro movie playback before
     // the other models and platform context properties have been initialized.
     engine.rootContext()->setContextProperty("QOPENHD_ENABLE_NXP_VIDEO", true);
+#ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
+    engine.rootContext()->setContextProperty("QOPENHD_ENABLE_ROCKCHIP_VIDEO", true);
+#endif
 #endif
     if (earlyBootSplash) {
         // Create the permanent startup window before fonts and telemetry models.

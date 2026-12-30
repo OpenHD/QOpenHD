@@ -29,7 +29,6 @@ private:
     std::unique_ptr<nxp::WaylandVideo> presenter_;
     std::unique_ptr<nxp::UdpVideo> input_;
     QString config_;
-    bool parentUpdateRequested_ = false;
     uint64_t lastPictureCount_ = 0;
     uint64_t lastRxSampleUs_ = 0;
 };

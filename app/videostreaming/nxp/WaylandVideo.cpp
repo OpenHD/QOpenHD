@@ -6,6 +6,9 @@
 #include <wayland-client.h>
 #include <drm_fourcc.h>
 #include <sys/eventfd.h>
+#ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
+#include <sys/mman.h>
+#endif
 #include <unistd.h>
 #include <poll.h>
 #include <algorithm>
@@ -75,6 +78,9 @@ void clockId(void* data, wp_presentation*, uint32_t id) {
 const wp_presentation_listener presentationListener{clockId};
 struct Globals {
     wl_compositor* compositor = nullptr;
+#ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
+    wl_shm* shm = nullptr;
+#endif
     wl_subcompositor* subcompositor = nullptr;
     zwp_linux_dmabuf_v1* dmabuf = nullptr;
     wp_viewporter* viewporter = nullptr;
@@ -91,6 +97,10 @@ void global(void* data, wl_registry* registry, uint32_t id, const char* name, ui
     auto& g = *static_cast<Globals*>(data);
     if (!std::strcmp(name, "wl_compositor"))
         g.compositor = static_cast<wl_compositor*>(wl_registry_bind(registry, id, &wl_compositor_interface, std::min(version, 4u)));
+#ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
+    else if (!std::strcmp(name, "wl_shm"))
+        g.shm = static_cast<wl_shm*>(wl_registry_bind(registry, id, &wl_shm_interface, 1));
+#endif
     else if (!std::strcmp(name, "wl_subcompositor"))
         g.subcompositor = static_cast<wl_subcompositor*>(wl_registry_bind(registry, id, &wl_subcompositor_interface, 1));
     else if (!std::strcmp(name, "wp_viewporter"))
@@ -104,13 +114,33 @@ void global(void* data, wl_registry* registry, uint32_t id, const char* name, ui
         zwp_linux_dmabuf_v1_add_listener(g.dmabuf, &dmaListener, &g);
     }
 }
+#ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
+// Map the child before Qt starts constructing the HUD. Weston can then
+// repaint the first live buffer without waiting for another parent commit.
+// A zero-filled ARGB pixel is transparent and never counts as video.
+void mapTransparentPixel(wl_shm* shm, wl_surface* surface) {
+    if (!shm) return;
+    const int fd = memfd_create("qopenhd-startup", MFD_CLOEXEC);
+    if (fd < 0) return;
+    auto pool = ftruncate(fd, 4) == 0 ? wl_shm_create_pool(shm, fd, 4) : nullptr;
+    close(fd);
+    if (!pool) return;
+    auto pixel = wl_shm_pool_create_buffer(pool, 0, 1, 1, 4, WL_SHM_FORMAT_ARGB8888);
+    wl_shm_pool_destroy(pool);
+    if (!pixel) return;
+    wl_surface_attach(surface, pixel, 0, 0);
+    wl_surface_damage(surface, 0, 0, 1, 1);
+    wl_surface_commit(surface);
+    wl_buffer_destroy(pixel);
+}
+#endif
 void removed(void*, wl_registry*, uint32_t) {}
 const wl_registry_listener registryListener{global, removed};
 }
-WaylandVideo::WaylandVideo(wl_display* display, wl_surface* parent) {
+WaylandVideo::WaylandVideo(wl_display* display, wl_surface* parent, std::function<void()> notifyParent) {
     wake_ = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     if (wake_ < 0) throw std::runtime_error("video eventfd failed");
-    try { thread_ = std::thread([=] { run(display, parent); }); }
+    try { thread_ = std::thread([this, display, parent, notifyParent] { run(display, parent, notifyParent); }); }
     catch (...) { close(wake_); throw; }
 }
 WaylandVideo::~WaylandVideo() {
@@ -147,7 +177,7 @@ WaylandVideo::Timing WaylandVideo::takeTiming() {
     timing_ = {};
     return sample;
 }
-void WaylandVideo::run(wl_display* display, wl_surface* parent) {
+void WaylandVideo::run(wl_display* display, wl_surface* parent, const std::function<void()>& notifyParent) {
     Globals g;
     auto queue = wl_display_create_queue(display);
     auto wrapper = static_cast<wl_display*>(wl_proxy_create_wrapper(display));
@@ -182,8 +212,12 @@ void WaylandVideo::run(wl_display* display, wl_surface* parent) {
         auto region = wl_compositor_create_region(g.compositor);
         wl_surface_set_input_region(surface, region); wl_region_destroy(region);
         std::fprintf(stderr, "Native video: independent desynchronized DMA-BUF subsurface ready\n");
-        state = 1;
+#ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
+        mapTransparentPixel(g.shm, surface);
+#endif
         hasPresentationFeedback = g.presentation != nullptr;
+        state = 1;
+        notifyParent();
         while (!stop_) {
             if (wl_display_dispatch_queue_pending(display, queue) < 0) break;
             for (auto i = buffers.begin(); i != buffers.end();) {
@@ -238,7 +272,8 @@ void WaylandVideo::run(wl_display* display, wl_surface* parent) {
                 const std::array<int, 9> layout{transform, sourceX, sourceY, sourceW, sourceH, dw, dh, x, y};
                 // Wayland retains layout state across commits. A new picture
                 // normally changes only the buffer, damage and timestamps.
-                if (layout != appliedLayout) {
+                const bool layoutChanged = layout != appliedLayout;
+                if (layoutChanged) {
                     wl_surface_set_buffer_transform(surface, transform);
                     wp_viewport_set_source(viewport, sourceX, sourceY, sourceW, sourceH);
                     wp_viewport_set_destination(viewport, dw, dh);
@@ -270,6 +305,7 @@ void WaylandVideo::run(wl_display* display, wl_surface* parent) {
 #endif
                 wl_surface_commit(surface);
                 buffers.push_back(std::move(buffer)); ++committed;
+                if (layoutChanged) notifyParent();
             }
             // Use libwayland's multi-reader protocol alongside Qt's event reader.
             while (wl_display_prepare_read_queue(display, queue) != 0)
@@ -303,6 +339,9 @@ void WaylandVideo::run(wl_display* display, wl_surface* parent) {
     if (g.viewporter) wp_viewporter_destroy(g.viewporter);
     if (g.dmabuf) zwp_linux_dmabuf_v1_destroy(g.dmabuf);
     if (g.subcompositor) wl_subcompositor_destroy(g.subcompositor);
+#ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
+    if (g.shm) wl_shm_destroy(g.shm);
+#endif
     if (g.compositor) wl_compositor_destroy(g.compositor);
     wl_registry_destroy(registry); wl_display_flush(display); wl_event_queue_destroy(queue);
 }
