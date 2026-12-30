@@ -9,6 +9,85 @@ static Bytes packet(uint16_t seq, uint32_t ts, bool marker, Bytes payload, uint3
     p.insert(p.end(),payload.begin(),payload.end()); return p;
 }
 int main() {
+    {
+        // The Rockchip live path can join a sliced stream without seeing
+        // any IDR. Verify the MPP 9-picture recovery SEI observed on Air.
+        const Bytes recovery={6,6,2,0x13,0x10};
+        const Bytes begin={0x7c,0x81,0x80}, end={0x7c,0x41,0x11};
+        const Bytes delta={0x41,0x80};
+        std::vector<std::optional<unsigned>> points;
+        nxp::RtpAccessUnit r(false,[&](Bytes,bool key){
+            assert(!key);
+            points.push_back(r.recoveryFrames());
+        },true);
+        auto push=[&](uint16_t seq,uint32_t ts,bool mark,Bytes payload,uint32_t source=1) {
+            auto p=packet(seq,ts,mark,std::move(payload),source); r.push(p.data(),p.size());
+        };
+        push(1,1,true,delta); assert(points.empty());
+        push(2,2,false,recovery);
+        push(3,2,false,begin);
+        push(4,2,false,end);
+        push(5,2,true,{0x41,0x40}); // second slice
+        assert(points.size()==1 && points.back()==8);
+        push(6,3,false,begin);
+        push(8,4,true,delta); // lost end of previous picture
+        assert(points.size()==2 && !points.back());
+        push(9,5,false,begin);
+        push(11,5,true,end); // incomplete slice
+        push(13,6,true,{0x41,0x40}); // lost start of this picture
+        assert(points.size()==2);
+        push(14,7,true,delta);
+        assert(points.size()==3);
+        for(unsigned i=0;i<18;++i) push(15+i,8+i,true,delta);
+        push(34,26,true,delta); // stale refresh indication
+        assert(points.size()==21);
+        push(35,27,false,recovery);
+        push(36,27,true,delta);
+        assert(points.size()==22 && points.back()==8);
+        push(1,1,true,delta,2); // source change invalidates the old cadence
+        assert(points.size()==22);
+    }
+    for (const Bytes& sei : std::vector<Bytes>{{6}, {6,6,3,0x13,0x10}, {6,6,1,0},
+            {6,6,2,0x13,0x90}, {6,6,2,0x12,0x10}, {6,5,2,0x13,0x10}, {6,6,2,0x13,0x10,1}}) {
+        nxp::RtpAccessUnit r(false,[](Bytes,bool){assert(false);},true);
+        auto p=packet(1,1,false,sei);
+        r.push(p.data(),p.size());
+        p=packet(2,1,true,{0x41,0x80});
+        r.push(p.data(),p.size());
+    }
+    {
+        std::vector<bool> keys;
+        nxp::RtpAccessUnit r(false,[&](Bytes,bool key){keys.push_back(key);});
+        auto push=[&](uint16_t seq,uint32_t ts,bool mark,Bytes payload) {
+            auto p=packet(seq,ts,mark,std::move(payload)); r.push(p.data(),p.size());
+        };
+        const Bytes key={0x65,0x80}, delta={0x41,0x80}, partial={0x7c,0x81,0x80};
+        push(65533,1,true,key);
+        push(65534,2,false,partial);
+        push(0,3,true,key); // missing marker immediately before IDR, sequence wrap
+        assert(keys.size()==2 && keys.back());
+        push(1,4,false,partial);
+        push(3,5,false,{24,0,2,0x67,1,0,2,0x68,1}); // aggregated SPS/PPS
+        push(4,5,false,{0x7c,0x85,0x80});
+        assert(keys.size()==2);
+        push(5,5,true,{0x7c,0x45,0x44});
+        assert(keys.size()==3 && keys.back());
+        push(6,6,false,partial);
+        push(8,7,true,delta); // predictive picture after a lost reference
+        push(9,8,false,partial);
+        push(11,9,false,{0x7c,0x85,0x40}); // second slice only
+        push(12,9,true,{0x7c,0x45,0x44});
+        push(13,10,false,partial);
+        push(15,11,false,{0x7c,0x85,0x80});
+        push(17,11,true,{0x7c,0x45,0x44}); // another gap within the IDR
+        push(18,12,false,partial);
+        push(20,13,true,{0x65}); // missing slice header
+        push(22,14,true,key); // gap with no evidence of a lost tail
+        assert(keys.size()==3);
+        push(23,15,true,key);
+        push(24,16,true,delta);
+        assert(keys.size()==5 && !keys.back());
+    }
     for(bool hevc: {false,true}) {
         std::vector<Bytes> out;
         nxp::RtpAccessUnit r(hevc,[&](Bytes bytes,bool){out.push_back(std::move(bytes));});

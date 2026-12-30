@@ -56,7 +56,7 @@ void presented(void* data, struct wp_presentation_feedback* proxy, uint32_t seco
         feedback.decodedUs <= timestamp) {
         feedback.video->addTiming(feedback.decodeStartUs - feedback.receivedUs,
                                   feedback.decodedUs - feedback.decodeStartUs,
-                                  timestamp - feedback.decodedUs);
+                                  timestamp - feedback.decodedUs, timestamp);
     }
     ++feedback.video->presented;
     feedback.video->totalPresentUs += elapsed;
@@ -129,8 +129,13 @@ void WaylandVideo::submit(std::shared_ptr<DecodedFrame> frame) {
     }
     uint64_t one = 1; (void)write(wake_, &one, sizeof(one));
 }
-void WaylandVideo::addTiming(uint64_t queueUs, uint64_t decodeUs, uint64_t renderUs) {
+void WaylandVideo::addTiming(uint64_t queueUs, uint64_t decodeUs, uint64_t renderUs, uint64_t presentedUs) {
     std::lock_guard<std::mutex> lock(timingMutex_);
+    // Keep the previous presentation across stats windows, including windows
+    // with no video. A stalled picture would otherwise hide its own gap.
+    if (lastPresentedUs_ && presentedUs > lastPresentedUs_)
+        timing_.maxGapUs = std::max(timing_.maxGapUs, presentedUs - lastPresentedUs_);
+    lastPresentedUs_ = std::max(lastPresentedUs_, presentedUs);
     ++timing_.samples;
     timing_.queueUs += queueUs;
     timing_.decodeUs += decodeUs;

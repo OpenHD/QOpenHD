@@ -130,13 +130,15 @@ void NxpVideoController::refresh() {
                        << "presented" << shown << "superseded" << presenter_->replaced.load()
                        << "compositor-discarded" << presenter_->discarded.load()
                        << "mean-complete-AU-to-feedback-us" << (shown ? presenter_->totalPresentUs.load()/shown : 0)
-                       << "max-us" << presenter_->maxPresentUs.load();
+                       << "max-us" << presenter_->maxPresentUs.load()
+                       << "damaged" << input_->damaged.load();
             if (timing.samples) {
                 qWarning() << "Native RX ms queue" << stage(timing.queueUs)
                            << "decode" << stage(timing.decodeUs)
                            << "render" << stage(timing.renderUs)
                            << "total" << stage(timing.queueUs + timing.decodeUs + timing.renderUs)
-                           << "presented samples" << timing.samples;
+                           << "presented samples" << timing.samples
+                           << "max-presentation-gap-us" << timing.maxGapUs;
             }
         }
     }

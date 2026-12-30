@@ -16,6 +16,7 @@ struct DecodedFrame {
     uint64_t receivedUs = 0;
     uint64_t decodeStartUs = 0;
     uint64_t decodedUs = 0;
+    bool damaged = false;
     std::function<void()> release;
     DecodedFrame() = default;
     DecodedFrame(const DecodedFrame&) = delete;

@@ -107,12 +107,18 @@ void MppDecoder::poll(const Output& output) {
         if (mpp_frame_get_eos(f)) eos_ = true;
         auto buffer = mpp_frame_get_buffer(f);
         if (!buffer) continue;
-        if (mpp_frame_get_errinfo(f) || mpp_frame_get_discard(f))
-            throw std::runtime_error("MPP corrupt frame; reacquire keyframe");
+        const bool damaged = mpp_frame_get_errinfo(f) != 0;
+        const bool discard = mpp_frame_get_discard(f) != 0;
+        if (reorder_ && (damaged || discard))
+            throw std::runtime_error("MPP corrupt movie frame");
+        // A live decoder can conceal missing references as the refresh
+        // sweep progresses. Keep the DPB and still validate every layout.
+        if (discard) continue;
         const auto fmt = mpp_frame_get_fmt(f);
         if (fmt != MPP_FMT_YUV420SP || (mpp_frame_get_mode(f) & MPP_FRAME_FLAG_PAIRED_FIELD))
             throw std::runtime_error("MPP requires progressive linear 8-bit NV12");
         auto decoded = std::make_shared<DecodedFrame>();
+        decoded->damaged = damaged;
         decoded->width = mpp_frame_get_width(f); decoded->height = mpp_frame_get_height(f);
         decoded->paddedWidth = mpp_frame_get_hor_stride(f); decoded->paddedHeight = mpp_frame_get_ver_stride(f);
         decoded->yStride = decoded->uvStride = decoded->paddedWidth;

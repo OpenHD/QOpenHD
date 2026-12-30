@@ -52,6 +52,11 @@ UdpVideo::~UdpVideo() {
 }
 void UdpVideo::receive(bool hevc) {
     std::array<std::vector<uint8_t>, 3> config;
+#ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
+    constexpr bool allowAvcRefresh = true;
+#else
+    constexpr bool allowAvcRefresh = false;
+#endif
     RtpAccessUnit parser(hevc, [&](std::vector<uint8_t> data, bool key) {
         bool picture = false, parametersChanged = false;
         // Keep the latest parameter sets for decoder restarts after loss/overload.
@@ -75,6 +80,9 @@ void UdpVideo::receive(bool hevc) {
         }
         if (!picture) return;
         ++received;
+        const bool refresh = parser.recoveryFrames().has_value() &&
+                             !config[0].empty() && !config[1].empty();
+        const bool entry = key || refresh;
         if (key) {
             std::vector<uint8_t> withConfig;
             for (const auto& part : config) withConfig.insert(withConfig.end(), part.begin(), part.end());
@@ -84,11 +92,17 @@ void UdpVideo::receive(bool hevc) {
         if (queue_.size() >= 2) {
             dropped += queue_.size(); queue_.clear(); discontinuity_ = true;
         }
-        if (discontinuity_ && !key) { ++dropped; return; }
-        queue_.push_back({std::move(data), key, discontinuity_, monotonicUs()});
-        if (key) discontinuity_ = false;
+        if (discontinuity_ && !entry) { ++dropped; return; }
+        if (discontinuity_ && refresh && !key) {
+            std::vector<uint8_t> initial;
+            for (const auto& part : config) initial.insert(initial.end(), part.begin(), part.end());
+            initial.insert(initial.end(), data.begin(), data.end());
+            data = std::move(initial);
+        }
+        queue_.push_back({std::move(data), entry, discontinuity_, monotonicUs()});
+        if (entry) discontinuity_ = false;
         ready_.notify_one();
-    });
+    }, allowAvcRefresh);
     std::array<uint8_t, 65536> packet;
     while (!stop_) {
         pollfd pfd{socket_, POLLIN, 0};
@@ -130,6 +144,7 @@ void UdpVideo::decode() {
             }
         }
         ++decoded;
+        if (frame->damaged) ++damaged;
         output_(std::move(frame));
     };
     while (!stop_) {
@@ -154,7 +169,7 @@ void UdpVideo::decode() {
                 decodeStarts.clear();
             }
             const auto start = monotonicUs();
-            if (!decoder && input.key) decoder = std::make_shared<NativeDecoder>(hevc_);
+            if (!decoder && input.entry) decoder = std::make_shared<NativeDecoder>(hevc_);
             if (!decoder) continue;
             if (decodeStarts.size() >= 64) decodeStarts.pop_front();
             decodeStarts.emplace_back(input.receivedUs, start);

@@ -1,7 +1,7 @@
 name: Native NXP video checks
 on:
   push:
-    branches: [dev-release]
+    branches: [dev-release, openhd-4.0]
   pull_request:
 jobs:
   parser-and-packaging:

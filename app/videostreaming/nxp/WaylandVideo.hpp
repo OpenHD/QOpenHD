@@ -21,8 +21,9 @@ public:
         uint64_t queueUs = 0;
         uint64_t decodeUs = 0;
         uint64_t renderUs = 0;
+        uint64_t maxGapUs = 0;
     };
-    void addTiming(uint64_t queueUs, uint64_t decodeUs, uint64_t renderUs);
+    void addTiming(uint64_t queueUs, uint64_t decodeUs, uint64_t renderUs, uint64_t presentedUs);
     Timing takeTiming();
     std::atomic<uint64_t> committed{0}, replaced{0}, released{0};
     std::atomic<uint64_t> presented{0}, discarded{0}, totalPresentUs{0}, maxPresentUs{0};
@@ -33,6 +34,7 @@ private:
     std::mutex mutex_;
     std::mutex timingMutex_;
     Timing timing_;
+    uint64_t lastPresentedUs_ = 0;
     std::shared_ptr<DecodedFrame> latest_;
     int width_ = 1280, height_ = 720, rotation_ = 0;
     bool stretch_ = false;

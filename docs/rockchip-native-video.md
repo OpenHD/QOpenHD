@@ -19,9 +19,33 @@ MPP input/output is nonblocking. The receive thread keeps two compressed
 pictures; the decoder worker polls output even without input and while
 backpressured, provisioning a DRM/ION output pool before acknowledging info
 changes. The pool is capped at 16. Header NALs are submitted separately while
-all VCL slices of a picture stay together. Input overrun, corruption or changed
-parameter sets reopen at a keyframe. AFBC, tiled, 10-bit and interlaced output
-are rejected; fd/layout/storage extents are checked before presentation.
+all VCL slices of a picture stay together. AFBC, tiled, 10-bit and interlaced
+output are rejected. The decoder checks fd, layout and storage extents before
+presentation.
+
+## Live recovery and display timing
+
+The native Rockchip H.264 receiver accepts the standalone recovery-point SEI
+sent by OpenHD MPP. A complete picture starting with the first slice, plus
+available SPS and PPS, can start or reopen the decoder without an IDR.
+On a gap during active cyclic refresh, discard the incomplete picture and
+keep decoding the next complete picture with the existing reference buffers.
+Check the slice header even if the previous RTP marker was lost. After two
+sweeps without a fresh recovery point, a loss requires a new entry point.
+Streams without these recovery points and HEVC use keyframe acquisition.
+
+Use the latest live picture even if MPP signals concealment with `errinfo`.
+Visual corruption can persist through a refresh sweep. MPP's explicit discard
+flag still suppresses output. The boot movie keeps strict error handling.
+The receive path uses OpenHD's local RTP output. No Wave connection is needed.
+
+Set `QOPENHD_NXP_VIDEO_STATS=1` to log `damaged` output counts and, on a
+compositor providing monotonic presentation feedback, the longest observed
+`max-presentation-gap-us` per interval. This includes gaps across statistics
+windows and between streams. Use a fresh process for a single-run maximum.
+`Native RX ms` spans completed RTP picture to compositor presentation.
+The older `max-us` includes callback delivery time. Neither measures light
+at the camera or the response of the panel.
 
 ## Build and installation
 
