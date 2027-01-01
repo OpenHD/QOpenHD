@@ -113,7 +113,10 @@ private:
     void nal(const uint8_t* p, size_t n, uint8_t fuFirstByte = 0) {
         if (n < (hevc_ ? 2u : 1u) || n > maxSize - 4 || data_.size() > maxSize - n - 4) { damaged_ = true; return; }
         unsigned type = hevc_ ? ((p[0] >> 1) & 63) : (p[0] & 31);
-        if (avcRefresh_ && type == 6 && !firstSlice_) recovery_ = recoveryPoint(p, n);
+        // Each prefix SEI can have its own NAL. A later buffering or
+        // picture-timing message is independent of the recovery point.
+        if (avcRefresh_ && type == 6 && !firstSlice_ && n > 1 && p[1] == 6)
+            recovery_ = recoveryPoint(p, n);
         if (!hevc_ && !firstSlice_ && (type < 6 || type > 9)) {
             // An FU start may also be the second slice. In ordered AVC
             // slices a leading Exp-Golomb one means first_mb_in_slice=0.

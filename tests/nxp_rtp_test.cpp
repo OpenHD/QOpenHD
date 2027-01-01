@@ -10,6 +10,31 @@ static Bytes packet(uint16_t seq, uint32_t ts, bool marker, Bytes payload, uint3
 }
 int main() {
     {
+        // x264 CBR + intra-refresh sends three standalone prefix SEIs.
+        // Picture timing after the recovery point must not cancel entry.
+        std::vector<std::optional<unsigned>> points;
+        nxp::RtpAccessUnit r(false,[&](Bytes,bool key){
+            assert(!key);
+            points.push_back(r.recoveryFrames());
+        },true);
+        auto push=[&](uint16_t seq,uint32_t ts,bool mark,Bytes payload) {
+            auto p=packet(seq,ts,mark,std::move(payload)); r.push(p.data(),p.size());
+        };
+        const Bytes timing={6,1,2,4,0x80,0x80}, delta={0x41,0x80};
+        push(1,1,false,timing);
+        push(2,1,true,delta);
+        assert(points.empty());
+        push(3,2,false,{6,0,4,0x91,0x93,0,3,0x80});
+        push(4,2,false,{6,6,2,0x13,0x10,0x80});
+        push(5,2,false,timing);
+        push(6,2,false,delta);
+        push(7,2,true,{0x41,0x40});
+        assert(points.size()==1 && points.back()==8);
+        push(9,3,false,timing); // gap before the next complete picture
+        push(10,3,true,delta);
+        assert(points.size()==2 && !points.back());
+    }
+    {
         // The Rockchip live path can join a sliced stream without seeing
         // any IDR. Verify the MPP 9-picture recovery SEI observed on Air.
         const Bytes recovery={6,6,2,0x13,0x10};
