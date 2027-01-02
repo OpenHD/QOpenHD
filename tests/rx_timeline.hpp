@@ -7,10 +7,36 @@ namespace nxp {
 struct RxTimeline {
     struct Sample {
         uint64_t end = 0, interval = 0, maxReadGap = 0;
+        uint64_t maxArrivalGap = 0, maxWait = 0;
+        unsigned drops = 0, invalid = 0;
         unsigned packets = 0, markers = 0, sequenceGaps = 0, missing = 0;
     };
     std::array<Sample, 128> stalls{};
     unsigned stallCount = 0, pictures = 0;
+
+    uint32_t socketDrops = 0, invalidStamps = 0;
+
+    // Compare successive wall-clock reads with monotonic time to exclude
+    // clock steps. Never subtract a kernel timestamp from steady_clock.
+    void socket(uint64_t now, uint64_t arrival, uint64_t read, uint32_t dropped) {
+        current.drops += dropped - socketDrops;
+        socketDrops = dropped;
+        const auto wall = read - lastWall;
+        const auto mono = now - lastMono;
+        const bool step = lastWall && (wall > mono ? wall - mono : mono - wall) > 5000;
+        lastWall = read;
+        lastMono = now;
+        if (!arrival || arrival > read || step || arrival < lastArrival) {
+            ++current.invalid;
+            ++invalidStamps;
+            lastArrival = 0;
+            return;
+        }
+        if (lastArrival && arrival - lastArrival > current.maxArrivalGap)
+            current.maxArrivalGap = arrival - lastArrival;
+        lastArrival = arrival;
+        if (read - arrival > current.maxWait) current.maxWait = read - arrival;
+    }
 
     // Count forward sequence jumps, not final loss. Late arrivals never
     // move the high-water mark backwards. Forget it on sender restart.
@@ -53,6 +79,7 @@ struct RxTimeline {
 private:
     Sample current;
     bool active = false;
+    uint64_t lastWall = 0, lastMono = 0, lastArrival = 0;
     uint64_t lastRead = 0, lastPicture = 0;
     uint32_t ssrc = 0;
     uint16_t expected = 0;

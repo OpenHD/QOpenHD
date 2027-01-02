@@ -15,10 +15,14 @@
 #include <cstring>
 #include <stdexcept>
 
+#ifdef QOPENHD_RX_PROBE
+#include "../../../tests/rx_socket.hpp"
+#endif
+
 namespace nxp {
 #ifdef QOPENHD_RX_PROBE
 // Defined only by the diagnostic client. No per-packet clock read in the UI.
-void traceRtp(const uint8_t* data, size_t size);
+void traceRtp(const uint8_t* data, size_t size, const RxSocket& sample);
 void tracePicture(uint64_t receivedUs);
 #endif
 uint64_t monotonicUs() {
@@ -35,6 +39,12 @@ UdpVideo::UdpVideo(bool hevc, const std::string& bindAddress, int port, Output o
     socket_ = ::socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
     if (socket_ < 0) throw std::runtime_error("Native UDP socket failed");
     sockaddr_in addr{}; addr.sin_family = AF_INET; addr.sin_port = htons(port);
+#ifdef QOPENHD_RX_PROBE
+    if (!RxSocket::enable(socket_)) {
+        ::close(socket_);
+        throw std::runtime_error("UDP probe requires SO_TIMESTAMPNS and SO_RXQ_OVFL");
+    }
+#endif
     int size = 256 * 1024;
     setsockopt(socket_, SOL_SOCKET, SO_RCVBUF, &size, sizeof(size));
     if (port < 1 || port > 65535 || inet_pton(AF_INET, bindAddress.c_str(), &addr.sin_addr) != 1 ||
@@ -118,13 +128,20 @@ void UdpVideo::receive(bool hevc) {
         ready_.notify_one();
     }, allowAvcRefresh, allowPartial);
     std::array<uint8_t, 65536> packet;
+#ifdef QOPENHD_RX_PROBE
+    RxSocket sample;
+#endif
     while (!stop_) {
         pollfd pfd{socket_, POLLIN, 0};
         if (::poll(&pfd, 1, 100) <= 0) continue;
+#ifdef QOPENHD_RX_PROBE
+        auto size = sample.receive(socket_, packet.data(), packet.size());
+#else
         auto size = ::recv(socket_, packet.data(), packet.size(), 0);
+#endif
         if (size > 0) {
 #ifdef QOPENHD_RX_PROBE
-            traceRtp(packet.data(), size_t(size));
+            traceRtp(packet.data(), size_t(size), sample);
 #endif
             parser.push(packet.data(), size_t(size));
         }

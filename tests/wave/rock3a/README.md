@@ -60,8 +60,20 @@ margin for comparison with the 100 ms output threshold. The first 128
 long intervals are retained per stage. Startup and silence after the
 last picture are excluded. Compare monotonic seconds on the same board.
 
-* A long read_ms interval can also mean the reader was not scheduled.
-  Check the UDP socket queue and kernel drops during the interval.
+* On Linux the probe requires SO_TIMESTAMPNS and SO_RXQ_OVFL. The regular
+  application keeps using recv without these options. Compare read_ms
+  (longest time between reads) with arrival_ms (longest gap between
+  kernel receive timestamps) and wait_ms (longest time from kernel
+  reception until the read returned). These maxima may be from different
+  packets. A long arrival gap with little wait points upstream of the
+  reader. A long wait can include descheduling. Neither proves RF loss.
+* drops counts socket overflows reported with later datagrams. The RX
+  summary gives the last cumulative count, including short intervals.
+  Drops after the last delivered datagram cannot be observed. Kernel
+  timestamps use realtime. The probe compares realtime and monotonic
+  elapsed times and rejects samples with a difference over 5 ms, missing
+  stamps or negative delays. Check invalid before interpreting the times.
+  Long read and picture intervals always use monotonic time.
 * Many markers during a long picture_ms interval point to missing or
   rejected picture data. A sequence jump counts forward skips at read
   time, including possible reordering. SSRC changes and silences beyond

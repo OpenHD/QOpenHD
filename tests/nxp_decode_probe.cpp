@@ -18,13 +18,16 @@ using NativeDecoder = nxp::HantroDecoder;
 
 #ifdef QOPENHD_RX_PROBE
 #include "rx_timeline.hpp"
+#include "rx_socket.hpp"
 namespace nxp {
 // Single receiver, one RX thread. Read only once both workers have joined.
 // Capture counters between consecutive accepted pictures, never payloads.
 static RxTimeline rx;
 
-void traceRtp(const uint8_t* data, size_t size) {
-    rx.packet(data, size, monotonicUs());
+void traceRtp(const uint8_t* data, size_t size, const RxSocket& sample) {
+    const auto now = monotonicUs();
+    rx.socket(now, sample.arrival, sample.read, sample.drops);
+    rx.packet(data, size, now);
 }
 
 void tracePicture(uint64_t receivedUs) {
@@ -34,11 +37,14 @@ void tracePicture(uint64_t receivedUs) {
 static void reportRx() {
     for (size_t i = 0; i < rx.stalls.size() && i < rx.stallCount; ++i) {
         const auto& s = rx.stalls[i];
-        std::printf("RX mono=%.6f picture_ms=%.3f read_ms=%.3f packets=%u markers=%u holes=%u missing=%u\n",
+        std::printf("RX mono=%.6f picture_ms=%.3f read_ms=%.3f packets=%u markers=%u holes=%u missing=%u "
+                    "arrival_ms=%.3f wait_ms=%.3f drops=%u invalid=%u\n",
                     s.end / 1e6, s.interval / 1e3, s.maxReadGap / 1e3,
-                    s.packets, s.markers, s.sequenceGaps, s.missing);
+                    s.packets, s.markers, s.sequenceGaps, s.missing,
+                    s.maxArrivalGap / 1e3, s.maxWait / 1e3, s.drops, s.invalid);
     }
-    std::printf("RX pictures=%u gaps80=%u\n", rx.pictures, rx.stallCount);
+    std::printf("RX pictures=%u gaps80=%u socket_drops=%u invalid=%u\n",
+                rx.pictures, rx.stallCount, rx.socketDrops, rx.invalidStamps);
 }
 }
 #endif
