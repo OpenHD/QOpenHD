@@ -16,8 +16,10 @@ public:
     using Bytes = std::vector<uint8_t>;
     using Output = std::function<void(Bytes, bool)>;
     using Clock = std::chrono::steady_clock;
-    explicit RtpAccessUnit(bool hevc, Output output, bool avcRefresh = false)
-        : hevc_(hevc), avcRefresh_(avcRefresh && !hevc), output_(std::move(output)) {}
+    explicit RtpAccessUnit(bool hevc, Output output, bool avcRefresh = false,
+                           bool allowPartial = false)
+        : hevc_(hevc), avcRefresh_(avcRefresh && !hevc),
+          allowPartial_(allowPartial && avcRefresh_), output_(std::move(output)) {}
     // Available during output. The first refresh picture is not an IDR.
     std::optional<unsigned> recoveryFrames() const { return recovery_; }
     void push(const uint8_t* p, size_t n, Clock::time_point now = Clock::now()) {
@@ -49,6 +51,14 @@ public:
         if (gap) {
             // Reject duplicates and reordered packets; do not invent a jitter buffer.
             if (int16_t(seq - expected_) < 0) return;
+            // In an established Rockchip refresh stream, retain a complete
+            // leading slice if the tail of this same picture was lost. Never
+            // submit a torn FU or use a partial picture for initial entry.
+            if (stamp == timestamp_ && allowPartial_ && refreshLeft_ &&
+                !waitingKey_ && !key_ && !damaged_ && completeSlice_) {
+                data_.resize(completeSlice_);
+                partial_ = true;
+            }
             damaged_ = true; lostPicture();
         }
         expected_ = uint16_t(seq + 1);
@@ -61,9 +71,21 @@ public:
             checkStart_ = gap && !hevc_ && (lostEnd || avcRefresh_);
             damaged_ = gap && !checkStart_;
         }
+        if (partial_) {
+            if (p[1] & 128) {
+                recovery_.reset();
+                --refreshLeft_;
+                ++partialPictures;
+                output_(std::move(data_), false);
+                clear();
+            }
+            return;
+        }
         auto payload = p + offset; size_t len = n - offset;
         if (hevc_) parseH265(payload, len); else parseH264(payload, len);
         if (data_.size() > maxSize) { clear(); damaged_ = true; waitingKey_ = true; }
+        if (allowPartial_ && firstSlice_ && !fragment_ && !damaged_)
+            completeSlice_ = data_.size();
         if (p[1] & 128) {
             if (!damaged_ && !fragment_ && !data_.empty()) {
                 if (!firstSlice_) recovery_.reset();
@@ -79,7 +101,7 @@ public:
             clear();
         }
     }
-    uint64_t losses = 0;
+    uint64_t losses = 0, partialPictures = 0;
 private:
     static constexpr size_t maxSize = 4 * 1024 * 1024;
     static uint16_t be16(const uint8_t* p) { return uint16_t(p[0] << 8 | p[1]); }
@@ -109,6 +131,7 @@ private:
     void clear() {
         data_.clear(); damaged_ = false; fragment_ = false; key_ = false; configOnly_ = true;
         checkStart_ = false; firstSlice_ = false; recovery_.reset();
+        completeSlice_ = 0; partial_ = false;
     }
     void nal(const uint8_t* p, size_t n, uint8_t fuFirstByte = 0) {
         if (n < (hevc_ ? 2u : 1u) || n > maxSize - 4 || data_.size() > maxSize - n - 4) { damaged_ = true; return; }
@@ -167,10 +190,12 @@ private:
             if (p[2] & 64) fragment_ = false;
         } else damaged_ = true;
     }
-    bool hevc_, avcRefresh_, initialized_ = false, waitingKey_ = true, damaged_ = false;
+    bool hevc_, avcRefresh_, allowPartial_, initialized_ = false, waitingKey_ = true, damaged_ = false;
     bool fragment_ = false, key_ = false, configOnly_ = true, checkStart_ = false, firstSlice_ = false;
     std::optional<unsigned> recovery_;
     unsigned refreshLeft_ = 0;
+    size_t completeSlice_ = 0;
+    bool partial_ = false;
     uint16_t expected_ = 0;
     uint32_t timestamp_ = 0, source_ = 0;
     Clock::time_point lastPacket_{};

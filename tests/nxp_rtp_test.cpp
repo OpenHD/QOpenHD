@@ -10,6 +10,45 @@ static Bytes packet(uint16_t seq, uint32_t ts, bool marker, Bytes payload, uint3
 }
 int main() {
     {
+        std::vector<Bytes> out;
+        nxp::RtpAccessUnit r(false, [&](Bytes data, bool key) {
+            assert(!key);
+            out.push_back(std::move(data));
+        }, true, true);
+        auto send = [&](uint16_t seq, uint32_t ts, bool mark, Bytes payload) {
+            auto p = packet(seq, ts, mark, std::move(payload));
+            r.push(p.data(), p.size());
+        };
+        const Bytes refresh{6,6,2,0x13,0x10}, delta{0x41,0x80};
+        const Bytes first{0x7c,0x81,0x80}, second{0x7c,0x81,0x40};
+        const Bytes end{0x7c,0x41,0x11};
+        send(1,1,false,refresh); send(2,1,false,delta); send(4,1,true,end);
+        assert(out.empty()); // no partial acquisition
+        send(5,2,false,refresh); send(6,2,true,delta);
+        send(7,3,false,first); send(8,3,false,end); send(9,3,false,second);
+        send(11,3,true,end);
+        assert(out.size()==2 && r.partialPictures==1);
+        assert(out.back()==Bytes({0,0,0,1,0x61,0x80,0x11}));
+        send(12,4,false,first); send(14,4,true,end); // incomplete first slice
+        assert(out.size()==2);
+        send(15,5,false,delta); send(17,5,false,second); // no marker
+        send(18,6,true,delta);
+        assert(out.size()==3 && r.partialPictures==1);
+    }
+    {
+        // Default live mode drops the damaged AU even during refresh.
+        unsigned frames = 0;
+        nxp::RtpAccessUnit r(false, [&](Bytes, bool) { ++frames; }, true);
+        for (auto p : {packet(1,1,false,{6,6,2,0x13,0x10}),
+                       packet(2,1,true,{0x41,0x80}),
+                       packet(3,2,false,{0x41,0x80}),
+                       packet(5,2,true,{0x7c,0x41,0x11}),
+                       packet(6,3,true,{0x41,0x80})}) {
+            r.push(p.data(), p.size());
+        }
+        assert(frames == 2 && r.partialPictures == 0);
+    }
+    {
         // x264 CBR + intra-refresh sends three standalone prefix SEIs.
         // Picture timing after the recovery point must not cancel entry.
         std::vector<std::optional<unsigned>> points;

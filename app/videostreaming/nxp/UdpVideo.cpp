@@ -11,6 +11,8 @@
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <stdexcept>
 
 namespace nxp {
@@ -57,6 +59,9 @@ void UdpVideo::receive(bool hevc) {
 #else
     constexpr bool allowAvcRefresh = false;
 #endif
+    // Bench only. MPP can propagate the damage flag to later references.
+    const auto* partial = std::getenv("QOPENHD_TEST_PARTIAL_AVC");
+    const bool allowPartial = allowAvcRefresh && partial && std::strcmp(partial, "1") == 0;
     RtpAccessUnit parser(hevc, [&](std::vector<uint8_t> data, bool key) {
         bool picture = false, parametersChanged = false;
         // Keep the latest parameter sets for decoder restarts after loss/overload.
@@ -80,6 +85,7 @@ void UdpVideo::receive(bool hevc) {
         }
         if (!picture) return;
         ++received;
+        if (allowPartial) partialPictures.store(parser.partialPictures, std::memory_order_relaxed);
         const bool refresh = parser.recoveryFrames().has_value() &&
                              !config[0].empty() && !config[1].empty();
         const bool entry = key || refresh;
@@ -102,7 +108,7 @@ void UdpVideo::receive(bool hevc) {
         queue_.push_back({std::move(data), entry, discontinuity_, monotonicUs()});
         if (entry) discontinuity_ = false;
         ready_.notify_one();
-    }, allowAvcRefresh);
+    }, allowAvcRefresh, allowPartial);
     std::array<uint8_t, 65536> packet;
     while (!stop_) {
         pollfd pfd{socket_, POLLIN, 0};

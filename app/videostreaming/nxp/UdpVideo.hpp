@@ -20,6 +20,7 @@ public:
     UdpVideo(bool hevc, const std::string& bindAddress, int port, Output output);
     ~UdpVideo();
     DecodeTiming takeDecodeTiming();
+    std::atomic<uint64_t> partialPictures{0};
     std::atomic<uint64_t> received{0}, decoded{0}, dropped{0}, errors{0}, damaged{0};
 private:
     struct Input { std::vector<uint8_t> data; bool entry; bool reset; uint64_t receivedUs; };

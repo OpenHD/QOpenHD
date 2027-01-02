@@ -1,0 +1,13 @@
+packets 45878 markers 2384 injected 1
+Rockchip MPP: 1920x1080 stride=1920x1088 pool=16 bytes=4177920
+GAP mono=48986.911552 gap_ms=178.224 frame_age_ms=6.976
+GAP mono=48999.876642 gap_ms=179.160 frame_age_ms=6.314
+GAP mono=49002.203195 gap_ms=147.564 frame_age_ms=7.026
+GAP mono=49014.756350 gap_ms=103.899 frame_age_ms=8.958
+UDP decoded=2147 dropped=0 errors=0 damaged=0 gaps=4 max_gap_ms=179.160
+Rockchip MPP: 1920x1080 stride=1920x1088 pool=16 bytes=4177920
+GAP mono=48986.909435 gap_ms=173.868 frame_age_ms=4.817
+GAP mono=48999.874818 gap_ms=179.441 frame_age_ms=4.885
+GAP mono=49002.199969 gap_ms=147.411 frame_age_ms=4.736
+GAP mono=49014.751772 gap_ms=107.955 frame_age_ms=4.731
+UDP decoded=2155 dropped=0 errors=0 damaged=190 gaps=4 max_gap_ms=179.441 partial=7

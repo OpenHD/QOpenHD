@@ -26,7 +26,7 @@ int main(int argc, char** argv) {
             struct Gap { uint64_t end, gap, age; };
             std::array<Gap, 128> gaps{};
             uint64_t previous = 0, maximum = 0, count = 0, frames = 0;
-            uint64_t dropped, errors, damaged;
+            uint64_t dropped, errors, damaged, partial;
             {
                 nxp::UdpVideo receiver(hevc, "0.0.0.0", 5600, [&](const auto& frame) {
                     const auto now = frame->decodedUs;
@@ -45,16 +45,17 @@ int main(int argc, char** argv) {
                 dropped = receiver.dropped.load();
                 errors = receiver.errors.load();
                 damaged = receiver.damaged.load();
+                partial = receiver.partialPictures.load();
             }
             for (size_t i = 0; i < gaps.size() && i < count; ++i) {
                 const auto& g = gaps[i];
                 std::printf("GAP mono=%.6f gap_ms=%.3f frame_age_ms=%.3f\n",
                             g.end / 1e6, g.gap / 1e3, g.age / 1e3);
             }
-            std::printf("UDP decoded=%llu dropped=%llu errors=%llu damaged=%llu gaps=%llu max_gap_ms=%.3f\n",
+            std::printf("UDP decoded=%llu dropped=%llu errors=%llu damaged=%llu gaps=%llu max_gap_ms=%.3f partial=%llu\n",
                         (unsigned long long)frames, (unsigned long long)dropped,
                         (unsigned long long)errors, (unsigned long long)damaged,
-                        (unsigned long long)count, maximum / 1e3);
+                        (unsigned long long)count, maximum / 1e3, (unsigned long long)partial);
             return frames > 0 && errors == 0 ? 0 : 1;
         }
         std::ifstream file(argv[2], std::ios::binary);
