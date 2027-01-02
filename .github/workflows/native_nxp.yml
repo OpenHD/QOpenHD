@@ -16,6 +16,14 @@ jobs:
           /tmp/rx-timeline-test
           g++ -std=c++17 -Wall -Wextra -Werror tests/rx_socket_test.cpp -o /tmp/rx-socket-test
           /tmp/rx-socket-test
+      - name: Rockchip UDP recovery during decoder teardown
+        run: |
+          mkdir -p /tmp/mpp-stub
+          echo 'using MppCtx = void*; using MppBufferGroup = void*; struct MppApi;' > /tmp/mpp-stub/rk_mpi.h
+          g++ -std=c++17 -pthread -DQOPENHD_ENABLE_ROCKCHIP_VIDEO -I/tmp/mpp-stub -Iapp \
+            tests/rx_restart_test.cpp app/videostreaming/nxp/UdpVideo.cpp -o /tmp/rx-restart
+          /tmp/rx-restart
+          /tmp/rx-restart stale
       - name: Validate native build scripts
         run: |
           for script in tools/nxp-*.sh tools/build_orqa_bundle.sh; do bash -n "$script"; done

@@ -81,3 +81,20 @@ last picture are excluded. Compare monotonic seconds on the same board.
 * A long output gap without a matching input interval warrants a closer
   look at the decoder queue and output. frame_age_ms starts after RTP
   assembly and excludes radio time and presentation.
+
+## Decoder recovery while MPP is closing
+
+On Rockchip a decoder error invalidates pending input before releasing
+the failed decoder. The UDP thread can then prepare a new entry picture
+during teardown. For AVC intra refresh it prepends the saved SPS and PPS
+to the recovery point. If the oldest queued picture is already 100 ms
+old when teardown finishes, the receiver discards that burst and waits
+for a fresh entry. The 100 ms cutoff follows the live MPP input retry
+budget. There is no added wait or change to the two-picture queue.
+
+The native CI test runs the real UDP, RTP and queue code against a
+decoder stub. It forces one error and holds the destructor while a
+predictive picture and a recovery point arrive. The stale case holds
+teardown longer and checks that only a later refresh restarts decoding.
+Neither case requires a second IDR. The test makes no timing claim
+about a particular MPP version or the display.

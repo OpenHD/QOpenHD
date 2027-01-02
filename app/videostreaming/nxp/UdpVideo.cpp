@@ -212,10 +212,31 @@ void UdpVideo::decode() {
             decoder->push(input.data, input.receivedUs, output);
         } catch (const std::exception& error) {
             ++errors; std::fprintf(stderr, "Native decode: %s\n", error.what());
+#ifdef QOPENHD_ENABLE_ROCKCHIP_VIDEO
+            // Mark the failed generation before potentially blocking vendor
+            // teardown. RX can then prepare a self-contained refresh picture
+            // (including parameter sets) while the old decoder is closing.
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                dropped += queue_.size();
+                queue_.clear();
+                discontinuity_ = true;
+            }
+            decoder.reset();
+            decodeStarts.clear();
+            // Do not play a stale recovery burst after a long teardown.
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (!queue_.empty() && monotonicUs() - queue_.front().receivedUs >= 100000) {
+                dropped += queue_.size();
+                queue_.clear();
+                discontinuity_ = true;
+            }
+#else
             decoder.reset();
             decodeStarts.clear();
             std::lock_guard<std::mutex> lock(mutex_);
             queue_.clear(); discontinuity_ = true;
+#endif
         }
     }
 }
