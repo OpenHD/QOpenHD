@@ -6,6 +6,8 @@ using NativeDecoder = nxp::MppDecoder;
 using NativeDecoder = nxp::HantroDecoder;
 #endif
 #include "videostreaming/nxp/UdpVideo.hpp"
+#include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -19,11 +21,41 @@ int main(int argc, char** argv) {
     bool hevc = std::string(argv[1]) == "h265";
     try {
         if (std::string(argv[2]) == "--udp") {
-            nxp::UdpVideo receiver(hevc, "0.0.0.0", 5600, [](auto) {});
-            std::this_thread::sleep_for(std::chrono::seconds(argc > 3 ? std::atoi(argv[3]) : 10));
-            std::printf("UDP decoded=%llu dropped=%llu errors=%llu\n", (unsigned long long)receiver.decoded.load(),
-                (unsigned long long)receiver.dropped.load(), (unsigned long long)receiver.errors.load());
-            return receiver.decoded > 0 && receiver.errors == 0 ? 0 : 1;
+            // Only the decoder thread writes these samples. Report after the
+            // receiver joins, so a slow terminal cannot delay packet handling.
+            struct Gap { uint64_t end, gap, age; };
+            std::array<Gap, 128> gaps{};
+            uint64_t previous = 0, maximum = 0, count = 0, frames = 0;
+            uint64_t dropped, errors, damaged;
+            {
+                nxp::UdpVideo receiver(hevc, "0.0.0.0", 5600, [&](const auto& frame) {
+                    const auto now = frame->decodedUs;
+                    const auto gap = previous ? now - previous : 0;
+                    maximum = std::max(maximum, gap);
+                    if (gap >= 100000) {
+                        auto age = frame->receivedUs && frame->receivedUs <= now
+                            ? now - frame->receivedUs : 0;
+                        if (count < gaps.size()) gaps[count] = {now, gap, age};
+                        ++count;
+                    }
+                    previous = now;
+                    ++frames;
+                });
+                std::this_thread::sleep_for(std::chrono::seconds(argc > 3 ? std::atoi(argv[3]) : 10));
+                dropped = receiver.dropped.load();
+                errors = receiver.errors.load();
+                damaged = receiver.damaged.load();
+            }
+            for (size_t i = 0; i < gaps.size() && i < count; ++i) {
+                const auto& g = gaps[i];
+                std::printf("GAP mono=%.6f gap_ms=%.3f frame_age_ms=%.3f\n",
+                            g.end / 1e6, g.gap / 1e3, g.age / 1e3);
+            }
+            std::printf("UDP decoded=%llu dropped=%llu errors=%llu damaged=%llu gaps=%llu max_gap_ms=%.3f\n",
+                        (unsigned long long)frames, (unsigned long long)dropped,
+                        (unsigned long long)errors, (unsigned long long)damaged,
+                        (unsigned long long)count, maximum / 1e3);
+            return frames > 0 && errors == 0 ? 0 : 1;
         }
         std::ifstream file(argv[2], std::ios::binary);
         if (!file) throw std::runtime_error("cannot open stream");
