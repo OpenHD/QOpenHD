@@ -37,3 +37,35 @@ was not measured. The single injected loss does not isolate a single
 damaged picture because the live link lost other packets. These runs
 do not establish when the damage flag clears. Keep this option disabled
 in release images until recovery and presentation have been checked.
+
+## Localizing a stall before decoding
+
+Build UdpVideo.cpp and nxp_decode_probe.cpp with `-DQOPENHD_RX_PROBE`
+for the diagnostic executable only. Example on the ARM64 lab builder
+with the Rockchip MPP headers and shared library installed:
+
+```sh
+g++ -std=c++17 -pthread -O2 -Wall -DQOPENHD_RX_PROBE \
+  -DQOPENHD_ENABLE_ROCKCHIP_VIDEO -I/usr/local/include/rockchip -Iapp \
+  tests/nxp_decode_probe.cpp app/videostreaming/nxp/UdpVideo.cpp \
+  app/videostreaming/rockchip/MppDecoder.cpp -L/usr/local/lib \
+  -l:librockchip_mpp.so.1 -o qprobe
+taskset -c 1-3 ./qprobe h264 --udp 94
+```
+
+The probe listens on UDP 5600 and records only counters and times. Use one
+receiver and one stream per run. RX records cover the interval between
+two pictures submitted to the decoder queue. The 80 ms threshold leaves
+margin for comparison with the 100 ms output threshold. The first 128
+long intervals are retained per stage. Startup and silence after the
+last picture are excluded. Compare monotonic seconds on the same board.
+
+* A long read_ms interval can also mean the reader was not scheduled.
+  Check the UDP socket queue and kernel drops during the interval.
+* Many markers during a long picture_ms interval point to missing or
+  rejected picture data. A sequence jump counts forward skips at read
+  time, including possible reordering. SSRC changes and silences beyond
+  500 ms reset the sequence tracker. No retransmission is implied.
+* A long output gap without a matching input interval warrants a closer
+  look at the decoder queue and output. frame_age_ms starts after RTP
+  assembly and excludes radio time and presentation.

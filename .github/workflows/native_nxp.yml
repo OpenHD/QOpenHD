@@ -12,6 +12,8 @@ jobs:
         run: |
           g++ -std=c++17 -g -fsanitize=address,undefined -Iapp tests/nxp_rtp_test.cpp -o /tmp/nxp-rtp-test
           /tmp/nxp-rtp-test
+          g++ -std=c++17 -Wall -Wextra -Werror tests/rx_timeline_test.cpp -o /tmp/rx-timeline-test
+          /tmp/rx-timeline-test
       - name: Validate native build scripts
         run: |
           for script in tools/nxp-*.sh tools/build_orqa_bundle.sh; do bash -n "$script"; done

@@ -16,6 +16,33 @@ using NativeDecoder = nxp::HantroDecoder;
 #include <chrono>
 #include <stdexcept>
 
+#ifdef QOPENHD_RX_PROBE
+#include "rx_timeline.hpp"
+namespace nxp {
+// Single receiver, one RX thread. Read only once both workers have joined.
+// Capture counters between consecutive accepted pictures, never payloads.
+static RxTimeline rx;
+
+void traceRtp(const uint8_t* data, size_t size) {
+    rx.packet(data, size, monotonicUs());
+}
+
+void tracePicture(uint64_t receivedUs) {
+    rx.picture(receivedUs);
+}
+
+static void reportRx() {
+    for (size_t i = 0; i < rx.stalls.size() && i < rx.stallCount; ++i) {
+        const auto& s = rx.stalls[i];
+        std::printf("RX mono=%.6f picture_ms=%.3f read_ms=%.3f packets=%u markers=%u holes=%u missing=%u\n",
+                    s.end / 1e6, s.interval / 1e3, s.maxReadGap / 1e3,
+                    s.packets, s.markers, s.sequenceGaps, s.missing);
+    }
+    std::printf("RX pictures=%u gaps80=%u\n", rx.pictures, rx.stallCount);
+}
+}
+#endif
+
 int main(int argc, char** argv) {
     if (argc < 3) { std::fprintf(stderr, "Usage: nxp-decode-probe h264|h265 file [loops]\n       nxp-decode-probe h264|h265 --udp [seconds]\n"); return 2; }
     bool hevc = std::string(argv[1]) == "h265";
@@ -47,6 +74,9 @@ int main(int argc, char** argv) {
                 damaged = receiver.damaged.load();
                 partial = receiver.partialPictures.load();
             }
+#ifdef QOPENHD_RX_PROBE
+            nxp::reportRx();
+#endif
             for (size_t i = 0; i < gaps.size() && i < count; ++i) {
                 const auto& g = gaps[i];
                 std::printf("GAP mono=%.6f gap_ms=%.3f frame_age_ms=%.3f\n",

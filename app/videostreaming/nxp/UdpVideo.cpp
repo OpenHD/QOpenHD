@@ -16,6 +16,11 @@
 #include <stdexcept>
 
 namespace nxp {
+#ifdef QOPENHD_RX_PROBE
+// Defined only by the diagnostic client. No per-packet clock read in the UI.
+void traceRtp(const uint8_t* data, size_t size);
+void tracePicture(uint64_t receivedUs);
+#endif
 uint64_t monotonicUs() {
     return std::chrono::duration_cast<std::chrono::microseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -106,6 +111,9 @@ void UdpVideo::receive(bool hevc) {
             data = std::move(initial);
         }
         queue_.push_back({std::move(data), entry, discontinuity_, monotonicUs()});
+#ifdef QOPENHD_RX_PROBE
+        tracePicture(queue_.back().receivedUs);
+#endif
         if (entry) discontinuity_ = false;
         ready_.notify_one();
     }, allowAvcRefresh, allowPartial);
@@ -114,7 +122,12 @@ void UdpVideo::receive(bool hevc) {
         pollfd pfd{socket_, POLLIN, 0};
         if (::poll(&pfd, 1, 100) <= 0) continue;
         auto size = ::recv(socket_, packet.data(), packet.size(), 0);
-        if (size > 0) parser.push(packet.data(), size_t(size));
+        if (size > 0) {
+#ifdef QOPENHD_RX_PROBE
+            traceRtp(packet.data(), size_t(size));
+#endif
+            parser.push(packet.data(), size_t(size));
+        }
     }
 }
 UdpVideo::DecodeTiming UdpVideo::takeDecodeTiming() {
